@@ -13,8 +13,7 @@
         "promoText": "Replace with your app's promotional text before submission.",
         "marketingUrl": "https://example.com",
         "supportUrl": "https://example.com",
-        "privacyPolicyUrl": "https://example.com/privacy",
-        "privacyChoicesUrl": ""
+        "privacyPolicyUrl": "https://example.com/privacy"
       }
     },
     "advisory": {
@@ -35,14 +34,22 @@
       "kidsAgeBand": null,
       "ageRatingOverride": "NONE",
       "koreaAgeRatingOverride": "NONE",
-      "seventeenPlus": false
+      "advertising": false,
+      "ageAssurance": false,
+      "gunsOrOtherWeapons": "NONE",
+      "healthOrWellnessTopics": false,
+      "lootBox": false,
+      "messagingAndChat": false,
+      "parentalControls": false,
+      "userGeneratedContent": false
     },
     "review": {
       "firstName": "YOUR_FIRST_NAME",
       "lastName": "YOUR_LAST_NAME",
       "email": "reviewer@example.com",
       "phone": "+15555555555",
-      "notes": "Run `npx vexpo rebrand` (or `npx vexpo full`) before submitting. The wizard replaces every placeholder in this file with your fork's real values.",
+      "notes": "Replace every placeholder in this file with your app's real values before submitting.",
+      "demoRequired": true,
       "demoUsername": "review@example.com",
       "demoPassword": "REPLACE_BEFORE_SUBMIT"
     },

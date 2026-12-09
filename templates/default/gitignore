@@ -6,12 +6,17 @@ node_modules/
 .expo/
 dist/
 expo-env.d.ts
+.metro-health-check*
+*.orig.*
 
 /ios/
 *.p8
 *.p12
 *.mobileprovision
 *.cer
+*.pem
+*.key
+credentials.json
 
 AuthKey_*
 credentials/*
@@ -19,9 +24,6 @@ credentials/*
 
 store.config.json
 
-.setup-state.json
-.setup-state.json.*.tmp
-
 .DS_Store
 
-tsconfig.tsbuildinfo
+*.tsbuildinfo

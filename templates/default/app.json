@@ -1,8 +1,13 @@
 {
   "expo": {
+    "name": "vexpo",
+    "slug": "vexpo",
+    "version": "1.0.0",
     "extra": {
-      "eas": {
-        "projectId": "35f2792e-b37d-49e2-b816-c3ad672d0c37"
+      "support": {
+        "githubUrl": "",
+        "issuesUrl": "",
+        "email": ""
       }
     }
   }

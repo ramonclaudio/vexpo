@@ -1,91 +1,55 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import type { ConfigContext, ExpoConfig } from "expo/config";
-
-const pkg = JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")) as {
-  name: string;
-  version: string;
-};
 
 const IS_DEV = process.env.APP_VARIANT === "development";
 
-const BUNDLE_ID = process.env.EXPO_PUBLIC_APP_BUNDLE_ID ?? `com.example.${pkg.name}`;
-const APP_NAME = "Vexpo";
-const SCHEME = "vexpo";
-const APPLE_TEAM_ID = process.env.EXPO_PUBLIC_APPLE_TEAM_ID ?? "ABCDE12345";
-const EXPO_OWNER = process.env.EXPO_PUBLIC_EXPO_OWNER ?? undefined;
-
-if (process.env.EAS_BUILD === "true") {
-  const missing = [
-    !process.env.EXPO_PUBLIC_CONVEX_URL && "EXPO_PUBLIC_CONVEX_URL",
-    !process.env.EXPO_PUBLIC_CONVEX_SITE_URL && "EXPO_PUBLIC_CONVEX_SITE_URL",
-    !process.env.EXPO_PUBLIC_APP_BUNDLE_ID && "EXPO_PUBLIC_APP_BUNDLE_ID",
-    !process.env.EXPO_PUBLIC_APPLE_TEAM_ID && "EXPO_PUBLIC_APPLE_TEAM_ID",
-  ].filter(Boolean);
-  if (missing.length > 0) {
-    throw new Error(
-      `EAS build is missing required env: ${missing.join(", ")}. ` +
-        "Run `npx vexpo env push` to sync them to EAS, then rebuild. " +
-        "Shipping without them crashes the app on launch.",
-    );
-  }
-}
-
-type StoreConfig = {
-  apple: {
-    copyright?: string;
-    info?: { "en-US"?: { marketingUrl?: string; supportUrl?: string } };
-    review?: { email?: string };
-  };
-};
-const storeConfig: StoreConfig | undefined = (() => {
-  try {
-    return JSON.parse(
-      readFileSync(resolve(process.cwd(), "store.config.json"), "utf8"),
-    ) as StoreConfig;
-  } catch {
-    return undefined;
-  }
-})();
-const cleanPlaceholder = (value: string | undefined): string =>
-  !value || /YOUR_|example\.com|REPLACE_/.test(value) ? "" : value;
-const SUPPORT = {
-  githubUrl: cleanPlaceholder(storeConfig?.apple.info?.["en-US"]?.marketingUrl),
-  issuesUrl: cleanPlaceholder(storeConfig?.apple.info?.["en-US"]?.supportUrl),
-  email: cleanPlaceholder(storeConfig?.apple.review?.email),
-};
-
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const projectId =
-    (config.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
-    process.env.EAS_PROJECT_ID;
+  const APP_NAME = config.name ?? "";
+  const SCHEME = config.scheme ?? config.slug;
+  const BUNDLE_ID = config.ios?.bundleIdentifier;
+  const IOS_BUNDLE_ID = IS_DEV && BUNDLE_ID ? `${BUNDLE_ID}.dev` : BUNDLE_ID;
+
+  if (process.env.EAS_BUILD === "true") {
+    const missing = [
+      !process.env.EXPO_PUBLIC_CONVEX_URL && "EXPO_PUBLIC_CONVEX_URL",
+      !process.env.EXPO_PUBLIC_CONVEX_SITE_URL && "EXPO_PUBLIC_CONVEX_SITE_URL",
+      !BUNDLE_ID && "ios.bundleIdentifier",
+      !config.ios?.appleTeamId && "ios.appleTeamId",
+    ].filter(Boolean);
+    if (missing.length > 0) {
+      throw new Error(
+        `Expo build is missing required config: ${missing.join(", ")}. ` +
+          "Add the Convex URLs as Expo environment variables (`npx eas-cli@latest env:set`) and set ios.bundleIdentifier and ios.appleTeamId in app.json, then rebuild. " +
+          "Shipping without them crashes the app on launch.",
+      );
+    }
+  }
+
+  const projectId = (config.extra as { eas?: { projectId?: string } } | undefined)?.eas
+    ?.projectId;
 
   return {
     ...config,
     name: IS_DEV ? `${APP_NAME} (Dev)` : APP_NAME,
-    slug: "vexpo",
-    version: pkg.version,
+    slug: config.slug ?? "",
     orientation: "portrait",
     userInterfaceStyle: "automatic",
     backgroundColor: "#0A0A0A",
     platforms: ["ios"],
     scheme: IS_DEV ? `${SCHEME}dev` : SCHEME,
     icon: "./assets/icon.png",
-    ...(EXPO_OWNER ? { owner: EXPO_OWNER } : {}),
     runtimeVersion: { policy: "fingerprint" },
     updates: {
       enabled: !!projectId,
-      fallbackToCacheTimeout: 2000,
       ...(projectId ? { url: `https://u.expo.dev/${projectId}` } : {}),
-      assetPatternsToBeBundled: ["assets/brand-icon-*.png"],
+      excludeFromBackup: true,
     },
     ios: {
-      bundleIdentifier: IS_DEV ? `${BUNDLE_ID}.dev` : BUNDLE_ID,
-      appleTeamId: APPLE_TEAM_ID,
+      ...config.ios,
+      icon: "./assets/vexpo.icon",
+      bundleIdentifier: IOS_BUNDLE_ID,
       usesAppleSignIn: true,
+      config: { usesNonExemptEncryption: false },
       infoPlist: {
-        ITSAppUsesNonExemptEncryption: false,
         LSApplicationQueriesSchemes: ["mailto"],
       },
       associatedDomains: [
@@ -93,7 +57,38 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ],
       privacyManifests: {
         NSPrivacyTracking: false,
-        NSPrivacyCollectedDataTypes: [],
+        NSPrivacyCollectedDataTypes: [
+          {
+            NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeEmailAddress",
+            NSPrivacyCollectedDataTypeLinked: true,
+            NSPrivacyCollectedDataTypeTracking: false,
+            NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+          },
+          {
+            NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeName",
+            NSPrivacyCollectedDataTypeLinked: true,
+            NSPrivacyCollectedDataTypeTracking: false,
+            NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+          },
+          {
+            NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeUserID",
+            NSPrivacyCollectedDataTypeLinked: true,
+            NSPrivacyCollectedDataTypeTracking: false,
+            NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+          },
+          {
+            NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypePhotosorVideos",
+            NSPrivacyCollectedDataTypeLinked: true,
+            NSPrivacyCollectedDataTypeTracking: false,
+            NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+          },
+          {
+            NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeOtherUserContent",
+            NSPrivacyCollectedDataTypeLinked: true,
+            NSPrivacyCollectedDataTypeTracking: false,
+            NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+          },
+        ],
         NSPrivacyAccessedAPITypes: [
           {
             NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults",
@@ -154,30 +149,27 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         "expo-widgets",
         {
+          ...(IOS_BUNDLE_ID
+            ? {
+                bundleIdentifier: `${IOS_BUNDLE_ID}.ExpoWidgetsTarget`,
+                groupIdentifier: `group.${IOS_BUNDLE_ID}`,
+              }
+            : {}),
           widgets: [
             {
               name: "StatusWidget",
               displayName: APP_NAME,
               description: "Your account at a glance.",
-              supportedFamilies: ["systemSmall", "systemMedium"],
+              ios: {
+                supportedFamilies: ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"],
+                initialLayout: "src/widgets/status-widget.tsx",
+              },
             },
           ],
         },
       ],
-      ["expo-dev-client", { launchMode: "most-recent" }],
+      ["expo-dev-client", { launchMode: "most-recent", addGeneratedScheme: IS_DEV }],
     ],
-    extra: {
-      ...config.extra,
-      support: SUPPORT,
-      ...(projectId
-        ? {
-            eas: {
-              ...(config.extra as { eas?: Record<string, unknown> } | undefined)?.eas,
-              projectId,
-            },
-          }
-        : {}),
-    },
     experiments: {
       typedRoutes: true,
       reactCompiler: true,

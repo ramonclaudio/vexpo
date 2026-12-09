@@ -1,20 +1,19 @@
 {
   "cli": {
-    "version": ">= 16.0.1",
+    "version": ">= 28.1.0",
     "appVersionSource": "remote"
   },
   "build": {
     "development": {
       "developmentClient": true,
+      "environment": "development",
       "env": {
-        "APP_VARIANT": "development"
+        "APP_VARIANT": "development",
+        "EXPO_PUBLIC_OBSERVE_ENVIRONMENT": "development"
       },
       "distribution": "internal",
       "channel": "development",
       "autoIncrement": true,
-      "cache": {
-        "paths": ["node_modules", "ios/Pods"]
-      },
       "ios": {
         "simulator": true
       }
@@ -25,20 +24,30 @@
         "simulator": false
       }
     },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_OBSERVE_ENVIRONMENT": "preview"
+      },
+      "ios": {
+        "simulator": true
+      }
+    },
     "production": {
+      "environment": "production",
       "autoIncrement": true,
       "channel": "production",
       "distribution": "store",
-      "cache": {
-        "paths": ["node_modules", "ios/Pods"]
-      },
+      "uploadSourceMaps": true,
+      "buildArtifactPaths": ["ios/build/*.app.dSYM.zip"],
       "ios": {
-        "credentialsSource": "remote"
+        "uploadDebugSymbols": true
       }
     }
   },
   "submit": {
-    "testflight": {
+    "production": {
       "ios": {
         "metadataPath": "./store.config.json"
       }
