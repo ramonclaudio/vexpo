@@ -10,8 +10,14 @@ concurrency:
   group: deploy-production
 
 jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: production
+
   deploy_convex:
     name: Deploy Convex
+    needs: [fingerprint]
     environment: production
     env:
       DEPLOY_MESSAGE: ${{ github.commit_message || 'Deploy from Expo Workflows' }}
@@ -21,15 +27,9 @@ jobs:
       - name: Deploy Convex functions
         run: npx convex deploy --message "$DEPLOY_MESSAGE"
 
-  fingerprint:
-    name: Fingerprint
-    needs: [deploy_convex]
-    type: fingerprint
-    environment: production
-
   get_ios_build:
     name: Check for an existing iOS build
-    needs: [fingerprint]
+    needs: [fingerprint, deploy_convex]
     type: get-build
     params:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
@@ -68,7 +68,7 @@ jobs:
 
   notify_failure:
     name: Email if the deploy failed
-    after: [deploy_convex, fingerprint, get_ios_build, build_ios, testflight, publish_ios_update]
+    after: [fingerprint, deploy_convex, get_ios_build, build_ios, testflight, publish_ios_update]
     if: ${{ failure() }}
     type: email
     params:
