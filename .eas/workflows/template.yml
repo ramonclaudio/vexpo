@@ -19,7 +19,7 @@ jobs:
       - uses: eas/checkout
       - name: Pack the template
         working_directory: templates/default
-        run: npm pack --pack-destination /tmp/vexpo-ci
+        run: mkdir -p /tmp/vexpo-ci && npm pack --pack-destination /tmp/vexpo-ci
       - name: Create an app from the tarball
         working_directory: /tmp/vexpo-ci
         run: npx --yes create-expo-app@latest ci-app --template /tmp/vexpo-ci/ramonclaudio-vexpo-*.tgz
