@@ -5,7 +5,7 @@
   "license": "0BSD",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ramonclaudio/vexpo.git",
+    "url": "git+https://github.com/ramonclaudio/vexpo.git",
     "directory": "templates/default"
   },
   "main": "expo-router/entry",
