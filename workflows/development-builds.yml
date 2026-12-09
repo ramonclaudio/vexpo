@@ -1,0 +1,69 @@
+# Create development builds
+#
+# Builds the development client for the iOS Simulator and for physical devices, and reuses an
+# existing build when the native code hasn't changed.
+# Install one with `npx eas-cli@latest build:dev --profile development`. The device build needs iOS credentials
+# (`npx eas-cli@latest credentials:configure-build -p ios -e development:device`) and at least one device
+# registered with `npx eas-cli@latest device:create`, or run this with `-F register_device=true`: the run page then
+# shows a QR code to enroll a new iPhone, a team member approves it, and the device build is made again with it.
+# It refreshes the ad hoc profile so newly registered devices can install it.
+# Learn more: https://docs.expo.dev/eas/workflows/examples/create-development-builds/
+
+name: Create development builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      register_device:
+        type: boolean
+        description: Enroll a new iPhone before the device build
+        default: false
+
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: development
+
+  get_simulator_build:
+    name: Check for an existing simulator build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      platform: ios
+      profile: development
+
+  get_device_build:
+    name: Check for an existing device build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      platform: ios
+      profile: development:device
+
+  ios_simulator_development_build:
+    name: Build iOS Simulator
+    needs: [get_simulator_build]
+    if: ${{ !needs.get_simulator_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: development
+
+  register_device:
+    name: Register a new device
+    if: ${{ inputs.register_device }}
+    type: apple-device-registration-request
+
+  ios_device_development_build:
+    name: Build iOS device
+    needs: [get_device_build]
+    after: [register_device]
+    if: ${{ !needs.get_device_build.outputs.build_id || inputs.register_device }}
+    type: build
+    params:
+      platform: ios
+      profile: development:device
+      refresh_ad_hoc_provisioning_profile: true

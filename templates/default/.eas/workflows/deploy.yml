@@ -1,0 +1,85 @@
+# Deploy to production
+#
+# Deploys the Convex backend, then builds and uploads to TestFlight when native code changed,
+# or publishes an over-the-air update when a build with the same fingerprint already exists.
+# Pushes that only change Markdown files don't start it. If a job fails, the account owner gets an email;
+# on an organization account, put your Expo username in `usernames` instead.
+# Learn more: https://docs.expo.dev/eas/workflows/examples/deploy-to-production/
+
+name: Deploy to production
+
+on:
+  push:
+    branches: ['main']
+    paths: ['**', '!**/*.md']
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-production
+
+jobs:
+  deploy_convex:
+    name: Deploy Convex
+    environment: production
+    env:
+      DEPLOY_MESSAGE: ${{ github.commit_message || 'Deploy from Expo Workflows' }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Deploy Convex functions
+        run: npx convex deploy --message "$DEPLOY_MESSAGE"
+
+  fingerprint:
+    name: Fingerprint
+    needs: [deploy_convex]
+    type: fingerprint
+    environment: production
+
+  get_ios_build:
+    name: Check for an existing iOS build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      platform: ios
+      profile: production
+
+  build_ios:
+    name: Build iOS
+    needs: [get_ios_build]
+    if: ${{ !needs.get_ios_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  testflight:
+    name: Upload to TestFlight
+    needs: [build_ios]
+    type: testflight
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      changelog: ${{ github.commit_message || 'Bug fixes and improvements' }}
+
+  publish_ios_update:
+    name: Publish iOS update
+    needs: [get_ios_build]
+    if: ${{ needs.get_ios_build.outputs.build_id }}
+    environment: production
+    env:
+      UPDATE_MESSAGE: ${{ github.commit_message || 'Update' }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Publish the update with source maps
+        run: npx --yes eas-cli@latest update --channel production --platform ios --environment production --upload-source-maps --message "$UPDATE_MESSAGE" --non-interactive
+
+  notify_failure:
+    name: Email if the deploy failed
+    after: [deploy_convex, fingerprint, get_ios_build, build_ios, testflight, publish_ios_update]
+    if: ${{ failure() }}
+    type: email
+    params:
+      usernames: ['${{ account.name }}']
+      subject: 'Deploy failed: ${{ app.slug }}'
+      body: 'A job in the deploy workflow failed. Open the run from the link below to see which one.'

@@ -1,0 +1,42 @@
+# App Review and upload results
+#
+# Emails you when App Store Connect reports an App Review result for a version, or a build upload that failed.
+# Needs the App Store Connect connection: `npx eas-cli@latest integrations:asc:connect`, or the project settings under General, Connections.
+# Expo reads this file from the default branch, so push it to main before it can start.
+# On an organization account, put your Expo username in `usernames` instead of the account name.
+# The email job runs without a worker.
+# Learn more: https://docs.expo.dev/eas/workflows/syntax/#onapp_store_connect
+
+name: App Review status
+
+on:
+  app_store_connect:
+    app_version:
+      states:
+        - rejected
+        - metadata_rejected
+        - invalid_binary
+        - developer_rejected
+        - pending_developer_release
+        - ready_for_distribution
+    build_upload:
+      states:
+        - failed
+
+jobs:
+  review_result:
+    name: Email the App Review result
+    if: ${{ app_store_connect.app_version }}
+    type: email
+    params:
+      usernames: ['${{ account.name }}']
+      subject: 'App Review: ${{ app.slug }} is ${{ app_store_connect.app_version.state }}'
+      body: 'App Store Connect reports the state ${{ app_store_connect.app_version.state }} for a version of ${{ app.slug }}. Open App Store Connect for the details and any message from App Review.'
+  upload_failed:
+    name: Email the failed upload
+    if: ${{ app_store_connect.build_upload }}
+    type: email
+    params:
+      usernames: ['${{ account.name }}']
+      subject: 'Build upload failed: ${{ app.slug }}'
+      body: 'App Store Connect could not process an upload of ${{ app.slug }}. Open App Store Connect for the details.'

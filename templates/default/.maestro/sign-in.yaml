@@ -1,0 +1,12 @@
+appId: ${MAESTRO_APP_ID}
+name: Sign-in screen
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Enter your credentials to access your account.'
+    timeout: 30000
+- assertVisible: 'Sign in'
+- assertVisible: 'Email'
+- assertVisible: 'Password'
+- assertVisible: 'Forgot password?'

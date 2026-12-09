@@ -1,0 +1,59 @@
+# Review a new Observe error
+#
+# Runs when Expo Observe sees a new fatal error group in production. It shows the error, prints
+# its occurrences with stack traces, and waits for someone to review it. Needs the GitHub repository connected, with this file on the default branch.
+# Learn more: https://docs.expo.dev/eas/observe/errors/#trigger-a-workflow-for-a-new-error
+# To have an AI agent investigate and fix it, see
+# https://docs.expo.dev/preview/agent-sessions/examples/observe-error-to-fix/
+
+name: Review a new Observe error
+run_name: "New fatal error: ${{ observe.event.exception.type || 'unknown type' }}"
+
+on:
+  observe:
+    new_error:
+      environments: [production]
+      platforms: [ios]
+      if: ${{ observe.event.severity == 'fatal' }}
+
+jobs:
+  error_details:
+    name: Error details
+    type: doc
+    params:
+      md: |
+        # New fatal error
+        - Type: ${{ observe.event.exception.type }}
+        - Message: ${{ observe.event.exception.message }}
+        - Environment: ${{ observe.event.environment }}
+        - Platform: ${{ observe.event.platform }}
+
+        The Stack traces job prints each occurrence. Expo Observe has the rest.
+
+  stack_traces:
+    name: Stack traces
+    # Reads no environment variables. The development environment keeps this Runner-role job
+    # clear of protected production variables, which would fail it.
+    environment: development
+    permissions:
+      account:
+        role: runner
+    steps:
+      - name: Print the occurrences
+        run: npx --yes eas-cli@latest observe:errors --fingerprint "${{ observe.event.fingerprint.value }}" --project-id "${{ observe.event.appId }}" --platform ios --environment production --non-interactive
+
+  # To get an email when it runs, set your Expo username and delete the if line.
+  # https://docs.expo.dev/eas/workflows/pre-packaged-jobs/#email
+  notify:
+    name: Email the team
+    if: ${{ never() }}
+    type: email
+    params:
+      usernames: ['your-expo-username']
+      subject: "New fatal error: ${{ observe.event.exception.type || 'unknown type' }}"
+      body: "${{ observe.event.exception.message || 'No message' }}"
+
+  review:
+    name: Review the error
+    needs: [error_details, stack_traces]
+    type: require-approval

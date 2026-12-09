@@ -1,0 +1,29 @@
+# TestFlight feedback
+#
+# Runs when a tester sends a screenshot or a crash report from TestFlight, and prints the full
+# feedback in the job log. Needs the App Store Connect connection in the project settings and an
+# App Store Connect API key on Expo (`npx eas-cli@latest credentials -p ios`).
+# To have an AI agent reproduce each report on a cloud simulator, see
+# https://docs.expo.dev/agentic-workflows/bug-triage/
+
+name: TestFlight feedback
+
+on:
+  app_store_connect:
+    beta_feedback:
+      types: [screenshot, crash]
+
+jobs:
+  feedback:
+    name: Read the feedback
+    # Reads no environment variables. App Store Connect events run as the GitHub App robot,
+    # a Developer by default, so the development environment keeps protected production
+    # variables from failing it.
+    environment: development
+    env:
+      FEEDBACK_URL: ${{ app_store_connect.beta_feedback.url }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Print the feedback
+        run: npx --yes eas-cli@latest testflight:feedback "$FEEDBACK_URL" --non-interactive

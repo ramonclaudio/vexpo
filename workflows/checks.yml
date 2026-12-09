@@ -1,0 +1,35 @@
+# Checks
+#
+# Typechecks the app and the Convex functions and lints the project on each pull request to main,
+# on a Linux worker. Draft pull requests and changes to Markdown files only are skipped, since each
+# run bills Linux minutes. Needs the GitHub repository connected.
+# It reads no environment variables, so it uses the development environment and protected
+# production variables can't fail it.
+# Learn more: https://docs.expo.dev/eas/workflows/syntax/#custom-jobs
+
+name: Checks
+
+on:
+  pull_request:
+    branches: ['main']
+    types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
+    paths: ['**', '!**/*.md']
+    if: ${{ !github.event.pull_request.draft }}
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel_in_progress: true
+
+jobs:
+  checks:
+    name: Typecheck and lint
+    environment: development
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Typecheck the app
+        run: npx tsc --noEmit
+      - name: Typecheck the Convex functions
+        run: npx tsc --noEmit -p convex
+      - name: Lint
+        run: npx expo lint

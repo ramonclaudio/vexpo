@@ -1,0 +1,86 @@
+# Pull request preview on Expo Simulators
+#
+# Runs when you add the `preview` label to a pull request, so you only pay for the previews you ask for.
+# It finds a simulator build with the same native code (or creates one), adds the pull request's
+# JavaScript to it, and comments a link that opens the app in your browser on Expo Simulators.
+# To preview newer commits, remove the label and add it again.
+# Expo Simulators needs a paid plan and bills per minute, and each click starts a new session.
+# For a free preview on every pull request, use pr-update.yml instead.
+# It also runs the Maestro tests in the app's .maestro folder on the same build. Maestro on Expo Workflows
+# is in alpha, needs a paid plan and bills per test run plus worker minutes. Delete the e2e job to skip it.
+# Run the tests locally with `maestro test -e MAESTRO_APP_ID=<bundle id> .maestro`.
+# Needs the GitHub repository connected.
+# To have an AI agent test each pull request on the simulator, see
+# https://docs.expo.dev/agentic-workflows/agentic-ci/ and
+# https://docs.expo.dev/preview/agent-sessions/examples/test-pull-request-changes/
+
+name: Pull request preview
+run_name: "Preview pull request #${{ github.event.pull_request.number }}"
+
+on:
+  pull_request_labeled:
+    labels: ['preview']
+
+concurrency:
+  group: pr-preview-${{ github.event.pull_request.number || github.ref }}
+  cancel_in_progress: true
+
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: preview
+
+  get_build:
+    name: Check for an existing simulator build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: preview
+      simulator: true
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build:
+    name: Build for the iOS Simulator
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: preview
+
+  repack:
+    name: Add the pull request's JavaScript
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    type: repack
+    params:
+      build_id: ${{ needs.get_build.outputs.build_id }}
+      profile: preview
+
+  e2e:
+    name: Run the Maestro tests
+    needs: [get_build]
+    after: [build, repack]
+    if: ${{ after.build.status == 'success' || after.repack.status == 'success' }}
+    type: maestro
+    environment: preview
+    env:
+      MAESTRO_APP_ID: ${{ after.build.outputs.app_identifier || needs.get_build.outputs.app_identifier }}
+    params:
+      build_id: ${{ after.build.outputs.build_id || after.repack.outputs.build_id }}
+      flow_path: ['.maestro/sign-in.yaml', '.maestro/forgot-password.yaml']
+      record_screen: true
+  comment:
+    name: Comment the preview link
+    needs: [get_build]
+    after: [build, repack]
+    if: ${{ after.build.status == 'success' || after.repack.status == 'success' }}
+    type: github-comment
+    params:
+      payload: |
+        ## Preview
+
+        [Open this pull request in your browser](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/simulator-sessions/create?buildId=${{ after.build.outputs.build_id || after.repack.outputs.build_id }}&name=PR%20${{ github.event.pull_request.number }}&maxIdleTimeMinutes=10&maxDurationMinutes=30) on an Expo Simulators session. Each click starts a new session, which stops after 10 idle minutes or 30 minutes in all.
