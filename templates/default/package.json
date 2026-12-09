@@ -1,6 +1,6 @@
 {
   "name": "@ramonclaudio/vexpo",
-  "version": "0.8.0",
+  "version": "0.7.0",
   "description": "An opinionated Expo template for iOS with Convex, Better Auth, Resend, Expo Observe and Expo Workflows.",
   "license": "0BSD",
   "repository": {

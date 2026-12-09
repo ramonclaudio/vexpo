@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
-## [0.8.0] - 2026-12-09
+## [0.7.0] - 2026-12-09
 
 ### Migrating from 0.6
 
@@ -670,8 +670,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...HEAD
-[0.8.0]: https://github.com/ramonclaudio/vexpo/compare/v0.6.0...v0.8.0
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/ramonclaudio/vexpo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.6.0
 [0.5.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.5.0
 [0.4.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.4.0
