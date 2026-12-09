@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View, type ViewProps } from "react-native";
 import { BlurView } from "expo-blur";
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import {
+  GlassView,
+  isGlassEffectAPIAvailable,
+  isLiquidGlassAvailable,
+  type GlassViewProps,
+} from "expo-glass-effect";
+
+import { Duration, toSeconds } from "@/constants/ui";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 const TINT_OVERLAY_OPACITY = 0.35;
 
@@ -23,6 +31,25 @@ function useReduceTransparency(): boolean {
   return on;
 }
 
+export function useGlassMaterial(): boolean {
+  const reduceTransparency = useReduceTransparency();
+  return !reduceTransparency && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+}
+
+function useGlassAppearance(): GlassViewProps["glassEffectStyle"] {
+  const reduceMotion = useReducedMotion();
+  const [appeared, setAppeared] = useState(false);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setAppeared(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  if (reduceMotion) return "regular";
+  if (!appeared) return "none";
+  return { style: "regular", animate: true, animationDuration: toSeconds(Duration.normal) };
+}
+
 type MaterialProps = ViewProps & {
   tintColor: string;
   isInteractive?: boolean;
@@ -35,6 +62,7 @@ export function Material({
   ...viewProps
 }: MaterialProps) {
   const reduceTransparency = useReduceTransparency();
+  const glassEffectStyle = useGlassAppearance();
 
   if (reduceTransparency) {
     return (
@@ -48,7 +76,7 @@ export function Material({
     return (
       <GlassView
         {...viewProps}
-        glassEffectStyle="regular"
+        glassEffectStyle={glassEffectStyle}
         tintColor={tintColor}
         isInteractive={isInteractive}
       >

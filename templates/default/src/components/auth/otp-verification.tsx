@@ -24,7 +24,6 @@ import {
   defaultScrollAnchorForRole,
   dynamicTypeSize,
   scrollDismissesKeyboard,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { OtpField } from "@/components/ui/otp-field";
 import { useDynamicFont } from "@/lib/dynamic-font";
@@ -35,7 +34,11 @@ import { authClient } from "@/lib/auth-client";
 import { Colors } from "@/constants/theme";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { ErrorText } from "@/components/ui/status-text";
+import { useAuthStatus } from "@/hooks/use-auth-status";
+import { logSignIn } from "@/lib/events";
 import { fail, succeed } from "@/lib/form-result";
+import { otpErrorInfo } from "@/lib/otp-errors";
+import { recordOtpRequest } from "@/lib/otp-requests";
 
 export type OtpFlow = "verify-email" | "sign-in";
 
@@ -46,8 +49,55 @@ type OtpVerificationProps = {
   initialOtp?: string;
 };
 
-type OtpState = { error?: string; ok?: boolean };
+type OtpState = { error?: string; ok?: boolean; badCode?: boolean };
 const initialState: OtpState = {};
+
+async function verifyCode(
+  email: string,
+  code: string,
+  isSignIn: boolean,
+  wasGuest: boolean,
+): Promise<OtpState> {
+  try {
+    const response = isSignIn
+      ? await authClient.signIn.emailOtp({ email, otp: code })
+      : await authClient.emailOtp.verifyEmail({ email, otp: code });
+
+    if (response.error) {
+      const info = otpErrorInfo(response.error);
+      if (info) return { ...fail(info.message), badCode: info.badCode };
+      return { ...fail("Invalid or expired code. Please try again."), badCode: true };
+    }
+
+    if (isSignIn) logSignIn("otp", wasGuest);
+    succeed(isSignIn ? "Signed in" : "Email verified");
+    return { ok: true };
+  } catch {
+    return {
+      ...fail(
+        isSignIn ? "Sign in failed. Please try again." : "Verification failed. Please try again.",
+      ),
+      badCode: true,
+    };
+  }
+}
+
+async function resendCode(email: string, isSignIn: boolean): Promise<OtpState> {
+  const type = isSignIn ? "sign-in" : "email-verification";
+  try {
+    const response = await authClient.emailOtp.sendVerificationOtp({ email, type });
+    if (response.error) {
+      return fail(
+        otpErrorInfo(response.error)?.message ?? "Failed to send code. Please try again.",
+      );
+    }
+    recordOtpRequest(email, type);
+    succeed("New verification code sent");
+    return { ok: true };
+  } catch {
+    return fail("Failed to send code. Please try again.");
+  }
+}
 
 export function OtpVerification({
   email,
@@ -60,46 +110,20 @@ export function OtpVerification({
   const [otp, setOtp] = useState(initialOtp);
   const [lastAction, setLastAction] = useState<"verify" | "resend">("verify");
   const isSignIn = flow === "sign-in";
+  const { isGuest } = useAuthStatus();
 
   const [verifyState, verify, isVerifying] = useActionState<OtpState, void>(async () => {
-    const code = otpState.value;
+    const code = otpState.get();
     if (code.length !== 6) {
-      return fail("Please enter the 6-digit code");
+      return { ...fail("Please enter the 6‑digit code"), badCode: true };
     }
-
-    try {
-      const response = isSignIn
-        ? await authClient.signIn.emailOtp({ email: email.trim(), otp: code })
-        : await authClient.emailOtp.verifyEmail({ email: email.trim(), otp: code });
-
-      if (response.error) {
-        return fail("Invalid or expired code. Please try again.");
-      }
-
-      succeed(isSignIn ? "Signed in" : "Email verified");
-      return { ok: true };
-    } catch {
-      return fail(
-        isSignIn ? "Sign in failed. Please try again." : "Verification failed. Please try again.",
-      );
-    }
+    return verifyCode(email.trim(), code, isSignIn, isGuest);
   }, initialState);
 
-  const [resendState, resend, isResending] = useActionState<OtpState, void>(async () => {
-    try {
-      const response = await authClient.emailOtp.sendVerificationOtp({
-        email: email.trim(),
-        type: isSignIn ? "sign-in" : "email-verification",
-      });
-      if (response.error) {
-        return fail("Failed to send code. Please try again.");
-      }
-      succeed("New verification code sent");
-      return { ok: true };
-    } catch {
-      return fail("Failed to send code. Please try again.");
-    }
-  }, initialState);
+  const [resendState, resend, isResending] = useActionState<OtpState, void>(
+    () => resendCode(email.trim(), isSignIn),
+    initialState,
+  );
 
   const runVerify = () => {
     setLastAction("verify");
@@ -111,7 +135,7 @@ export function OtpVerification({
   };
 
   const error = lastAction === "resend" ? resendState.error : verifyState.error;
-  const invalidCode = lastAction === "verify" && !!verifyState.error;
+  const invalidCode = lastAction === "verify" && verifyState.badCode === true;
 
   const verifyLabel = (() => {
     if (isVerifying) return isSignIn ? "Signing in..." : "Verifying...";
@@ -119,11 +143,10 @@ export function OtpVerification({
   })();
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
       <ScrollView
         modifiers={[
           scrollDismissesKeyboard("interactively"),
-          tint(Colors.primary),
           defaultScrollAnchorForRole("center", "sizeChanges"),
         ]}
       >
@@ -160,7 +183,7 @@ export function OtpVerification({
                 multilineTextAlignment("center"),
               ]}
             >
-              Enter the 6-digit code sent to
+              Enter the 6‑digit code sent to
             </Text>
             <Text modifiers={[dfont({ size: 15, weight: "semibold" })]}>{email}</Text>
           </VStack>

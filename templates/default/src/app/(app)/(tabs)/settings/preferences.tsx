@@ -1,5 +1,5 @@
 import { Host, ScrollView, VStack } from "@expo/ui/swift-ui";
-import { frame, padding, scrollDismissesKeyboard, tint } from "@expo/ui/swift-ui/modifiers";
+import { frame, padding, scrollDismissesKeyboard } from "@expo/ui/swift-ui/modifiers";
 
 import { CapsuleToggleRow } from "@/components/ui/capsule-toggle-row";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -15,8 +15,8 @@ export default function PreferencesScreen() {
   const [motion, setMotion] = useReduceMotionPref();
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView modifiers={[scrollDismissesKeyboard("interactively"), tint(Colors.primary)]}>
+    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
+      <ScrollView modifiers={[scrollDismissesKeyboard("interactively")]}>
         <VStack
           spacing={20}
           alignment="leading"

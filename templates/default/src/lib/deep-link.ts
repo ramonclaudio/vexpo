@@ -1,5 +1,5 @@
 import type { Href } from "expo-router";
-import { parse } from "expo-linking";
+import { parse, unwrapDevLaunchURL } from "expo-linking";
 
 // Public paths, as they appear in the auth emails and on the associated domain.
 const DeepLinkRoutes = {
@@ -32,7 +32,8 @@ type ResolvedDeepLink = {
   params: Record<string, string>;
 };
 
-export function resolveDeepLink(url: string): ResolvedDeepLink {
+export function resolveDeepLink(rawUrl: string): ResolvedDeepLink {
+  const url = rawUrl ? unwrapDevLaunchURL(rawUrl) : rawUrl;
   const empty: ResolvedDeepLink = { href: null, params: {} };
   if (!url || url.includes("..")) return empty;
 

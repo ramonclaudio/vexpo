@@ -3,11 +3,10 @@ import {
   accessibilityElement,
   accessibilityLabel,
   background,
-  clipShape,
-  cornerRadius,
   frame,
   padding,
   redacted,
+  shapes,
   unredacted,
 } from "@expo/ui/swift-ui/modifiers";
 
@@ -18,9 +17,12 @@ function FieldBox() {
   return (
     <VStack
       modifiers={[
-        frame({ maxWidth: Infinity, height: 44 }),
-        background(Colors.muted),
-        cornerRadius(22),
+        frame({ height: 44 }),
+        frame({ maxWidth: Infinity }),
+        background(
+          Colors.muted,
+          shapes.roundedRectangle({ cornerRadius: 22, roundedCornerStyle: "continuous" }),
+        ),
         unredacted(),
       ]}
     >
@@ -34,8 +36,7 @@ function Circle({ size }: { size: number }) {
     <VStack
       modifiers={[
         frame({ width: size, height: size }),
-        background(Colors.muted),
-        clipShape("circle"),
+        background(Colors.muted, shapes.circle()),
         unredacted(),
       ]}
     >
@@ -107,7 +108,13 @@ function SkeletonSessionRow() {
     <VStack
       alignment="leading"
       spacing={12}
-      modifiers={[padding({ all: 16 }), background(Colors.card), cornerRadius(12)]}
+      modifiers={[
+        padding({ all: 16 }),
+        background(
+          Colors.muted,
+          shapes.roundedRectangle({ cornerRadius: 12, roundedCornerStyle: "continuous" }),
+        ),
+      ]}
     >
       <HStack spacing={12}>
         <Text modifiers={[dfont({ size: 16, weight: "semibold" })]}>iPhone 15 Pro</Text>

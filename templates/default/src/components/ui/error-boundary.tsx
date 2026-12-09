@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router, type ErrorBoundaryProps } from "expo-router";
+import { Observe } from "expo-observe";
+import { useRouter, type ErrorBoundaryProps } from "expo-router";
 import { Host, ScrollView, VStack, Text, Button, Image } from "@expo/ui/swift-ui";
 import {
   accessibilityAddTraits,
@@ -14,7 +15,6 @@ import {
   multilineTextAlignment,
   dynamicTypeSize,
   defaultScrollAnchor,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { announce } from "@/lib/a11y";
 import { useDynamicFont } from "@/lib/dynamic-font";
@@ -24,24 +24,30 @@ import { TouchTarget } from "@/constants/layout";
 import { DynamicType } from "@/constants/ui";
 
 export function AppErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const router = useRouter();
   const dfont = useDynamicFont();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
+    Observe.reportError(error);
     if (__DEV__) console.error("[ErrorBoundary]", error);
     announce("Error: something went wrong");
-  }, []);
+  }, [error]);
 
   return (
-    <Host style={{ flex: 1 }}>
+    <Host seedColor={Colors.primary} style={{ flex: 1 }}>
       <ScrollView modifiers={[defaultScrollAnchor("center")]}>
         <VStack
           spacing={20}
           alignment="center"
           modifiers={[
             frame({ maxWidth: Infinity }),
-            padding({ horizontal: 24, top: insets.top + 32, bottom: insets.bottom + 32 }),
-            tint(Colors.primary),
+            padding({
+              leading: insets.left + 24,
+              trailing: insets.right + 24,
+              top: insets.top + 32,
+              bottom: insets.bottom + 32,
+            }),
           ]}
         >
           <Image

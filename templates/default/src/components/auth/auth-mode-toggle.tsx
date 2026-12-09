@@ -1,8 +1,9 @@
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 
 export function AuthModeToggle({ current }: { current: "sign-in" | "sign-up" }) {
+  const router = useRouter();
   return (
     <SegmentedToggle
       accessibilityLabel="Sign in or sign up"

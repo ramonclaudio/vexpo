@@ -3,7 +3,7 @@ import { useNetworkState } from "expo-network";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Host, Text } from "@expo/ui/swift-ui";
-import { foregroundStyle } from "@expo/ui/swift-ui/modifiers";
+import { foregroundStyle, multilineTextAlignment } from "@expo/ui/swift-ui/modifiers";
 
 import { Material } from "@/components/ui/material";
 import { useBannerMotion } from "@/hooks/use-banner-motion";
@@ -53,8 +53,8 @@ export function OfflineBanner() {
       style={{
         position: "absolute",
         top: insets.top + 4,
-        left: 12,
-        right: 12,
+        left: insets.left + 12,
+        right: insets.right + 12,
         zIndex: ZIndex.offlineBanner,
       }}
     >
@@ -72,11 +72,12 @@ export function OfflineBanner() {
           alignItems: "center",
         }}
       >
-        <Host matchContents>
+        <Host matchContents={{ vertical: true }} alignment="center" style={{ width: "100%" }}>
           <Text
             modifiers={[
               dfont({ size: 18, weight: "bold" }),
               foregroundStyle(Colors.destructiveForeground),
+              multilineTextAlignment("center"),
             ]}
           >
             You&apos;re offline

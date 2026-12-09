@@ -1,24 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import {
   Button,
   HStack,
   Image,
   SecureField,
-  type SecureFieldRef,
   TextField,
-  type TextFieldRef,
   useNativeState,
+  type SecureFieldRef,
+  type TextFieldRef,
 } from "@expo/ui/swift-ui";
 import {
   accessibilityHidden,
   accessibilityHint,
   accessibilityInputLabels,
   accessibilityLabel,
+  animation,
+  Animation,
   autocorrectionDisabled,
   background,
   buttonStyle,
-  clipShape,
   contentShape,
+  contentTransition,
   disabled as disabledMod,
   dynamicTypeSize,
   frame,
@@ -32,15 +34,20 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 
 import { ButtonTokens } from "@/constants/layout";
-import { DynamicType } from "@/constants/ui";
+import { Duration, DynamicType, toSeconds } from "@/constants/ui";
 import { Colors } from "@/constants/theme";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { haptics } from "@/lib/haptics";
+import { PASSWORD_MAX_LENGTH } from "@/lib/schemas";
 
 type SubmitLabel = Parameters<typeof submitLabel>[0];
 type ContentType = "password" | "newPassword";
 
+export type PasswordFieldRef = { focus: () => void };
+
 type Props = {
+  ref?: Ref<PasswordFieldRef>;
   onTextChange: (next: string) => void;
   onSubmit?: () => void;
   submitLabelType?: SubmitLabel;
@@ -51,6 +58,7 @@ type Props = {
 };
 
 export function PasswordField({
+  ref,
   onTextChange,
   onSubmit,
   submitLabelType = "done",
@@ -60,23 +68,20 @@ export function PasswordField({
   accessibilityHint: a11yHint = "Enter your password",
 }: Props) {
   const dfont = useDynamicFont();
+  const reduceMotion = useReducedMotion();
   const [visible, setVisible] = useState(false);
+  const [refocus, setRefocus] = useState(false);
   const state = useNativeState("");
+  const focused = useRef(false);
   const textRef = useRef<TextFieldRef>(null);
   const secureRef = useRef<SecureFieldRef>(null);
-  const focused = useRef(false);
-  const pendingRefocus = useRef(false);
-  const didMount = useRef(false);
 
-  useEffect(() => {
-    if (!didMount.current) {
-      didMount.current = true;
-      return;
-    }
-    if (!pendingRefocus.current) return;
-    pendingRefocus.current = false;
-    (visible ? textRef.current : secureRef.current)?.focus();
-  }, [visible]);
+  useImperativeHandle(ref, () => ({
+    focus: () => {
+      if (visible) textRef.current?.focus();
+      else secureRef.current?.focus();
+    },
+  }));
 
   const fieldModifiers = [
     textFieldStyle("plain"),
@@ -98,14 +103,15 @@ export function PasswordField({
       modifiers={[
         padding({ horizontal: 16 }),
         frame({ maxWidth: Infinity, minHeight: ButtonTokens.height }),
-        background(Colors.muted),
-        clipShape("capsule"),
+        background(Colors.muted, shapes.capsule()),
       ]}
     >
       {visible ? (
         <TextField
           ref={textRef}
+          autoFocus={refocus}
           text={state}
+          maxLength={PASSWORD_MAX_LENGTH}
           placeholder={a11yLabel}
           onTextChange={onTextChange}
           onFocusChange={(f) => {
@@ -116,7 +122,9 @@ export function PasswordField({
       ) : (
         <SecureField
           ref={secureRef}
+          autoFocus={refocus}
           text={state}
+          maxLength={PASSWORD_MAX_LENGTH}
           placeholder="••••••••"
           onTextChange={onTextChange}
           onFocusChange={(f) => {
@@ -137,7 +145,7 @@ export function PasswordField({
         ]}
         onPress={() => {
           haptics.selection();
-          pendingRefocus.current = focused.current;
+          setRefocus(focused.current);
           setVisible((v) => !v);
         }}
       >
@@ -147,6 +155,12 @@ export function PasswordField({
           modifiers={[
             dfont({ size: 18 }),
             dynamicTypeSize({ max: DynamicType.control }),
+            ...(reduceMotion
+              ? []
+              : [
+                  contentTransition("symbolEffect", { symbolEffect: { effect: "replace" } }),
+                  animation(Animation.smooth({ duration: toSeconds(Duration.normal) }), visible),
+                ]),
             accessibilityHidden(true),
           ]}
         />

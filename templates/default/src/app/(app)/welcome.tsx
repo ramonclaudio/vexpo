@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import {
   Host,
   VStack,
@@ -19,13 +19,13 @@ import {
   clipped,
   multilineTextAlignment,
   opacity,
+  disabled,
   progressViewStyle,
   frame,
   padding,
   shapes,
   kerning,
   scaleEffect,
-  tint,
   accessibilityAddTraits,
   accessibilityHidden,
   accessibilityLabel,
@@ -39,6 +39,7 @@ import { DynamicType, Duration, toSeconds } from "@/constants/ui";
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton } from "@/components/ui/capsule-button";
 
+import { announce } from "@/lib/a11y";
 import { haptics } from "@/lib/haptics";
 import { Colors } from "@/constants/theme";
 import { useOnboarding } from "@/hooks/use-onboarding";
@@ -70,6 +71,7 @@ const STEPS: readonly WelcomeStep[] = [
 ] as const;
 
 export default function WelcomeScreen() {
+  const router = useRouter();
   const dfont = useDynamicFont();
   const [step, setStep] = useState(0);
   const { markSeen } = useOnboarding();
@@ -81,22 +83,26 @@ export default function WelcomeScreen() {
     router.replace("/");
   };
 
-  const handleNext = () => {
+  const goTo = (idx: number) => {
+    const next = STEPS[idx];
+    if (!next) return;
     haptics.selection();
-    setStep(step + 1);
+    setStep(idx);
+    announce(`${next.title}. ${next.subtitle}`);
   };
+
+  const handleNext = () => goTo(step + 1);
 
   const handlePageChange = (nextID: string) => {
     const idx = STEPS.findIndex((s) => s.id === nextID);
     if (idx === step) return;
-    haptics.selection();
-    setStep(idx);
+    goTo(idx);
   };
 
   const isLast = step === STEPS.length - 1;
 
   return (
-    <Host style={{ flex: 1 }} modifiers={[tint(Colors.primary)]}>
+    <Host seedColor={Colors.primary} style={{ flex: 1 }}>
       <VStack spacing={0}>
         <VStack spacing={12} modifiers={[padding({ horizontal: 24, top: 24 })]}>
           <ProgressView
@@ -105,7 +111,7 @@ export default function WelcomeScreen() {
               progressViewStyle("linear"),
               ...(reduceMotion
                 ? []
-                : [animation(Animation.easeOut({ duration: toSeconds(Duration.normal) }), step)]),
+                : [animation(Animation.smooth({ duration: toSeconds(Duration.normal) }), step)]),
               accessibilityLabel("Onboarding progress"),
               accessibilityValue(`Step ${step + 1} of ${STEPS.length}`),
             ]}
@@ -113,11 +119,14 @@ export default function WelcomeScreen() {
         </VStack>
 
         <TabView
-          selection={STEPS[step].id}
+          selection={STEPS[step]?.id}
           onSelectionChange={handlePageChange}
           modifiers={[
             frame({ maxWidth: Infinity, maxHeight: Infinity }),
             tabViewStyle({ type: "page", indexDisplayMode: "never" }),
+            ...(reduceMotion
+              ? []
+              : [animation(Animation.smooth({ duration: toSeconds(Duration.normal) }), step)]),
           ]}
         >
           {STEPS.map((s) => (
@@ -162,6 +171,7 @@ export default function WelcomeScreen() {
                   modifiers={[
                     dfont({ size: 34, weight: "bold" }),
                     kerning(-0.5),
+                    multilineTextAlignment("center"),
                     accessibilityAddTraits(["isHeader"]),
                   ]}
                 >
@@ -184,22 +194,23 @@ export default function WelcomeScreen() {
 
         <VStack spacing={12} modifiers={[padding({ horizontal: 24, bottom: 24 })]}>
           <ProminentButton
-            label={isLast ? "Get Started" : "Next"}
+            label={isLast ? "Get started" : "Next"}
             onPress={isLast ? handleContinue : handleNext}
           />
-          {!isLast && (
-            <Button
-              label="Skip"
-              modifiers={[
-                buttonStyle("plain"),
-                dfont({ size: ButtonTokens.fontSize, weight: ButtonTokens.secondaryFontWeight }),
-                foregroundStyle(Colors.mutedForeground),
-                frame({ minHeight: TouchTarget.min }),
-                contentShape(shapes.rectangle()),
-              ]}
-              onPress={handleContinue}
-            />
-          )}
+          <Button
+            label="Skip"
+            modifiers={[
+              buttonStyle("plain"),
+              dfont({ size: ButtonTokens.fontSize, weight: ButtonTokens.secondaryFontWeight }),
+              foregroundStyle(Colors.mutedForeground),
+              frame({ minHeight: TouchTarget.min }),
+              contentShape(shapes.rectangle()),
+              opacity(isLast ? 0 : 1),
+              disabled(isLast),
+              accessibilityHidden(isLast),
+            ]}
+            onPress={handleContinue}
+          />
         </VStack>
       </VStack>
     </Host>

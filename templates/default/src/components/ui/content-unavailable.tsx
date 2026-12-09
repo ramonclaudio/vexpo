@@ -1,3 +1,4 @@
+import { type ReactNode } from "react";
 import { Platform } from "react-native";
 import { ContentUnavailableView, Image, Text, VStack } from "@expo/ui/swift-ui";
 import {
@@ -21,20 +22,28 @@ type Props = {
   title: string;
   systemImage: SFSymbol;
   description?: string;
+  actions?: ReactNode;
 };
 
-export function ContentUnavailable({ title, systemImage, description }: Props) {
+export function ContentUnavailable({ title, systemImage, description, actions }: Props) {
   if (NATIVE) {
     return (
-      <ContentUnavailableView title={title} systemImage={systemImage} description={description} />
+      <ContentUnavailableView
+        title={title}
+        systemImage={systemImage}
+        description={description}
+        actions={actions}
+      />
     );
   }
-  return <Fallback title={title} systemImage={systemImage} description={description} />;
+  return (
+    <Fallback title={title} systemImage={systemImage} description={description} actions={actions} />
+  );
 }
 
-function Fallback({ title, systemImage, description }: Props) {
+function Fallback({ title, systemImage, description, actions }: Props) {
   const dfont = useDynamicFont();
-  return (
+  const content = (
     <VStack
       spacing={8}
       alignment="center"
@@ -67,6 +76,13 @@ function Fallback({ title, systemImage, description }: Props) {
           {description}
         </Text>
       ) : null}
+    </VStack>
+  );
+  if (!actions) return content;
+  return (
+    <VStack spacing={12} alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
+      {content}
+      {actions}
     </VStack>
   );
 }

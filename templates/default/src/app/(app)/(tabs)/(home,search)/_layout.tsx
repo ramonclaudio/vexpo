@@ -17,7 +17,6 @@ export default function SharedLayout({ segment }: { segment: string }) {
     <Stack
       screenOptions={{
         ...motion,
-        headerTintColor: Colors.foreground,
         headerBlurEffect: "none",
         headerShadowVisible: false,
         headerLargeTitleShadowVisible: false,
@@ -31,7 +30,7 @@ export default function SharedLayout({ segment }: { segment: string }) {
         options={{
           title: isSearch ? "Search" : "Home",
           headerShown: isSearch,
-          headerLargeTitle: false,
+          headerLargeTitleEnabled: false,
           contentStyle: { backgroundColor: Colors.background },
         }}
       />

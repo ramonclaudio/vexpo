@@ -11,6 +11,7 @@ import {
   disabled as disabledModifier,
   foregroundStyle,
   frame,
+  multilineTextAlignment,
   padding,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
@@ -31,7 +32,7 @@ export function UpdateBanner() {
   const motion = useBannerMotion("bottom");
 
   const showProgress = updates.isDownloading;
-  const showError = !!updates.downloadError;
+  const showError = !!updates.downloadError && !updates.isDownloading;
 
   useEffect(() => {
     if (showError) announce("Update failed. Tap to retry.");
@@ -45,17 +46,18 @@ export function UpdateBanner() {
     showProgress && updates.downloadProgress != null
       ? ` ${Math.round(updates.downloadProgress * 100)}%`
       : "";
-  const label = showError ? "Update failed. Tap to retry." : `Updating${pct}`;
+  const label = showError ? "Update failed. Tap to retry." : `Downloading update${pct}`;
 
   return (
     <Animated.View
       entering={motion.entering}
       exiting={motion.exiting}
+      pointerEvents={showError ? "auto" : "none"}
       style={{
         position: "absolute",
         bottom: insets.bottom + 4,
-        left: 12,
-        right: 12,
+        left: insets.left + 12,
+        right: insets.right + 12,
         zIndex: ZIndex.updateBanner,
       }}
     >
@@ -70,7 +72,7 @@ export function UpdateBanner() {
           alignItems: "center",
         }}
       >
-        <Host matchContents>
+        <Host matchContents={{ vertical: true }} alignment="center" style={{ width: "100%" }}>
           <Button
             modifiers={[
               buttonStyle("plain"),
@@ -84,7 +86,13 @@ export function UpdateBanner() {
             ]}
             onPress={showError ? () => updates.downloadAndApply() : () => {}}
           >
-            <Text modifiers={[dfont({ size: 18, weight: "bold" }), foregroundStyle(fg)]}>
+            <Text
+              modifiers={[
+                dfont({ size: 18, weight: "bold" }),
+                foregroundStyle(fg),
+                multilineTextAlignment("center"),
+              ]}
+            >
               {label}
             </Text>
           </Button>

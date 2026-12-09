@@ -1,4 +1,4 @@
-import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 
 import { FontFamily } from "@/constants/layout";
 import { Colors } from "@/constants/theme";
@@ -23,7 +23,6 @@ export default function TabLayout() {
       sidebarAdaptable
       minimizeBehavior="automatic"
       shadowColor={Colors.separator}
-      badgeBackgroundColor={Colors.destructive}
     >
       <NativeTabs.Trigger name="(home)" contentStyle={{ backgroundColor: Colors.background }}>
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} />

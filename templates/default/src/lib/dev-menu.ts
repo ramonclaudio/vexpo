@@ -4,6 +4,8 @@ import * as Clipboard from "expo-clipboard";
 
 import { authClient, storagePrefix } from "@/lib/auth-client";
 
+const COPY_EXPIRY_MS = 2 * 60 * 1000;
+
 async function copyAuthSessionId() {
   try {
     const res = await authClient.getSession();
@@ -12,7 +14,9 @@ async function copyAuthSessionId() {
       console.log("[DevMenu] No active auth session");
       return;
     }
-    await Clipboard.setStringAsync(id);
+    await Clipboard.setStringAsync(id, {
+      ios: { localOnly: true, expiresAt: new Date(Date.now() + COPY_EXPIRY_MS) },
+    });
     console.log("[DevMenu] Auth session ID copied:", id);
   } catch (err) {
     console.log("[DevMenu] Failed to copy session ID:", err);
@@ -27,9 +31,20 @@ function showPublicEnv() {
 }
 
 // The auth cookie and session live in SecureStore, preferences and onboarding in localStorage.
-function resetAppData() {
-  SecureStore.deleteItemAsync(`${storagePrefix}_cookie`).catch(() => {});
-  SecureStore.deleteItemAsync(`${storagePrefix}_session_data`).catch(() => {});
+async function deleteStoredValue(key: string) {
+  for (const prefix of [key, `${key}.0`, `${key}.1`]) {
+    for (let i = 0; SecureStore.getItem(`${prefix}.${i}`) !== null; i++) {
+      await SecureStore.deleteItemAsync(`${prefix}.${i}`);
+    }
+  }
+  await SecureStore.deleteItemAsync(key);
+}
+
+async function resetAppData() {
+  await Promise.all([
+    deleteStoredValue(`${storagePrefix}_cookie`),
+    deleteStoredValue(`${storagePrefix}_session_data`),
+  ]).catch(() => {});
   localStorage.clear();
   console.log("[DevMenu] App data reset. Reload to start fresh");
 }
@@ -40,7 +55,9 @@ export function registerDevMenuItems() {
   DevClient.registerDevMenuItems([
     {
       name: "Reset App Data",
-      callback: resetAppData,
+      callback: () => {
+        void resetAppData();
+      },
     },
     {
       name: "Copy Auth Session ID",

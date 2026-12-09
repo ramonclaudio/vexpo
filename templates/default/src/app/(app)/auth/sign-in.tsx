@@ -1,6 +1,6 @@
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import * as AppleAuthentication from "expo-apple-authentication";
-import { router, useLocalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useQuery } from "convex/react";
 import { Host, ScrollView, VStack, Button, Text, useNativeState } from "@expo/ui/swift-ui";
 import { scheduleOnRN } from "react-native-worklets";
@@ -23,7 +23,7 @@ import {
   accessibilityAddTraits,
   accessibilityLabel,
   accessibilityHint,
-  tint,
+  lineLimit,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { TouchTarget } from "@/constants/layout";
@@ -42,11 +42,13 @@ import { ProminentButton } from "@/components/ui/capsule-button";
 import { OtpVerification, type OtpFlow } from "@/components/auth/otp-verification";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { GuestOptions } from "@/components/auth/guest-options";
-import { PasswordField } from "@/components/auth/password-field";
+import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 import { ErrorText } from "@/components/ui/status-text";
+import { logSignIn } from "@/lib/events";
 import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { recordOtpRequest, wasOtpRequested } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
 import { useAuthStatus } from "@/hooks/use-auth-status";
@@ -58,8 +60,84 @@ type SignInState = { error?: string };
 const initialState: SignInState = {};
 
 type SignInMethod = "email" | "username" | "otp";
+type SignInAction = SignInMethod | "apple" | "guest";
 
 const NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
+
+async function emailSignIn(
+  email: string,
+  password: string,
+  wasGuest: boolean,
+): Promise<SignInState & { unverified?: boolean }> {
+  try {
+    const response = await authClient.signIn.email({ email, password });
+    if (response.error) {
+      if (response.error.code === NOT_VERIFIED) return { unverified: true };
+      return fail(response.error.message ?? "Invalid email or password");
+    }
+    logSignIn("email", wasGuest);
+    succeed("Signed in");
+    return {};
+  } catch {
+    return fail(UNEXPECTED_ERROR);
+  }
+}
+
+async function sendEmailVerification(email: string): Promise<SignInState> {
+  try {
+    const sent = await authClient.emailOtp.sendVerificationOtp({
+      email,
+      type: "email-verification",
+    });
+    if (sent.error) {
+      return fail(
+        "Your email still needs verifying, and the code wouldn't send. Wait a minute and try again.",
+      );
+    }
+    recordOtpRequest(email, "email-verification");
+    succeed("Verification code sent");
+    return {};
+  } catch {
+    return fail(UNEXPECTED_ERROR);
+  }
+}
+
+async function usernameSignIn(
+  username: string,
+  password: string,
+  wasGuest: boolean,
+): Promise<SignInState> {
+  try {
+    const response = await authClient.signIn.username({ username, password });
+    if (response.error) {
+      if (response.error.code === NOT_VERIFIED) {
+        return fail(
+          "This account still needs its email verified. Sign in with your email address and we'll send a new code.",
+        );
+      }
+      return fail(response.error.message ?? "Invalid username or password");
+    }
+    logSignIn("username", wasGuest);
+    succeed("Signed in");
+    return {};
+  } catch {
+    return fail(UNEXPECTED_ERROR);
+  }
+}
+
+async function sendSignInCode(email: string): Promise<SignInState> {
+  try {
+    const response = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
+    if (response.error) {
+      return fail(response.error.message ?? "Failed to send sign-in code");
+    }
+    recordOtpRequest(email, "sign-in");
+    succeed("Sign-in code sent");
+    return {};
+  } catch {
+    return fail(UNEXPECTED_ERROR);
+  }
+}
 
 type MethodOption = { value: SignInMethod; label: string };
 
@@ -72,6 +150,7 @@ function methodOptions(emailFeatures: boolean): MethodOption[] {
 }
 
 function ForgotPasswordLink() {
+  const router = useRouter();
   const dfont = useDynamicFont();
   return (
     <Button
@@ -92,6 +171,15 @@ function ForgotPasswordLink() {
 
 type LinkParams = { email?: string; otp?: string; flow?: string };
 
+function linkPrefill(link: LinkParams): { email: string; otp: string; flow: OtpFlow } | null {
+  if (!link.email || !link.otp) return null;
+  const flow: OtpFlow = link.flow === "verify-email" ? "verify-email" : "sign-in";
+  if (!wasOtpRequested(link.email, flow === "verify-email" ? "email-verification" : "sign-in")) {
+    return null;
+  }
+  return { email: link.email, otp: link.otp, flow };
+}
+
 export default function SignInScreen() {
   const dfont = useDynamicFont();
   const link = useLocalSearchParams<LinkParams>();
@@ -104,13 +192,37 @@ export default function SignInScreen() {
   const [otpEmail, setOtpEmail] = useState("");
   const [showOtpVerification, setShowOtpVerification] = useState(false);
   const [otpFlow, setOtpFlow] = useState<OtpFlow>("sign-in");
+  const [linkOtp, setLinkOtp] = useState("");
+  const [lastAction, setLastAction] = useState<SignInAction | null>(null);
+  const passwordRef = useRef<PasswordFieldRef>(null);
 
-  useEffect(() => {
-    if (!link.email || !link.otp) return;
-    setOtpEmail(link.email);
-    setOtpFlow(link.flow === "verify-email" ? "verify-email" : "sign-in");
-    setShowOtpVerification(true);
-  }, [link.email, link.otp, link.flow]);
+  const resetForm = () => {
+    setLastAction(null);
+    setEmailValue("");
+    usernameFieldState.set("");
+    setUsernameValue("");
+    setPassword("");
+    setOtpEmail("");
+    setLinkOtp("");
+  };
+
+  const start = (action: SignInAction, run: () => void) => {
+    setLastAction(action);
+    startTransition(run);
+  };
+
+  const linkKey = [link.email, link.otp, link.flow].join("\u0000");
+  const [seenLinkKey, setSeenLinkKey] = useState<string | null>(null);
+  if (linkKey !== seenLinkKey) {
+    setSeenLinkKey(linkKey);
+    const prefill = linkPrefill(link);
+    if (prefill) {
+      setOtpEmail(prefill.email);
+      setOtpFlow(prefill.flow);
+      setLinkOtp(prefill.otp);
+      setShowOtpVerification(true);
+    }
+  }
 
   const apple = useAppleAuth({ successMessage: "Signed in with Apple" });
   const providers = useQuery(api.auth.getEnabledProviders);
@@ -123,20 +235,12 @@ export default function SignInScreen() {
   const subtitle = isGuest
     ? "Sign in and everything you did as a guest comes with you."
     : isOtp
-      ? "We'll email you a 6-digit code. No password needed."
+      ? "We'll email you a 6‑digit code. No password needed."
       : "Enter your credentials to access your account.";
 
   const startEmailVerification = async (email: string): Promise<SignInState> => {
-    const sent = await authClient.emailOtp.sendVerificationOtp({
-      email,
-      type: "email-verification",
-    });
-    if (sent.error) {
-      return fail(
-        "Your email still needs verifying, and the code wouldn't send. Wait a minute and try again.",
-      );
-    }
-    succeed("Verification code sent");
+    const sent = await sendEmailVerification(email);
+    if (sent.error) return sent;
     setOtpEmail(email);
     setOtpFlow("verify-email");
     setShowOtpVerification(true);
@@ -149,22 +253,9 @@ export default function SignInScreen() {
       if (!parsed.success) {
         return fail(firstError(parsed)!);
       }
-      try {
-        const response = await authClient.signIn.email({
-          email: parsed.data.email,
-          password: parsed.data.password,
-        });
-        if (response.error) {
-          if (response.error.code === NOT_VERIFIED) {
-            return await startEmailVerification(parsed.data.email);
-          }
-          return fail(response.error.message ?? "Invalid email or password");
-        }
-        succeed("Signed in");
-        return {};
-      } catch {
-        return fail(UNEXPECTED_ERROR);
-      }
+      const result = await emailSignIn(parsed.data.email, parsed.data.password, isGuest);
+      if (result.unverified) return await startEmailVerification(parsed.data.email);
+      return result;
     },
     initialState,
   );
@@ -175,24 +266,7 @@ export default function SignInScreen() {
       if (!parsed.success) {
         return fail(firstError(parsed)!);
       }
-      try {
-        const response = await authClient.signIn.username({
-          username: parsed.data.username,
-          password: parsed.data.password,
-        });
-        if (response.error) {
-          if (response.error.code === NOT_VERIFIED) {
-            return fail(
-              "This account still needs its email verified. Sign in with your email address and we'll send a new code.",
-            );
-          }
-          return fail(response.error.message ?? "Invalid username or password");
-        }
-        succeed("Signed in");
-        return {};
-      } catch {
-        return fail(UNEXPECTED_ERROR);
-      }
+      return usernameSignIn(parsed.data.username, parsed.data.password, isGuest);
     },
     initialState,
   );
@@ -203,32 +277,24 @@ export default function SignInScreen() {
       if (!parsed.success) {
         return fail(firstError(parsed)!);
       }
-      try {
-        const response = await authClient.emailOtp.sendVerificationOtp({
-          email: parsed.data.email,
-          type: "sign-in",
-        });
-        if (response.error) {
-          return fail(response.error.message ?? "Failed to send sign-in code");
-        }
-        succeed("Sign-in code sent");
-        setOtpFlow("sign-in");
-        setShowOtpVerification(true);
-        return {};
-      } catch {
-        return fail(UNEXPECTED_ERROR);
-      }
+      const sent = await sendSignInCode(parsed.data.email);
+      if (sent.error) return sent;
+      setOtpEmail(parsed.data.email);
+      setOtpFlow("sign-in");
+      setShowOtpVerification(true);
+      return {};
     },
     initialState,
   );
 
-  const error = [
-    emailState.error,
-    usernameState.error,
-    otpRequestState.error,
-    apple.error,
-    guest.error,
-  ].find(Boolean);
+  const errors: Record<SignInAction, string | undefined> = {
+    email: emailState.error,
+    username: usernameState.error,
+    otp: otpRequestState.error,
+    apple: apple.error,
+    guest: guest.error,
+  };
+  const error = lastAction ? errors[lastAction] : undefined;
   const isLoading = [
     isEmailPending,
     isUsernamePending,
@@ -240,19 +306,22 @@ export default function SignInScreen() {
   if (showOtpVerification) {
     return (
       <OtpVerification
-        key={link.otp}
+        key={linkOtp}
         email={otpEmail}
         flow={otpFlow}
-        initialOtp={link.otp}
-        onBack={() => setShowOtpVerification(false)}
+        initialOtp={linkOtp}
+        onBack={() => {
+          setShowOtpVerification(false);
+          resetForm();
+        }}
       />
     );
   }
 
   const onSubmit = () => {
-    if (signInMethod === "email") return signInWithEmail();
-    if (signInMethod === "username") return signInWithUsername();
-    return sendSignInOtp();
+    if (signInMethod === "email") return start("email", signInWithEmail);
+    if (signInMethod === "username") return start("username", signInWithUsername);
+    return start("otp", sendSignInOtp);
   };
 
   const primaryLabel = isOtp
@@ -264,11 +333,10 @@ export default function SignInScreen() {
       : "Sign in";
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
       <ScrollView
         modifiers={[
           scrollDismissesKeyboard("interactively"),
-          tint(Colors.primary),
           defaultScrollAnchorForRole("center", "sizeChanges"),
         ]}
       >
@@ -288,7 +356,13 @@ export default function SignInScreen() {
             >
               Sign in
             </Text>
-            <Text modifiers={[dfont({ size: 16 }), foregroundStyle(Colors.mutedForeground)]}>
+            <Text
+              modifiers={[
+                dfont({ size: 16 }),
+                foregroundStyle(Colors.mutedForeground),
+                lineLimit({ min: 2, max: 10 }),
+              ]}
+            >
               {subtitle}
             </Text>
           </VStack>
@@ -299,7 +373,11 @@ export default function SignInScreen() {
             accessibilityLabel="Sign-in method"
             value={signInMethod}
             options={methodOptions(emailFeatures)}
-            onChange={(value) => setSignInMethod(value as SignInMethod)}
+            disabled={isLoading}
+            onChange={(value) => {
+              setSignInMethod(value as SignInMethod);
+              resetForm();
+            }}
           />
 
           {error && <ErrorText>{error}</ErrorText>}
@@ -310,6 +388,7 @@ export default function SignInScreen() {
                 <CapsuleTextField
                   placeholder="you@example.com"
                   onTextChange={setEmailValue}
+                  onSubmit={() => passwordRef.current?.focus()}
                   modifiers={[
                     keyboardType("email-address"),
                     autocorrectionDisabled(),
@@ -324,8 +403,9 @@ export default function SignInScreen() {
               </LabeledField>
               <LabeledField label="Password">
                 <PasswordField
+                  ref={passwordRef}
                   onTextChange={setPassword}
-                  onSubmit={() => startTransition(() => signInWithEmail())}
+                  onSubmit={() => start("email", signInWithEmail)}
                   disabled={isLoading}
                   accessibilityLabel="Password"
                 />
@@ -343,9 +423,10 @@ export default function SignInScreen() {
                   onTextChange={(text) => {
                     "worklet";
                     const next = maskUsername(text);
-                    usernameFieldState.value = next;
+                    usernameFieldState.set(next);
                     scheduleOnRN(setUsernameValue, next);
                   }}
+                  onSubmit={() => passwordRef.current?.focus()}
                   modifiers={[
                     keyboardType("ascii-capable"),
                     autocorrectionDisabled(),
@@ -360,8 +441,9 @@ export default function SignInScreen() {
               </LabeledField>
               <LabeledField label="Password">
                 <PasswordField
+                  ref={passwordRef}
                   onTextChange={setPassword}
-                  onSubmit={() => startTransition(() => signInWithUsername())}
+                  onSubmit={() => start("username", signInWithUsername)}
                   disabled={isLoading}
                   accessibilityLabel="Password"
                 />
@@ -380,7 +462,7 @@ export default function SignInScreen() {
                   autocorrectionDisabled(),
                   textInputAutocapitalization("never"),
                   textContentType("username"),
-                  onSubmitModifier(() => startTransition(() => sendSignInOtp())),
+                  onSubmitModifier(() => start("otp", sendSignInOtp)),
                   disabled(isLoading),
                   submitLabel("send"),
                   accessibilityLabel("Email address"),
@@ -392,14 +474,14 @@ export default function SignInScreen() {
 
           <ProminentButton
             label={primaryLabel}
-            onPress={() => startTransition(onSubmit)}
+            onPress={onSubmit}
             disabled={isLoading}
           />
 
           {!isOtp && showApple && (
             <AppleButton
               type={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-              onPress={() => startTransition(() => apple.signIn())}
+              onPress={() => start("apple", apple.signIn)}
               disabled={isLoading}
             />
           )}
@@ -409,7 +491,13 @@ export default function SignInScreen() {
             showGuest={showGuest}
             isGuest={isGuest}
             isLoading={isLoading}
-            guest={guest}
+            guest={{
+              ...guest,
+              signIn: () => {
+                setLastAction("guest");
+                guest.signIn();
+              },
+            }}
           />
         </VStack>
       </ScrollView>

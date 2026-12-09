@@ -1,6 +1,6 @@
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { useQuery } from "convex/react";
-import { router } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
 
 import { api } from "@/convex/_generated/api";
 import { Host, ScrollView, VStack, Text } from "@expo/ui/swift-ui";
@@ -19,7 +19,6 @@ import {
   accessibilityAddTraits,
   accessibilityLabel,
   accessibilityHint,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
@@ -32,24 +31,44 @@ import { LabeledField } from "@/components/ui/labeled-field";
 import { ErrorText } from "@/components/ui/status-text";
 import { announce } from "@/lib/a11y";
 import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { recordOtpRequest } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
 
 type ForgotState = { error?: string };
 const initialState: ForgotState = {};
 
+const RESET_UNAVAILABLE = __DEV__
+  ? "Password reset is unavailable until email verification is set up. See the Resend setup in the README."
+  : "Password reset isn't available.";
+
+async function sendResetCode(email: string): Promise<ForgotState> {
+  try {
+    const response = await authClient.emailOtp.requestPasswordReset({ email });
+
+    if (response.error) {
+      return fail(response.error.message ?? "Failed to send reset code");
+    }
+    recordOtpRequest(email, "forget-password");
+    succeed("Reset code sent");
+    return {};
+  } catch {
+    return fail(UNEXPECTED_ERROR);
+  }
+}
+
 export default function ForgotPasswordScreen() {
+  const router = useRouter();
+  const navigation = useNavigation();
   const dfont = useDynamicFont();
   const [email, setEmail] = useState("");
   const providers = useQuery(api.auth.getEnabledProviders);
 
   useEffect(() => {
     if (providers !== undefined && providers.emailFeatures === false) {
-      announce(
-        "Password reset is unavailable until email verification is set up. Run npx vexpo full.",
-      );
+      announce(RESET_UNAVAILABLE);
       router.replace("/auth/sign-in");
     }
-  }, [providers]);
+  }, [providers, router]);
 
   const [state, submit, isPending] = useActionState<ForgotState, void>(async () => {
     const parsed = forgotPasswordSchema.safeParse({ email });
@@ -57,26 +76,16 @@ export default function ForgotPasswordScreen() {
       return fail(firstError(parsed)!);
     }
 
-    try {
-      const response = await authClient.emailOtp.sendVerificationOtp({
-        email: parsed.data.email,
-        type: "forget-password",
-      });
-
-      if (response.error) {
-        return fail(response.error.message ?? "Failed to send reset code");
-      }
-      succeed("Reset code sent");
-      router.push({ pathname: "/auth/reset-password", params: { email: parsed.data.email } });
-      return {};
-    } catch {
-      return fail(UNEXPECTED_ERROR);
-    }
+    const result = await sendResetCode(parsed.data.email);
+    if (result.error) return result;
+    if (!navigation.isFocused()) return {};
+    router.push({ pathname: "/auth/reset-password", params: { email: parsed.data.email } });
+    return {};
   }, initialState);
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView modifiers={[scrollDismissesKeyboard("interactively"), tint(Colors.primary)]}>
+    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
+      <ScrollView modifiers={[scrollDismissesKeyboard("interactively")]}>
         <VStack
           spacing={20}
           alignment="leading"
@@ -94,7 +103,7 @@ export default function ForgotPasswordScreen() {
               Reset your password
             </Text>
             <Text modifiers={[dfont({ size: 16 }), foregroundStyle(Colors.mutedForeground)]}>
-              Enter your email and we&apos;ll send you a 6-digit code.
+              Enter your email and we&apos;ll send you a 6‑digit code.
             </Text>
           </VStack>
 
@@ -125,7 +134,11 @@ export default function ForgotPasswordScreen() {
           />
 
           <VStack alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
-            <PlainButton label="Back to sign in" onPress={() => router.back()} />
+            <PlainButton
+              label="Back to sign in"
+              onPress={() => router.back()}
+              disabled={isPending}
+            />
           </VStack>
         </VStack>
       </ScrollView>

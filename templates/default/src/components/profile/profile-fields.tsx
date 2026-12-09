@@ -1,18 +1,20 @@
-import { Text, TextField } from "@expo/ui/swift-ui";
+import { useState } from "react";
+import { Text, TextField, type TextFieldRef } from "@expo/ui/swift-ui";
 import {
   accessibilityElement,
   accessibilityHint,
   accessibilityLabel,
   autocorrectionDisabled,
   background,
-  cornerRadius,
   disabled,
   foregroundStyle,
   frame,
   keyboardType,
   lineLimit,
+  onSubmit,
   padding,
   privacySensitive,
+  shapes,
   submitLabel,
   textContentType,
   textFieldStyle,
@@ -61,6 +63,10 @@ export function ProfileFields({
   onSave: () => void;
 }) {
   const dfont = useDynamicFont();
+  const [usernameField, setUsernameField] = useState<TextFieldRef | null>(null);
+  const [emailField, setEmailField] = useState<TextFieldRef | null>(null);
+  const [bioField, setBioField] = useState<TextFieldRef | null>(null);
+  const focusBio = () => void bioField?.focus();
 
   return (
     <>
@@ -74,6 +80,7 @@ export function ProfileFields({
             textContentType("name"),
             disabled(isSaving),
             submitLabel("next"),
+            onSubmit(isGuest ? focusBio : () => void usernameField?.focus()),
             accessibilityLabel("Name"),
             accessibilityHint("Edit the display name for your account"),
           ]}
@@ -84,12 +91,13 @@ export function ProfileFields({
         <>
           <LabeledField label="Username">
             <CapsuleTextField
+              ref={setUsernameField}
               text={usernameState}
               placeholder="johndoe"
               onTextChange={(text) => {
                 "worklet";
                 const next = maskUsername(text);
-                usernameState.value = next;
+                usernameState.set(next);
                 scheduleOnRN(onUsernameChange, next);
               }}
               modifiers={[
@@ -99,15 +107,17 @@ export function ProfileFields({
                 textContentType("username"),
                 disabled(isSaving),
                 submitLabel("next"),
+                onSubmit(emailFeatures ? () => void emailField?.focus() : focusBio),
                 accessibilityLabel("Username"),
                 accessibilityHint("Edit the username for your account"),
               ]}
             />
-            <HelperText>Name and username are visible to other users.</HelperText>
+            <HelperText>Name and username are shown on your profile.</HelperText>
           </LabeledField>
 
           <LabeledField label="Email">
             <CapsuleTextField
+              ref={setEmailField}
               text={emailState}
               placeholder="you@example.com"
               onTextChange={onEmailChange}
@@ -119,6 +129,7 @@ export function ProfileFields({
                 privacySensitive(),
                 disabled(isSaving || !emailFeatures),
                 submitLabel("next"),
+                onSubmit(focusBio),
                 accessibilityLabel("Email address"),
                 accessibilityHint(
                   emailFeatures
@@ -127,27 +138,35 @@ export function ProfileFields({
                 ),
               ]}
             />
-            <HelperText>
-              {emailFeatures
-                ? "Changing your email requires verifying the new address with a 6-digit code."
-                : "Email change requires Resend setup. Run `npx vexpo full` to enable."}
-            </HelperText>
+            {emailFeatures ? (
+              <HelperText>
+                Changing your email requires verifying the new address with a 6‑digit code.
+              </HelperText>
+            ) : __DEV__ ? (
+              <HelperText>
+                Email change requires Resend. See the Resend setup in the README.
+              </HelperText>
+            ) : null}
           </LabeledField>
         </>
       )}
 
       <LabeledField label="Bio">
         <TextField
+          ref={setBioField}
           text={bioState}
-          placeholder="Tell others about yourself"
+          placeholder="A few words about yourself"
           onTextChange={onBioChange}
+          maxLength={BIO_MAX_LENGTH}
           axis="vertical"
           modifiers={[
             textFieldStyle("plain"),
             padding({ horizontal: 16, vertical: 12 }),
             frame({ maxWidth: Infinity }),
-            background(Colors.muted),
-            cornerRadius(20),
+            background(
+              Colors.muted,
+              shapes.roundedRectangle({ cornerRadius: 20, roundedCornerStyle: "continuous" }),
+            ),
             dfont({ size: 16 }),
             lineLimit({ min: 1, max: 4 }),
             disabled(isSaving),
@@ -159,7 +178,7 @@ export function ProfileFields({
         <HelperText>
           {isGuest
             ? `Up to ${BIO_MAX_LENGTH} characters. It comes with you when you create an account.`
-            : `Up to ${BIO_MAX_LENGTH} characters. Visible on your public profile.`}
+            : `Up to ${BIO_MAX_LENGTH} characters. Shown on your profile.`}
         </HelperText>
       </LabeledField>
 

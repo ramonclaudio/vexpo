@@ -1,5 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
+import { AppState } from "react-native";
 import {
+  checkForUpdateAsync,
   fetchUpdateAsync,
   isEnabled,
   reloadAsync,
@@ -37,6 +39,15 @@ function reloadScreenOptions(scheme: "light" | "dark", reduceMotion: boolean): R
   };
 }
 
+function fetchIfAvailable() {
+  checkForUpdateAsync().then(
+    (result) => {
+      if (result.isAvailable) fetchUpdateAsync().catch(() => {});
+    },
+    () => {},
+  );
+}
+
 export function useAppUpdates() {
   const enabled = isEnabled && !__DEV__;
   const live = useUpdates();
@@ -44,15 +55,27 @@ export function useAppUpdates() {
   const reduceMotion = useReducedMotion();
   const state = enabled ? live : NOOP_STATE;
 
+  const onForeground = useEffectEvent(() => {
+    if (!state.isUpdatePending && !state.isDownloading) fetchIfAvailable();
+  });
+
   useEffect(() => {
-    if (enabled && state.isUpdatePending) {
-      reloadAsync({ reloadScreenOptions: reloadScreenOptions(scheme, reduceMotion) });
-    }
-  }, [enabled, state.isUpdatePending, scheme, reduceMotion]);
+    if (!enabled) return;
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") onForeground();
+    });
+    return () => subscription.remove();
+  }, [enabled]);
 
   const downloadAndApply = () => {
     if (!enabled || state.isDownloading) return;
-    fetchUpdateAsync();
+    const options = reloadScreenOptions(scheme, reduceMotion);
+    fetchUpdateAsync().then(
+      (result) => {
+        if (result.isNew) reloadAsync({ reloadScreenOptions: options }).catch(() => {});
+      },
+      () => {},
+    );
   };
 
   return { ...state, downloadAndApply };

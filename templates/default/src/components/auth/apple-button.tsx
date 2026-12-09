@@ -21,7 +21,7 @@ export function AppleButton({
   const { fontScale } = useWindowDimensions();
   const height = ButtonTokens.height * Math.min(Math.max(fontScale, 1), MAX_SCALE);
   return (
-    <VStack alignment="center" modifiers={[frame({ maxWidth: Infinity, height })]}>
+    <VStack alignment="center" modifiers={[frame({ height }), frame({ maxWidth: Infinity })]}>
       <RNHostView>
         <AppleAuthentication.AppleAuthenticationButton
           buttonType={type}

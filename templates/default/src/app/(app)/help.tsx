@@ -1,24 +1,45 @@
 import { useState } from "react";
 import Constants from "expo-constants";
+import { Observe } from "expo-observe";
 import { Stack } from "expo-router";
 import { openURL, canOpenURL } from "expo-linking";
-import { Host, ScrollView, VStack, Text, DisclosureGroup } from "@expo/ui/swift-ui";
 import {
+  Host,
+  ScrollView,
+  VStack,
+  Text,
+  TextField,
+  DisclosureGroup,
+  useNativeState,
+} from "@expo/ui/swift-ui";
+import {
+  accessibilityHint,
+  accessibilityLabel,
   background,
-  cornerRadius,
+  disabled,
   foregroundStyle,
   frame,
+  lineLimit,
+  multilineTextAlignment,
   padding,
-  tint,
+  scrollDismissesKeyboard,
+  shapes,
+  submitLabel,
+  textFieldStyle,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { ContentUnavailable } from "@/components/ui/content-unavailable";
 import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
+import { ProminentButton } from "@/components/ui/capsule-button";
+import { HelperText } from "@/components/ui/helper-text";
+import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 import { SectionLabel } from "@/components/ui/section-label";
 import { TouchTarget } from "@/constants/layout";
 
-import { ErrorText } from "@/components/ui/status-text";
-import { fail } from "@/lib/form-result";
+import { ErrorText, SuccessText } from "@/components/ui/status-text";
+import { ACCOUNT_DELETION_GRACE_MS } from "@/convex/constants";
+import { useDiagnosticsRevokedThisLaunch, useShareDiagnostics } from "@/lib/diagnostics";
+import { fail, succeed } from "@/lib/form-result";
 import { haptics } from "@/lib/haptics";
 import { Colors } from "@/constants/theme";
 
@@ -29,6 +50,7 @@ type SupportConfig = {
 };
 
 const support = (Constants.expoConfig?.extra?.support ?? {}) as SupportConfig;
+const GRACE_DAYS = Math.round(ACCOUNT_DELETION_GRACE_MS / (24 * 60 * 60 * 1000));
 
 const FAQ_ITEMS = [
   {
@@ -44,7 +66,7 @@ const FAQ_ITEMS = [
   {
     question: "How do I change my email?",
     answer:
-      "Open Profile, edit the email and save. A 6-digit code goes to the new address, and the change lands once you enter it.",
+      "Open Profile, edit the email and save. A 6‑digit code goes to the new address, and the change lands once you enter it.",
   },
   {
     question: "How do I change my password?",
@@ -62,16 +84,132 @@ const FAQ_ITEMS = [
   },
   {
     question: "How do I delete my account?",
-    answer:
-      "Settings, then Delete account. Face ID or your passcode confirms it. You have 30 days to sign back in and restore it. After that it's permanent.",
+    answer: `Settings, then Delete account. Face ID or your passcode confirms it. You have ${GRACE_DAYS} days to sign back in and restore it. After that it's permanent.`,
   },
 ];
+
+type Rating = "none" | "1" | "2" | "3" | "4" | "5";
+
+const RATING_OPTIONS: { value: Rating; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "1", label: "1" },
+  { value: "2", label: "2" },
+  { value: "3", label: "3" },
+  { value: "4", label: "4" },
+  { value: "5", label: "5" },
+];
+
+const RATING_SCALE = { min: 1, max: 5 };
+
+async function tryOpenURL(url: string): Promise<boolean> {
+  try {
+    await openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function sendFeedback(message: string, rating: Rating): Promise<void> {
+  Observe.reportFeedback({
+    id: "help",
+    ...(message ? { message } : {}),
+    ...(rating === "none" ? {} : { rating: Number(rating), scale: RATING_SCALE }),
+  });
+  await Observe.dispatchEvents().catch(() => {});
+  succeed("Feedback sent. Thank you");
+}
+
+function useFeedbackDraft() {
+  const messageState = useNativeState("");
+  const [message, setMessage] = useState("");
+  const [rating, setRating] = useState<Rating>("none");
+  return { messageState, message, setMessage, rating, setRating };
+}
+
+function FeedbackForm({ draft }: { draft: ReturnType<typeof useFeedbackDraft> }) {
+  const { messageState, message, setMessage, rating, setRating } = draft;
+  const dfont = useDynamicFont();
+  const shareDiagnostics = useShareDiagnostics();
+  const revokedThisLaunch = useDiagnosticsRevokedThisLaunch();
+  const canReport = shareDiagnostics && !revokedThisLaunch;
+  const [isSending, setIsSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const trimmed = message.trim();
+  const canSend = canReport && !isSending && (trimmed.length > 0 || rating !== "none");
+
+  const submit = async () => {
+    if (!canSend) return;
+    setIsSending(true);
+    setSent(false);
+    await sendFeedback(trimmed, rating);
+    messageState.set("");
+    setMessage("");
+    setRating("none");
+    setIsSending(false);
+    setSent(true);
+  };
+
+  return (
+    <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
+      <SectionLabel>SEND FEEDBACK</SectionLabel>
+      <TextField
+        text={messageState}
+        placeholder="What's working, and what isn't?"
+        onTextChange={(next) => {
+          setMessage(next);
+          setSent(false);
+        }}
+        axis="vertical"
+        modifiers={[
+          textFieldStyle("plain"),
+          padding({ horizontal: 16, vertical: 12 }),
+          frame({ maxWidth: Infinity }),
+          background(
+            Colors.muted,
+            shapes.roundedRectangle({ cornerRadius: 20, roundedCornerStyle: "continuous" }),
+          ),
+          dfont({ size: 16 }),
+          lineLimit({ min: 3, max: 6 }),
+          disabled(isSending || !canReport),
+          submitLabel("done"),
+          accessibilityLabel("Feedback"),
+          accessibilityHint("Describe what you like or what went wrong"),
+        ]}
+      />
+      <SectionLabel>RATING (OPTIONAL)</SectionLabel>
+      <SegmentedToggle
+        value={rating}
+        options={RATING_OPTIONS}
+        onChange={(next) => {
+          setRating(next);
+          setSent(false);
+        }}
+        accessibilityLabel="Rating from 1 to 5"
+      />
+      <ProminentButton
+        label={isSending ? "Sending..." : "Send feedback"}
+        onPress={submit}
+        disabled={!canSend}
+      />
+      {sent ? <SuccessText>Thanks. Your feedback is on its way.</SuccessText> : null}
+      <HelperText modifiers={[padding({ horizontal: 8 })]}>
+        {!shareDiagnostics
+          ? "Feedback is sent with diagnostics. Turn on Share Diagnostics in Privacy to send it."
+          : revokedThisLaunch
+            ? "Feedback resumes the next time you open the app."
+            : "Feedback goes to the developer with the app version and device model. Leave out personal details."}
+      </HelperText>
+    </VStack>
+  );
+}
 
 export default function HelpScreen() {
   const dfont = useDynamicFont();
   const [searchText, setSearchText] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [linkError, setLinkError] = useState<string | null>(null);
+  const feedbackDraft = useFeedbackDraft();
   const raiseLinkError = (message: string) => setLinkError(fail(message).error);
   const toggleExpanded = (question: string, next: boolean) => {
     haptics.selection();
@@ -91,22 +229,14 @@ export default function HelpScreen() {
   const handleOpenIssues = async () => {
     if (!issuesUrl) return;
     setLinkError(null);
-    const canOpen = await canOpenURL(issuesUrl);
-    if (canOpen) {
-      openURL(issuesUrl);
-    } else {
-      raiseLinkError("Couldn't open the issues page.");
-    }
+    if (!(await tryOpenURL(issuesUrl))) raiseLinkError("Couldn't open the issues page.");
   };
 
   const handleOpenEmail = async () => {
     if (!support.email) return;
     setLinkError(null);
     const url = `mailto:${support.email}?subject=${encodeURIComponent("App Support")}`;
-    const canOpen = await canOpenURL(url);
-    if (canOpen) {
-      openURL(url);
-    } else {
+    if (!(await canOpenURL(url)) || !(await tryOpenURL(url))) {
       raiseLinkError(`No email app configured. Contact ${support.email} directly.`);
     }
   };
@@ -128,8 +258,8 @@ export default function HelpScreen() {
           />
         </Stack.Toolbar>
       ) : null}
-      <Host style={{ flex: 1, backgroundColor: Colors.background }}>
-        <ScrollView modifiers={[tint(Colors.primary)]}>
+      <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
+        <ScrollView modifiers={[scrollDismissesKeyboard("interactively")]}>
           <VStack
             spacing={12}
             alignment="leading"
@@ -165,7 +295,7 @@ export default function HelpScreen() {
                 description="Try a different search term"
               />
             ) : (
-              <VStack spacing={8} modifiers={[frame({ maxWidth: Infinity })]}>
+              <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
                 <SectionLabel>FREQUENTLY ASKED</SectionLabel>
                 {filteredFaq.map((item) => (
                   <VStack
@@ -174,12 +304,16 @@ export default function HelpScreen() {
                     modifiers={[
                       frame({ maxWidth: Infinity }),
                       padding({ horizontal: 20, vertical: 4 }),
-                      background(Colors.muted),
-                      cornerRadius(20),
+                      background(
+                        Colors.muted,
+                        shapes.roundedRectangle({
+                          cornerRadius: 20,
+                          roundedCornerStyle: "continuous",
+                        }),
+                      ),
                     ]}
                   >
                     <DisclosureGroup
-                      label={item.question}
                       isExpanded={!!expanded[item.question]}
                       onIsExpandedChange={(v) => toggleExpanded(item.question, v)}
                       modifiers={[
@@ -187,11 +321,22 @@ export default function HelpScreen() {
                         dfont({ size: 16, weight: "medium" }),
                       ]}
                     >
+                      <DisclosureGroup.Label>
+                        <Text
+                          modifiers={[
+                            multilineTextAlignment("leading"),
+                            frame({ maxWidth: Infinity, alignment: "leading" }),
+                          ]}
+                        >
+                          {item.question}
+                        </Text>
+                      </DisclosureGroup.Label>
                       <Text
                         modifiers={[
                           dfont({ size: 14 }),
                           foregroundStyle(Colors.mutedForeground),
                           padding({ vertical: 8 }),
+                          frame({ maxWidth: Infinity, alignment: "leading" }),
                         ]}
                       >
                         {item.answer}
@@ -201,6 +346,8 @@ export default function HelpScreen() {
                 ))}
               </VStack>
             )}
+
+            {searchText ? null : <FeedbackForm draft={feedbackDraft} />}
           </VStack>
         </ScrollView>
       </Host>

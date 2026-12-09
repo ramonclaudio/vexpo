@@ -18,7 +18,7 @@ export function LabeledField({
     <VStack
       spacing={6}
       alignment="leading"
-      modifiers={[frame({ maxWidth: Infinity }), ...(modifiers ?? [])]}
+      modifiers={[frame({ maxWidth: Infinity, alignment: "leading" }), ...(modifiers ?? [])]}
     >
       <Text modifiers={[dfont({ size: 17, weight: "semibold" })]}>{label}</Text>
       {children}

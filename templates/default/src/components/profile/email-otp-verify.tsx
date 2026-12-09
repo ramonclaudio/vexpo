@@ -37,7 +37,7 @@ export function EmailOtpVerify({
           isVerifying={isVerifying}
           invalidCode={invalidCode}
         />
-        <HelperText>{`A 6-digit code was sent to ${pendingEmail}.`}</HelperText>
+        <HelperText>{`A 6‑digit code was sent to ${pendingEmail}.`}</HelperText>
       </LabeledField>
 
       <ProminentButton
