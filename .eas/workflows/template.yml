@@ -19,19 +19,19 @@ jobs:
       - uses: eas/checkout
       - name: Pack the template
         working_directory: templates/default
-        run: mkdir -p /tmp/vexpo-ci && npm pack --pack-destination /tmp/vexpo-ci
+        run: mkdir -p ../../ci && npm pack --pack-destination ../../ci
       - name: Create an app from the tarball
-        working_directory: /tmp/vexpo-ci
-        run: npx --yes create-expo-app@latest ci-app --template /tmp/vexpo-ci/ramonclaudio-vexpo-*.tgz
+        working_directory: ci
+        run: npx --yes create-expo-app@latest ci-app --template "$PWD"/ramonclaudio-vexpo-*.tgz
       - name: Typecheck the app
-        working_directory: /tmp/vexpo-ci/ci-app
+        working_directory: ci/ci-app
         run: npx tsc --noEmit
       - name: Typecheck the Convex functions
-        working_directory: /tmp/vexpo-ci/ci-app
+        working_directory: ci/ci-app
         run: npx tsc --noEmit -p convex
       - name: Lint
-        working_directory: /tmp/vexpo-ci/ci-app
+        working_directory: ci/ci-app
         run: npx expo lint
       - name: Expo doctor
-        working_directory: /tmp/vexpo-ci/ci-app
+        working_directory: ci/ci-app
         run: npx expo-doctor
