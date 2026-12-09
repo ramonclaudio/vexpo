@@ -1,14 +1,14 @@
 import { ConvexReactClient } from "convex/react";
-import { ObserveRoot, useObserve } from "expo-observe";
+import { Observe, ObserveRoot, useObserve } from "expo-observe";
 import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { Suspense, useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { KeyboardProvider } from "react-native-keyboard-controller";
 import "react-native-reanimated";
 
 import { registerDevMenuItems } from "@/lib/dev-menu";
+import { applyStoredConsent } from "@/lib/diagnostics";
 import { authClient } from "@/lib/auth-client";
 import { BetterAuthConvexProvider } from "@/lib/convex-auth";
 import { assetModules } from "@/lib/assets";
@@ -28,6 +28,18 @@ const convex = new ConvexReactClient(env.convexUrl, {
 });
 
 export { AppErrorBoundary as ErrorBoundary } from "@/components/ui/error-boundary";
+
+Observe.configure({
+  ...(process.env.EXPO_PUBLIC_OBSERVE_ENVIRONMENT && {
+    environment: process.env.EXPO_PUBLIC_OBSERVE_ENVIRONMENT,
+  }),
+  integrations: {
+    "expo-router": { filteredParams: ["email", "otp"] },
+    "expo-image": true,
+    "react-native-reanimated": true,
+  },
+});
+applyStoredConsent();
 
 if (__DEV__) registerDevMenuItems();
 
@@ -58,30 +70,28 @@ function RootNavigator() {
   useEffect(() => {
     if (assetError && __DEV__) console.warn("[assets] failed to load:", assetError);
     if (!isPending && (assets || assetError)) {
-      SplashScreen.hideAsync();
+      SplashScreen.hide();
       markInteractive();
     }
   }, [isPending, assets, assetError, markInteractive]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.background }}>
-      <KeyboardProvider>
-        <NavigationThemeProvider value={colorScheme === "dark" ? NavigationDark : NavigationLight}>
-          <Stack
-            screenOptions={{
-              ...motion,
-              headerShown: false,
-              contentStyle: { backgroundColor: Colors.background },
-            }}
-          >
-            <Stack.Screen name="(app)" />
-            <Stack.Screen name="+not-found" />
-          </Stack>
-          <StatusBar style="auto" />
-          <OfflineBanner />
-          <UpdateBanner />
-        </NavigationThemeProvider>
-      </KeyboardProvider>
+      <NavigationThemeProvider value={colorScheme === "dark" ? NavigationDark : NavigationLight}>
+        <Stack
+          screenOptions={{
+            ...motion,
+            headerShown: false,
+            contentStyle: { backgroundColor: Colors.background },
+          }}
+        >
+          <Stack.Screen name="(app)" />
+          <Stack.Screen name="+not-found" />
+        </Stack>
+        <StatusBar style="auto" />
+        <OfflineBanner />
+        <UpdateBanner />
+      </NavigationThemeProvider>
     </GestureHandlerRootView>
   );
 }

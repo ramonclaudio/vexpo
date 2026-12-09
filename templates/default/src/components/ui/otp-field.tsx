@@ -47,7 +47,7 @@ export function OtpField({
       onTextChange={(raw) => {
         "worklet";
         const digits = maskOtp(raw);
-        text.value = digits;
+        text.set(digits);
         scheduleOnRN(onChange, digits);
       }}
       autoFocus
@@ -57,7 +57,7 @@ export function OtpField({
         kerning(otpKerning(fontScale)),
         multilineTextAlignment("center"),
         dynamicTypeSize({ max: DynamicType.otp }),
-        keyboardType("numeric"),
+        keyboardType("ascii-capable-number-pad"),
         textContentType("oneTimeCode"),
         ...(onVerify ? [onSubmit(onVerify)] : []),
         submitLabel(submit),
@@ -65,7 +65,13 @@ export function OtpField({
         accessibilityLabel("Verification code"),
         accessibilityHint(hint),
         ...(invalidCode
-          ? [strokeBorder({ color: Colors.destructive, shape: "capsule", style: { lineWidth: 2 } })]
+          ? [
+              strokeBorder({
+                content: Colors.destructive,
+                shape: "capsule",
+                style: { lineWidth: 2 },
+              }),
+            ]
           : []),
       ]}
     />

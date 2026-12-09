@@ -11,7 +11,7 @@ const store = createStorage<ThemeMode>(
 );
 
 function applyToWindow(mode: ThemeMode) {
-  Appearance.setColorScheme(mode === "system" ? "unspecified" : mode);
+  Appearance.setColorScheme(mode === "system" ? "auto" : mode);
 }
 
 applyToWindow(store.get());

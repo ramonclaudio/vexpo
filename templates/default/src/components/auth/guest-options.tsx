@@ -1,4 +1,5 @@
 import { startTransition } from "react";
+import { useRouter } from "expo-router";
 import { VStack } from "@expo/ui/swift-ui";
 import { frame } from "@expo/ui/swift-ui/modifiers";
 
@@ -19,6 +20,7 @@ export function GuestOptions({
   isLoading: boolean;
   guest: ReturnType<typeof useGuestSignIn>;
 }) {
+  const router = useRouter();
   if (showGuest) {
     const skipLabel = screen === "sign-in" ? "Skip sign in" : "Skip sign up";
     return (
@@ -35,6 +37,11 @@ export function GuestOptions({
   }
   if (!isGuest) return null;
   return (
-    <SecondaryButton label="Not now" onPress={dismissAuth} disabled={isLoading} filled={false} />
+    <SecondaryButton
+      label="Not now"
+      onPress={() => dismissAuth(router)}
+      disabled={isLoading}
+      filled={false}
+    />
   );
 }

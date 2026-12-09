@@ -1,10 +1,9 @@
-import { useActionState, useEffect, useRef } from "react";
-import { router } from "expo-router";
+import { useActionState } from "react";
+import { type useRouter } from "expo-router";
 
 import { authClient } from "@/lib/auth-client";
 import { haptics } from "@/lib/haptics";
 import { fail, succeed } from "@/lib/form-result";
-import { useAuthStatus } from "@/hooks/use-auth-status";
 
 type GuestState = { error?: string };
 const initialState: GuestState = {};
@@ -15,24 +14,22 @@ function guestSignInError(status?: number): string {
     : "Couldn't start a guest session. Check your connection and try again.";
 }
 
+let guestEntryPending = false;
+
+export function takeGuestEntry(): boolean {
+  const pending = guestEntryPending;
+  guestEntryPending = false;
+  return pending;
+}
+
 export function useGuestSignIn() {
-  const { isGuest } = useAuthStatus();
-  const startedRef = useRef(false);
-
-  useEffect(() => {
-    if (startedRef.current && isGuest) {
-      startedRef.current = false;
-      router.replace("/");
-    }
-  }, [isGuest]);
-
   const [state, signIn, isPending] = useActionState<GuestState, void>(async () => {
     try {
       const response = await authClient.signIn.anonymous();
       if (response.error) {
         return fail(guestSignInError(response.error.status));
       }
-      startedRef.current = true;
+      guestEntryPending = true;
       succeed("Browsing as a guest");
       return {};
     } catch {
@@ -43,7 +40,7 @@ export function useGuestSignIn() {
   return { signIn, isPending, error: state.error };
 }
 
-export function dismissAuth() {
+export function dismissAuth(router: ReturnType<typeof useRouter>) {
   haptics.selection();
   if (router.canGoBack()) router.back();
   else router.replace("/");

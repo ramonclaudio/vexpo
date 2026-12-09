@@ -1,5 +1,5 @@
-import { startTransition, useActionState, useEffect, useState } from "react";
-import { router } from "expo-router";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { Host, ScrollView, VStack, Text, useNativeState } from "@expo/ui/swift-ui";
 import {
@@ -12,12 +12,12 @@ import {
   padding,
   scrollDismissesKeyboard,
   textContentType,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 
 import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
-import { PasswordField } from "@/components/auth/password-field";
+import { refreshConvexAuth } from "@/lib/convex-auth";
+import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { DiscardChangesDialog } from "@/components/ui/discard-changes-dialog";
 import { HelperText } from "@/components/ui/helper-text";
@@ -34,18 +34,41 @@ import { changePasswordSchema, firstError } from "@/lib/schemas";
 type ChangePasswordState = { error?: string; ok?: boolean };
 const initialState: ChangePasswordState = {};
 
+async function changePassword(current: string, next: string): Promise<ChangePasswordState> {
+  try {
+    const res = await authClient.changePassword({
+      currentPassword: current,
+      newPassword: next,
+      revokeOtherSessions: true,
+    });
+    if (res.error) {
+      return fail(res.error.message ?? "Failed to change password");
+    }
+    refreshConvexAuth();
+    succeed("Password changed. Other sessions have been signed out.");
+    return { ok: true };
+  } catch {
+    return fail(UNEXPECTED_ERROR);
+  }
+}
+
 export default function ChangePasswordScreen() {
   const me = useQuery(api.users.getMe);
-  if (!me) return <LoadingScreen />;
-  return <ChangePasswordForm email={me.email} />;
+  const [email, setEmail] = useState<string | null>(null);
+  if (me && me.email !== email) setEmail(me.email);
+  if (!email) return <LoadingScreen />;
+  return <ChangePasswordForm email={email} />;
 }
 
 function ChangePasswordForm({ email }: { email: string }) {
+  const router = useRouter();
   const dfont = useDynamicFont();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const emailState = useNativeState(email);
+  const nextRef = useRef<PasswordFieldRef>(null);
+  const confirmRef = useRef<PasswordFieldRef>(null);
 
   const [state, submit, isPending] = useActionState<ChangePasswordState, void>(async () => {
     const parsed = changePasswordSchema.safeParse({
@@ -54,20 +77,7 @@ function ChangePasswordForm({ email }: { email: string }) {
       confirmPassword: confirm,
     });
     if (!parsed.success) return fail(firstError(parsed)!);
-    try {
-      const res = await authClient.changePassword({
-        currentPassword: current,
-        newPassword: next,
-        revokeOtherSessions: true,
-      });
-      if (res.error) {
-        return fail(res.error.message ?? "Failed to change password");
-      }
-      succeed("Password changed. Other sessions have been signed out.");
-      return { ok: true };
-    } catch {
-      return fail(UNEXPECTED_ERROR);
-    }
+    return changePassword(current, next);
   }, initialState);
 
   const hasInput = current.length > 0 || next.length > 0 || confirm.length > 0;
@@ -75,14 +85,17 @@ function ChangePasswordForm({ email }: { email: string }) {
 
   useEffect(() => {
     if (state.ok) router.back();
-  }, [state.ok]);
+  }, [state.ok, router]);
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+    <Host
+      alignment="center"
+      seedColor={Colors.primary}
+      style={{ flex: 1, backgroundColor: Colors.background }}
+    >
       <ScrollView
         modifiers={[
           scrollDismissesKeyboard("interactively"),
-          tint(Colors.primary),
           defaultScrollAnchorForRole("center", "sizeChanges"),
         ]}
       >
@@ -120,6 +133,7 @@ function ChangePasswordForm({ email }: { email: string }) {
           <LabeledField label="Current password">
             <PasswordField
               onTextChange={setCurrent}
+              onSubmit={() => nextRef.current?.focus()}
               disabled={isPending}
               submitLabelType="next"
               accessibilityLabel="Current password"
@@ -129,7 +143,9 @@ function ChangePasswordForm({ email }: { email: string }) {
 
           <LabeledField label="New password">
             <PasswordField
+              ref={nextRef}
               onTextChange={setNext}
+              onSubmit={() => confirmRef.current?.focus()}
               contentType="newPassword"
               disabled={isPending}
               submitLabelType="next"
@@ -141,6 +157,7 @@ function ChangePasswordForm({ email }: { email: string }) {
 
           <LabeledField label="Confirm new password">
             <PasswordField
+              ref={confirmRef}
               onTextChange={setConfirm}
               onSubmit={() => startTransition(() => submit())}
               contentType="newPassword"

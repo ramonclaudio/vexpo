@@ -1,0 +1,38 @@
+name: Review a new Observe error
+run_name: "New fatal error: ${{ observe.event.exception.type || 'unknown type' }}"
+
+on:
+  observe:
+    new_error:
+      environments: [production]
+      platforms: [ios]
+      if: ${{ observe.event.severity == 'fatal' }}
+
+jobs:
+  error_details:
+    name: Error details
+    type: doc
+    params:
+      md: |
+        # New fatal error
+        - Type: ${{ observe.event.exception.type }}
+        - Message: ${{ observe.event.exception.message }}
+        - Environment: ${{ observe.event.environment }}
+        - Platform: ${{ observe.event.platform }}
+
+        The Stack traces job prints each occurrence. Expo Observe has the rest.
+
+  stack_traces:
+    name: Stack traces
+    environment: development
+    permissions:
+      account:
+        role: runner
+    steps:
+      - name: Print the occurrences
+        run: npx --yes eas-cli@latest observe:errors --fingerprint "${{ observe.event.fingerprint.value }}" --project-id "${{ observe.event.appId }}" --platform ios --environment production --non-interactive
+
+  review:
+    name: Review the error
+    needs: [error_details, stack_traces]
+    type: require-approval

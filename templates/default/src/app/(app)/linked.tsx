@@ -3,17 +3,17 @@ import { Host, ScrollView, Text, VStack, LabeledContent } from "@expo/ui/swift-u
 import {
   accessibilityAddTraits,
   background,
-  cornerRadius,
   foregroundStyle,
   frame,
   padding,
   scrollDismissesKeyboard,
+  shapes,
   textSelection,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
 import { ContentUnavailable } from "@/components/ui/content-unavailable";
+import { SectionLabel } from "@/components/ui/section-label";
 import { Colors } from "@/constants/theme";
 
 export default function LinkedScreen() {
@@ -23,8 +23,8 @@ export default function LinkedScreen() {
   const entries = Object.entries(params).filter(([, v]) => v != null);
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView modifiers={[scrollDismissesKeyboard("interactively"), tint(Colors.primary)]}>
+    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
+      <ScrollView modifiers={[scrollDismissesKeyboard("interactively")]}>
         <VStack
           spacing={20}
           alignment="leading"
@@ -37,32 +37,27 @@ export default function LinkedScreen() {
                 accessibilityAddTraits(["isHeader"]),
               ]}
             >
-              You got here via a deep link
+              Deep link parameters
             </Text>
             <Text modifiers={[dfont({ size: 14 }), foregroundStyle(Colors.mutedForeground)]}>
-              Parameters parsed from the URL are listed below.
+              {entries.length > 0
+                ? "Parameters parsed from the URL are listed below."
+                : "Open this screen from a link with query parameters to see them here."}
             </Text>
           </VStack>
 
           {entries.length > 0 ? (
             <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
-              <Text
-                modifiers={[
-                  dfont({ size: 13, weight: "semibold" }),
-                  foregroundStyle(Colors.mutedForeground),
-                  padding({ horizontal: 8 }),
-                  accessibilityAddTraits(["isHeader"]),
-                ]}
-              >
-                PARAMS
-              </Text>
+              <SectionLabel>PARAMS</SectionLabel>
               <VStack
                 spacing={0}
                 alignment="leading"
                 modifiers={[
                   frame({ maxWidth: Infinity }),
-                  background(Colors.muted),
-                  cornerRadius(20),
+                  background(
+                    Colors.muted,
+                    shapes.roundedRectangle({ cornerRadius: 20, roundedCornerStyle: "continuous" }),
+                  ),
                 ]}
               >
                 {entries.map(([key, value]) => (
@@ -97,7 +92,7 @@ export default function LinkedScreen() {
             <ContentUnavailable
               title="No params"
               systemImage="link.badge.plus"
-              description="This deep link didn't include any parameters."
+              description="This screen was opened without any parameters."
             />
           )}
         </VStack>

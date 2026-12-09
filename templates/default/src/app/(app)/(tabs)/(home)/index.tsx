@@ -6,7 +6,6 @@ import {
   padding,
   frame,
   refreshable,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 
 import { ContentUnavailable } from "@/components/ui/content-unavailable";
@@ -24,8 +23,8 @@ export default function HomeScreen() {
   const now = new Date();
 
   return (
-    <Host style={{ flex: 1 }}>
-      <ScrollView modifiers={[tint(Colors.primary), refreshable(async () => refetch())]}>
+    <Host seedColor={Colors.primary} style={{ flex: 1 }}>
+      <ScrollView modifiers={[refreshable(async () => refetch())]}>
         <VStack
           spacing={24}
           alignment="leading"
@@ -36,9 +35,11 @@ export default function HomeScreen() {
             alignment="leading"
             modifiers={[frame({ maxWidth: Infinity, alignment: "leading" })]}
           >
-            <Text modifiers={[dfont({ size: 14 }), foregroundStyle(Colors.mutedForeground)]}>
-              <Text date={now} dateStyle="date" />
-            </Text>
+            <Text
+              date={now}
+              dateStyle="date"
+              modifiers={[dfont({ size: 14 }), foregroundStyle(Colors.mutedForeground)]}
+            />
             <Text
               modifiers={[
                 dfont({ size: 32, design: "rounded" }),

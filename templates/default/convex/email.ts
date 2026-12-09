@@ -38,8 +38,6 @@ export const handleEmailEvent = internalMutation({
 
 type OTPType = "sign-in" | "email-verification" | "forget-password" | "change-email";
 
-// Public paths from src/lib/deep-link.ts. The associated domain is the Convex site, so these
-// open the app straight onto the screen that takes the code. Change email happens in the app.
 const OPEN_IN_APP: Record<OTPType, string | null> = {
   "sign-in": "/sign-in",
   "email-verification": "/sign-in?flow=verify-email",
@@ -97,6 +95,22 @@ export async function sendAuthOTP(
     subject: `${env.appName}: ${subject} (${otp})`,
     html: renderHtml(heading, body, otp, link),
     text: `${heading}\n\n${body}\n\nCode: ${otp}${openInApp}\n\nThis code expires in 5 minutes.`,
+  });
+}
+
+export async function sendExistingAccountNotice(ctx: GenericCtx<DataModel>, email: string) {
+  if (testMode) {
+    console.log(`[auth] sign-up attempted for existing account ${email}`);
+    return;
+  }
+  const heading = "You already have an account";
+  const body = `Someone tried to create a new ${env.appName} account with this email. If it was you, sign in instead, or reset your password if you forgot it. Otherwise you can ignore this email.`;
+  await resend.sendEmail(requireRunMutationCtx(ctx), {
+    from: `${env.appName} <${env.email.from}>`,
+    to: email,
+    subject: `${env.appName}: ${heading}`,
+    html: `<!doctype html><html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;color:#111"><h1 style="font-size:20px;margin:0 0 16px">${heading}</h1><p style="margin:0">${body}</p></body></html>`,
+    text: `${heading}\n\n${body}`,
   });
 }
 

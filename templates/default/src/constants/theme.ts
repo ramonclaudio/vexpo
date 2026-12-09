@@ -1,6 +1,5 @@
-import { DefaultTheme as RNDefaultTheme } from "expo-router";
-import type { Theme as RNTheme } from "expo-router/react-navigation";
-import { DynamicColorIOS } from "react-native";
+import { DefaultTheme as RNDefaultTheme, type Theme as RNTheme } from "expo-router";
+import { DynamicColorIOS, type ColorValue } from "react-native";
 
 type Tone = {
   light: string;
@@ -9,8 +8,7 @@ type Tone = {
   highContrastDark: string;
 };
 
-// DynamicColorIOS returns an OpaqueColorValue. @expo/ui types colors as string.
-const tone = (t: Tone): string => DynamicColorIOS(t) as unknown as string;
+const tone = (t: Tone): ColorValue => DynamicColorIOS(t);
 
 const NEUTRAL = {
   white: "#FFFFFF",

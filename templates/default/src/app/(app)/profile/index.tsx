@@ -1,22 +1,28 @@
-import { startTransition, useActionState, useEffect, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import { Image as ExpoImage } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { Stack, router } from "expo-router";
+import { openSettings } from "expo-linking";
+import { useRouter, Stack } from "expo-router";
 import { useMutation, useQuery } from "convex/react";
-import { ConvexError } from "convex/values";
 import { Host, ScrollView, VStack, useNativeState } from "@expo/ui/swift-ui";
 import {
   defaultScrollAnchorForRole,
   padding,
   scrollDismissesKeyboard,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
 import { BIO_MAX_LENGTH } from "@/convex/constants";
 import { authClient, signOut } from "@/lib/auth-client";
+import { uploadAvatar } from "@/lib/avatar-upload";
 import { haptics } from "@/lib/haptics";
-import { setNativeValue } from "@/lib/native-state";
 import {
   firstError,
   guestProfileSchema,
@@ -35,9 +41,53 @@ import { EmailOtpVerify } from "@/components/profile/email-otp-verify";
 import { ProfileFields } from "@/components/profile/profile-fields";
 import { SecondaryButton } from "@/components/ui/capsule-button";
 import { fail, succeed } from "@/lib/form-result";
+import { otpErrorInfo } from "@/lib/otp-errors";
 
 type SaveState = { error?: string; success?: string; pendingEmail?: string };
-type OtpState = { error?: string; success?: string };
+type OtpState = { error?: string; success?: string; email?: string };
+type ProfileAction = "save" | "otp" | "avatar" | "signout";
+type AvatarSource = "library" | "camera";
+type TaskResult = { error?: string };
+
+async function settle(task: () => Promise<unknown>): Promise<TaskResult> {
+  try {
+    await task();
+    return {};
+  } catch (err) {
+    return { error: formatError(err) };
+  }
+}
+
+function changeEmailErrorMessage(error: { code?: string; status?: number; message?: string }) {
+  return otpErrorInfo(error)?.message ?? error.message ?? "Invalid or expired code";
+}
+
+async function launchPicker(
+  source: AvatarSource,
+): Promise<ImagePicker.ImagePickerResult | { error: string }> {
+  const options: ImagePicker.ImagePickerOptions = {
+    mediaTypes: ["images"],
+    allowsEditing: true,
+    quality: 0.8,
+    ...(source === "camera" ? { cameraType: ImagePicker.CameraType.front } : {}),
+  };
+  try {
+    return source === "camera"
+      ? await ImagePicker.launchCameraAsync(options)
+      : await ImagePicker.launchImageLibraryAsync(options);
+  } catch (err) {
+    return { error: formatError(err) };
+  }
+}
+
+async function tryOpenSettings(): Promise<boolean> {
+  try {
+    await openSettings();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type EditableProfile = {
   name: string;
@@ -64,7 +114,7 @@ function useField(initial: string) {
     native,
     value,
     set: (next: string) => {
-      setNativeValue(native, next);
+      native.set(next);
       setValue(next);
     },
     setValue,
@@ -84,12 +134,19 @@ function useProfileFields(
     bio: useField(initial.bio),
   };
 
-  const currentKey = me ? `${me._id}:${me.updatedAt}` : null;
-  useEffect(() => {
+  const server = useRef(initial);
+  const serverKey = me ? FIELD_KEYS.map((key) => initial[key]).join("\u0000") : null;
+  const syncFromServer = useEffectEvent(() => {
     if (!me) return;
     const next = fieldValues(me);
-    for (const key of FIELD_KEYS) fields[key].set(next[key]);
-  }, [currentKey]);
+    for (const key of FIELD_KEYS) {
+      if (next[key] !== server.current[key]) fields[key].set(next[key]);
+    }
+    server.current = next;
+  });
+  useEffect(() => {
+    syncFromServer();
+  }, [serverKey]);
 
   return fields;
 }
@@ -116,7 +173,97 @@ function hasProfileChanges(
   );
 }
 
+type UpdateProfile = (args: { bio?: string }) => Promise<unknown>;
+
+async function saveGuest(
+  current: EditableProfile,
+  { name, bio }: FieldValues,
+  updateProfile: UpdateProfile,
+): Promise<SaveState> {
+  const nextName = name.trim();
+  const parsed = guestProfileSchema.safeParse({ name: nextName });
+  if (!parsed.success) {
+    return fail(firstError(parsed)!);
+  }
+
+  const checked = checkBio(bio);
+  if ("error" in checked) return checked;
+  const trimmedBio = checked.bio;
+
+  try {
+    if (nextName !== current.name) {
+      const res = await authClient.updateUser({ name: parsed.data.name });
+      if (res.error) {
+        return fail(res.error.message ?? "Failed to update profile");
+      }
+    }
+    if (trimmedBio !== (current.bio ?? "")) {
+      await updateProfile({ bio: trimmedBio.length === 0 ? undefined : trimmedBio });
+    }
+    succeed("Profile saved");
+    return { success: "Saved" };
+  } catch (err) {
+    return fail(formatError(err));
+  }
+}
+
+async function saveAccount(
+  current: EditableProfile,
+  { name, username, email, bio }: FieldValues,
+  updateProfile: UpdateProfile,
+): Promise<SaveState> {
+  const schema = current.username ? profileUpdateSchema : profileUpdateOptionalUsernameSchema;
+  const parsed = schema.safeParse({ name, username, email });
+  if (!parsed.success) {
+    return fail(firstError(parsed)!);
+  }
+
+  const checked = checkBio(bio);
+  if ("error" in checked) return checked;
+  const trimmedBio = checked.bio;
+
+  const { name: nextName, username: nextUsername, email: nextEmail } = parsed.data;
+  const identity: Record<string, string> = {};
+  if (nextName !== current.name) identity.name = nextName;
+  if (nextUsername !== (current.username ?? "")) identity.username = nextUsername;
+  const bioChanged = trimmedBio !== (current.bio ?? "");
+  const savesOther = Object.keys(identity).length > 0 || bioChanged;
+
+  try {
+    if (Object.keys(identity).length > 0) {
+      const res = await authClient.updateUser(identity);
+      if (res.error) {
+        return fail(res.error.message ?? "Failed to update profile");
+      }
+    }
+
+    if (bioChanged) {
+      await updateProfile({ bio: trimmedBio.length === 0 ? undefined : trimmedBio });
+    }
+
+    if (nextEmail !== current.email.toLowerCase()) {
+      const res = await authClient.emailOtp.requestEmailChange({ newEmail: nextEmail });
+      if (res.error) {
+        const reason = res.error.message ?? "Failed to update email";
+        return fail(
+          savesOther
+            ? `Your other changes are saved, but the email change failed: ${reason}`
+            : reason,
+        );
+      }
+      succeed(`A 6‑digit code was sent to ${nextEmail}`);
+      return { pendingEmail: nextEmail };
+    }
+
+    succeed("Profile saved");
+    return { success: "Saved" };
+  } catch (err) {
+    return fail(formatError(err));
+  }
+}
+
 export default function ProfileScreen() {
+  const router = useRouter();
   const scenePrivacy = useScenePrivacy();
   const me = useQuery(api.users.getMe);
   const { isGuest } = useAuthStatus();
@@ -124,8 +271,6 @@ export default function ProfileScreen() {
   const providers = useQuery(api.auth.getEnabledProviders);
   const emailFeatures = providers?.emailFeatures === true;
   const updateProfile = useMutation(api.users.updateProfile);
-  const generateAvatarUploadUrl = useMutation(api.users.generateAvatarUploadUrl);
-  const updateAvatar = useMutation(api.users.updateAvatar);
   const deleteAvatar = useMutation(api.users.deleteAvatar);
 
   const fields = useProfileFields(me);
@@ -135,190 +280,159 @@ export default function ProfileScreen() {
     email: fields.email.value,
     bio: fields.bio.value,
   };
-  const { name, username, email, bio } = values;
 
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const otpCodeState = useNativeState("");
   const [otp, setOtp] = useState("");
   const [avatarPicker, setAvatarPicker] = useState(false);
+  const [lastAction, setLastAction] = useState<ProfileAction | null>(null);
   const hasChanges = hasProfileChanges(me, values, isGuest);
-
-  const saveGuest = async (current: NonNullable<typeof me>): Promise<SaveState> => {
-    const nextName = name.trim();
-    const parsed = guestProfileSchema.safeParse({ name: nextName });
-    if (!parsed.success) {
-      return fail(firstError(parsed)!);
-    }
-
-    const checked = checkBio(bio);
-    if ("error" in checked) return checked;
-    const trimmedBio = checked.bio;
-
-    try {
-      if (nextName !== current.name) {
-        const res = await authClient.updateUser({ name: parsed.data.name });
-        if (res.error) {
-          return fail(res.error.message ?? "Failed to update profile");
-        }
-      }
-      if (trimmedBio !== (current.bio ?? "")) {
-        await updateProfile({ bio: trimmedBio.length === 0 ? undefined : trimmedBio });
-      }
-      succeed("Profile saved");
-      return { success: "Saved" };
-    } catch (err) {
-      return fail(formatError(err));
-    }
-  };
-
-  const saveAccount = async (current: NonNullable<typeof me>): Promise<SaveState> => {
-    const schema = current.username ? profileUpdateSchema : profileUpdateOptionalUsernameSchema;
-    const parsed = schema.safeParse({ name, username, email });
-    if (!parsed.success) {
-      return fail(firstError(parsed)!);
-    }
-
-    const checked = checkBio(bio);
-    if ("error" in checked) return checked;
-    const trimmedBio = checked.bio;
-
-    const { name: nextName, username: nextUsername, email: nextEmail } = parsed.data;
-    const identity: Record<string, string> = {};
-    if (nextName !== current.name) identity.name = nextName;
-    if (nextUsername !== (current.username ?? "")) identity.username = nextUsername;
-
-    try {
-      if (Object.keys(identity).length > 0) {
-        const res = await authClient.updateUser(identity);
-        if (res.error) {
-          return fail(res.error.message ?? "Failed to update profile");
-        }
-      }
-
-      if (trimmedBio !== (current.bio ?? "")) {
-        await updateProfile({ bio: trimmedBio.length === 0 ? undefined : trimmedBio });
-      }
-
-      if (nextEmail !== current.email.toLowerCase()) {
-        const res = await authClient.emailOtp.requestEmailChange({ newEmail: nextEmail });
-        if (res.error) {
-          return fail(res.error.message ?? "Failed to update email");
-        }
-        succeed(`A 6-digit code was sent to ${nextEmail}`);
-        setPendingEmail(nextEmail);
-        setOtp("");
-        return { pendingEmail: nextEmail };
-      }
-
-      succeed("Profile saved");
-      return { success: "Saved" };
-    } catch (err) {
-      return fail(formatError(err));
-    }
-  };
 
   const [saveState, save, isSaving] = useActionState<SaveState, void>(async () => {
     if (!me) return { error: "Not loaded" };
-    return isGuest ? await saveGuest(me) : await saveAccount(me);
+    const result = isGuest
+      ? await saveGuest(me, values, updateProfile)
+      : await saveAccount(me, values, updateProfile);
+    if (result.pendingEmail) {
+      setPendingEmail(result.pendingEmail);
+      setOtp("");
+    }
+    return result;
   }, {} as SaveState);
 
   const [otpState, verifyOtp, isVerifying] = useActionState<OtpState, void>(async () => {
-    const code = otpCodeState.value;
+    const code = otpCodeState.get();
     if (!pendingEmail || code.length !== 6) {
-      return fail("Enter the 6-digit code");
+      return { ...fail("Enter the 6‑digit code"), email: pendingEmail ?? undefined };
     }
     try {
       const res = await authClient.emailOtp.changeEmail({ newEmail: pendingEmail, otp: code });
       if (res.error) {
-        return fail("Invalid or expired code");
+        return { ...fail(changeEmailErrorMessage(res.error)), email: pendingEmail };
       }
       succeed("Email updated");
       setPendingEmail(null);
       setOtp("");
       return { success: "Email updated" };
     } catch {
-      return fail("Verification failed");
+      return { ...fail("Verification failed"), email: pendingEmail };
     }
   }, {} as OtpState);
 
   const [avatarUpdating, setAvatarUpdating] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [offerCameraSettings, setOfferCameraSettings] = useState(false);
+  const avatarBusy = useRef(false);
 
-  const raiseAvatarError = (message: string) => setAvatarError(fail(message).error);
-
-  const runAvatarTask = async (task: () => Promise<void>) => {
-    try {
-      setAvatarError(null);
-      setAvatarUpdating(true);
-      await task();
-    } catch (err) {
-      raiseAvatarError(formatError(err));
-    } finally {
-      setAvatarUpdating(false);
-    }
+  const raiseAvatarError = (message: string, offerSettings = false) => {
+    setLastAction("avatar");
+    setAvatarError(fail(message).error);
+    setOfferCameraSettings(offerSettings);
   };
 
-  const pickAvatar = async (source: "library" | "camera") => {
+  const openCameraSettings = async () => {
+    if (!(await tryOpenSettings())) raiseAvatarError("Couldn't open Settings.");
+  };
+
+  const runAvatarTask = async (task: () => Promise<TaskResult>) => {
+    setLastAction("avatar");
+    setAvatarError(null);
+    setOfferCameraSettings(false);
+    setAvatarUpdating(true);
+    const result = await task();
+    setAvatarUpdating(false);
+    avatarBusy.current = false;
+    if (result.error) raiseAvatarError(result.error);
+  };
+
+  const pickAvatar = async (source: AvatarSource) => {
     setAvatarPicker(false);
+    if (avatarBusy.current) return;
+    avatarBusy.current = true;
     await new Promise((r) => setTimeout(r, 350));
-    const perm =
-      source === "camera"
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      raiseAvatarError(source === "camera" ? "Camera access denied" : "Photos access denied");
+    if (source === "camera") {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        avatarBusy.current = false;
+        if (perm.canAskAgain) raiseAvatarError("Camera access denied");
+        else raiseAvatarError("Camera access is off. Turn it on in Settings.", true);
+        return;
+      }
+    }
+    const result = await launchPicker(source);
+    if ("error" in result) {
+      avatarBusy.current = false;
+      raiseAvatarError(result.error);
       return;
     }
-    const options: ImagePicker.ImagePickerOptions = {
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    };
-    const result =
-      source === "camera"
-        ? await ImagePicker.launchCameraAsync(options)
-        : await ImagePicker.launchImageLibraryAsync(options);
 
-    if (result.canceled) return;
-    const asset = result.assets[0];
-    if (!asset) return;
+    const asset = result.canceled ? undefined : result.assets[0];
+    if (!asset) {
+      avatarBusy.current = false;
+      return;
+    }
 
     await runAvatarTask(async () => {
-      const uploadUrl = await generateAvatarUploadUrl();
-      const read = await fetch(asset.uri);
-      if (!read.ok) {
-        throw new ConvexError({ message: "Couldn't read that photo. Please try another one." });
+      const uploaded = await uploadAvatar(asset);
+      if ("error" in uploaded) return uploaded;
+      if (uploaded.avatarUrl) {
+        await ExpoImage.writeToCacheAsync(uploaded.uri, uploaded.avatarUrl).catch(() => {});
       }
-      const upload = await fetch(uploadUrl, {
-        method: "POST",
-        headers: { "Content-Type": asset.mimeType ?? "image/jpeg" },
-        body: await read.arrayBuffer(),
-      });
-      if (!upload.ok) {
-        throw new ConvexError({ message: "Couldn't upload that photo. Please try another one." });
-      }
-      const { storageId } = (await upload.json()) as { storageId: Id<"_storage"> };
-      await updateAvatar({ storageId });
       succeed("Profile photo updated");
+      return {};
     });
   };
 
   const removeAvatar = async () => {
     setAvatarPicker(false);
+    if (avatarBusy.current) return;
+    avatarBusy.current = true;
     haptics.medium();
     await runAvatarTask(async () => {
-      await deleteAvatar();
-      succeed("Profile photo removed");
+      const result = await settle(() => deleteAvatar());
+      if (!result.error) succeed("Profile photo removed");
+      return result;
     });
   };
 
-  const error = saveState.error ?? otpState.error ?? avatarError;
-  const success = saveState.success ?? otpState.success;
+  const submitSave = () => {
+    setLastAction("save");
+    startTransition(() => save());
+  };
+
+  const submitOtp = () => {
+    setLastAction("otp");
+    startTransition(() => verifyOtp());
+  };
+
+  const submitSignOut = async () => {
+    setLastAction("signout");
+    await signOut();
+  };
+
+  const otpError = pendingEmail && otpState.email === pendingEmail ? otpState.error : undefined;
+  const error =
+    lastAction === "save"
+      ? saveState.error
+      : lastAction === "otp"
+        ? otpError
+        : lastAction === "avatar"
+          ? avatarError
+          : undefined;
+  const success =
+    lastAction === "save" && !hasChanges
+      ? saveState.success
+      : lastAction === "otp"
+        ? otpState.success
+        : undefined;
 
   if (!me) {
     return (
-      <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+      <Host
+        alignment="center"
+        seedColor={Colors.primary}
+        style={{ flex: 1, backgroundColor: Colors.background }}
+      >
         <SkeletonProfile />
       </Host>
     );
@@ -329,18 +443,21 @@ export default function ProfileScreen() {
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon="checkmark.circle.fill"
-          onPress={() => startTransition(() => save())}
-          disabled={!hasChanges || isSaving}
+          onPress={submitSave}
+          disabled={!hasChanges || isSaving || !!pendingEmail}
           tintColor={Colors.primary}
           accessibilityLabel="Save"
         />
       </Stack.Toolbar>
 
-      <Host style={{ flex: 1, backgroundColor: Colors.background }} modifiers={scenePrivacy}>
+      <Host
+        seedColor={Colors.primary}
+        style={{ flex: 1, backgroundColor: Colors.background }}
+        modifiers={scenePrivacy}
+      >
         <ScrollView
           modifiers={[
             scrollDismissesKeyboard("interactively"),
-            tint(Colors.primary),
             defaultScrollAnchorForRole("center", "sizeChanges"),
           ]}
         >
@@ -360,6 +477,9 @@ export default function ProfileScreen() {
             />
 
             {error ? <ErrorText>{error}</ErrorText> : null}
+            {error && lastAction === "avatar" && offerCameraSettings ? (
+              <SecondaryButton label="Open Settings" onPress={openCameraSettings} />
+            ) : null}
             {success && !pendingEmail ? <SuccessText>{success}</SuccessText> : null}
 
             {pendingEmail ? (
@@ -368,13 +488,14 @@ export default function ProfileScreen() {
                 code={otp}
                 codeState={otpCodeState}
                 onCodeChange={setOtp}
-                onVerify={() => startTransition(() => verifyOtp())}
+                onVerify={submitOtp}
                 onCancel={() => {
                   setPendingEmail(null);
                   setOtp("");
+                  fields.email.set(me.email);
                 }}
                 isVerifying={isVerifying}
-                invalidCode={!!otpState.error}
+                invalidCode={!!otpError}
               />
             ) : (
               <>
@@ -392,7 +513,7 @@ export default function ProfileScreen() {
                   isGuest={isGuest}
                   createdAt={me.createdAt}
                   hasChanges={hasChanges}
-                  onSave={() => startTransition(() => save())}
+                  onSave={submitSave}
                 />
 
                 {isGuest ? (
@@ -402,7 +523,7 @@ export default function ProfileScreen() {
                     inputLabels={["Create an account", "Sign up"]}
                   />
                 ) : (
-                  <AccountActions hasPassword={hasPasswordResult} onSignOut={signOut} />
+                  <AccountActions hasPassword={hasPasswordResult} onSignOut={submitSignOut} />
                 )}
               </>
             )}

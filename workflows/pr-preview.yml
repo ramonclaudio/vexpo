@@ -1,0 +1,70 @@
+name: Pull request preview
+run_name: "Preview pull request #${{ github.event.pull_request.number }}"
+
+on:
+  pull_request_labeled:
+    labels: ['preview']
+
+concurrency:
+  group: pr-preview-${{ github.event.pull_request.number || github.ref }}
+  cancel_in_progress: true
+
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: preview
+
+  get_build:
+    name: Check for an existing simulator build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: preview
+      simulator: true
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build:
+    name: Build for the iOS Simulator
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: preview
+
+  repack:
+    name: Add the pull request's JavaScript
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    type: repack
+    params:
+      build_id: ${{ needs.get_build.outputs.build_id }}
+      profile: preview
+
+  e2e:
+    name: Run the Maestro tests
+    needs: [get_build]
+    after: [build, repack]
+    if: ${{ after.build.status == 'success' || after.repack.status == 'success' }}
+    type: maestro
+    environment: preview
+    env:
+      MAESTRO_APP_ID: ${{ after.build.outputs.app_identifier || needs.get_build.outputs.app_identifier }}
+    params:
+      build_id: ${{ after.build.outputs.build_id || after.repack.outputs.build_id }}
+      flow_path: ['.maestro/sign-in.yaml', '.maestro/forgot-password.yaml']
+      record_screen: true
+  comment:
+    name: Comment the preview link
+    needs: [get_build]
+    after: [build, repack]
+    if: ${{ after.build.status == 'success' || after.repack.status == 'success' }}
+    type: github-comment
+    params:
+      payload: |
+        ## Preview
+
+        [Open this pull request in your browser](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/simulator-sessions/create?buildId=${{ after.build.outputs.build_id || after.repack.outputs.build_id }}&name=PR%20${{ github.event.pull_request.number }}&maxIdleTimeMinutes=10&maxDurationMinutes=30) on an Expo Simulators session. Each click starts a new session, which stops after 10 idle minutes or 30 minutes in all.

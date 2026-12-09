@@ -1,19 +1,24 @@
 node_modules
-dist
-packages/*/dist
-packages/*/node_modules
 
 templates/default/node_modules
 templates/default/.expo
 templates/default/ios
 templates/default/android
 templates/default/dist
+templates/default/.env
+templates/default/.env.*
+templates/default/expo-env.d.ts
+templates/default/.metro-health-check*
+templates/default/**/*.orig.*
+templates/default/credentials.json
+templates/default/credentials/*
+!templates/default/credentials/README.md
+templates/default/store.config.json
+templates/default/*.tgz
 
 **/.env.local
 **/.env.prod
 **/.env.production
-**/.setup-state.json
-**/.setup-state.json.*.tmp
 
 *.p8
 *.p12
@@ -30,28 +35,4 @@ SubscriptionKey_*
 .DS_Store
 *.log
 
-.vscode/
-.idea/
-.zed/
-*.code-workspace
-*.swp
-*.swo
-*~
-
-.claude/
-.cursor/
-.codex/
-.agents/
-.aider*
-.skills/
-.dev/
-skills-lock.json
-
-plans/
-.handoff
-*.handoff
-
 tsconfig.tsbuildinfo
-
-bun-error.*
-

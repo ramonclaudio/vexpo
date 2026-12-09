@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { router, Stack } from "expo-router";
+import { useRouter, Stack, type Href } from "expo-router";
 import { Host, ScrollView, Button, Text, VStack, HStack, Spacer, Image } from "@expo/ui/swift-ui";
 import {
   accessibilityHidden,
   background,
   buttonStyle,
-  clipShape,
   contentShape,
   foregroundStyle,
   frame,
@@ -15,7 +14,6 @@ import {
   scrollTargetBehavior,
   scrollTargetLayout,
   shapes,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import type { SFSymbol } from "sf-symbols-typescript";
 
@@ -29,7 +27,7 @@ type Destination = {
   title: string;
   subtitle: string;
   icon: SFSymbol;
-  href: Parameters<typeof router.push>[0];
+  href: Href;
   keywords: string;
   accountOnly?: true;
 };
@@ -51,7 +49,7 @@ const DESTINATIONS: readonly Destination[] = [
   },
   {
     title: "Preferences",
-    subtitle: "Theme, motion, haptics, dynamic type",
+    subtitle: "Theme, motion, and haptics",
     icon: "slider.horizontal.3",
     href: "/(app)/(tabs)/settings/preferences",
     keywords: "preferences theme dark light motion reduced haptics accessibility",
@@ -115,6 +113,7 @@ function score(d: Destination, query: string): number {
 }
 
 export default function SearchScreen() {
+  const router = useRouter();
   const dfont = useDynamicFont();
   const [query, setQuery] = useState("");
   const { isGuest } = useAuthStatus();
@@ -135,21 +134,21 @@ export default function SearchScreen() {
     <>
       <Stack.SearchBar
         placement="automatic"
+        hideNavigationBar={false}
         placeholder="Search screens"
         onChangeText={(e) => setQuery(e.nativeEvent.text)}
       />
-      <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+      <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
         <ScrollView
           modifiers={[
             scrollDismissesKeyboard("interactively"),
-            tint(Colors.primary),
             scrollTargetBehavior("viewAligned"),
           ]}
         >
           <VStack
             spacing={12}
             alignment="leading"
-            modifiers={[padding({ horizontal: 24, top: 16, bottom: 40 }), scrollTargetLayout()]}
+            modifiers={[padding({ horizontal: 24, top: 16, bottom: 40 })]}
           >
             {results.length === 0 ? (
               <ContentUnavailable
@@ -158,7 +157,11 @@ export default function SearchScreen() {
                 description={`Nothing matches "${trimmed}"`}
               />
             ) : (
-              <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
+              <VStack
+                spacing={8}
+                alignment="leading"
+                modifiers={[frame({ maxWidth: Infinity }), scrollTargetLayout()]}
+              >
                 <SectionLabel>{trimmed ? "RESULTS" : "JUMP TO"}</SectionLabel>
                 {results.map((d) => (
                   <Button
@@ -166,8 +169,7 @@ export default function SearchScreen() {
                     modifiers={[
                       buttonStyle("plain"),
                       frame({ maxWidth: Infinity }),
-                      background(Colors.muted),
-                      clipShape("capsule"),
+                      background(Colors.muted, shapes.capsule()),
                     ]}
                     onPress={() => router.push(d.href)}
                   >
@@ -183,7 +185,11 @@ export default function SearchScreen() {
                       <Image
                         systemName={d.icon}
                         color={Colors.foreground}
-                        modifiers={[dfont({ size: 20 }), accessibilityHidden(true)]}
+                        modifiers={[
+                          dfont({ size: 20 }),
+                          frame({ minWidth: 28 }),
+                          accessibilityHidden(true),
+                        ]}
                       />
                       <VStack alignment="leading" spacing={2}>
                         <Text

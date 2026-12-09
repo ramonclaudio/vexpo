@@ -1,0 +1,18 @@
+name: TestFlight feedback
+
+on:
+  app_store_connect:
+    beta_feedback:
+      types: [screenshot, crash]
+
+jobs:
+  feedback:
+    name: Read the feedback
+    environment: development
+    env:
+      FEEDBACK_URL: ${{ app_store_connect.beta_feedback.url }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Print the feedback
+        run: npx --yes eas-cli@latest testflight:feedback "$FEEDBACK_URL" --non-interactive

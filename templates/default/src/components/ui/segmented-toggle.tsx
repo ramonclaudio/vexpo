@@ -1,7 +1,7 @@
 import { Picker, Text } from "@expo/ui/swift-ui";
 import {
-  accessibilityLabel,
   controlSize,
+  disabled,
   dynamicTypeSize,
   frame,
   pickerStyle,
@@ -23,6 +23,7 @@ type Props<T extends string> = {
   options: SegmentedOption<T>[];
   onChange: (value: T) => void;
   accessibilityLabel: string;
+  disabled?: boolean;
 };
 
 export function SegmentedToggle<T extends string>({
@@ -30,16 +31,18 @@ export function SegmentedToggle<T extends string>({
   options,
   onChange,
   accessibilityLabel: a11yLabel,
+  disabled: isDisabled = false,
 }: Props<T>) {
   const dfont = useDynamicFont();
   return (
     <Picker
+      label={a11yLabel}
       modifiers={[
         pickerStyle("segmented"),
         controlSize("large"),
         frame({ maxWidth: Infinity, minHeight: ButtonTokens.height }),
         dynamicTypeSize({ max: DynamicType.control }),
-        accessibilityLabel(a11yLabel),
+        disabled(isDisabled),
       ]}
       selection={value}
       onSelectionChange={(selection) => {

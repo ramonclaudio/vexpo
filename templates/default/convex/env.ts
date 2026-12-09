@@ -1,3 +1,7 @@
+import app from "../app.json";
+
+const { expo } = app as { expo: { name: string; slug: string; scheme?: string } };
+
 const optional = (key: string, fallback: string): string => process.env[key] ?? fallback;
 
 const required = (key: string): string => {
@@ -16,8 +20,8 @@ export const env = {
   get convexSiteUrl() {
     return required("CONVEX_SITE_URL");
   },
-  siteUrl: optional("SITE_URL", "vexpo://"),
-  appName: optional("APP_NAME", "Vexpo"),
+  siteUrl: optional("SITE_URL", `${expo.scheme ?? expo.slug}://`),
+  appName: optional("APP_NAME", expo.name),
   email: {
     get from() {
       return required("EMAIL_FROM");

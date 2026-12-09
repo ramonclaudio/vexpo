@@ -1,0 +1,39 @@
+name: Pull request update
+
+on:
+  pull_request:
+    branches: ['main']
+    types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
+    paths: ['**', '!**/*.md']
+    if: ${{ !github.event.pull_request.draft }}
+  ref_delete:
+    branches: ['*', '!main']
+
+concurrency:
+  group: pr-update-${{ github.event.pull_request.number || github.ref }}
+  cancel_in_progress: true
+
+jobs:
+  publish:
+    name: Publish the update
+    if: ${{ github.event_name == 'pull_request' }}
+    type: update
+    environment: development
+    env:
+      APP_VARIANT: development
+    params:
+      platform: ios
+
+  comment:
+    name: Comment the QR code
+    needs: [publish]
+    type: github-comment
+    params:
+      build_ids: []
+
+  delete_update_branch:
+    name: Delete the update branch
+    if: ${{ github.event_name != 'pull_request' }}
+    type: branch-delete
+    params:
+      branch_name: ${{ github.ref_name }}

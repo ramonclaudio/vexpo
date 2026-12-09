@@ -1,8 +1,6 @@
 import { Button, ConfirmationDialog, Spacer, Text } from "@expo/ui/swift-ui";
 import { frame } from "@expo/ui/swift-ui/modifiers";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
-
 export function DiscardChangesDialog({
   message,
   pendingNavAction,
@@ -14,7 +12,6 @@ export function DiscardChangesDialog({
   onDiscard: () => void;
   onDismiss: () => void;
 }) {
-  const dfont = useDynamicFont();
   return (
     <ConfirmationDialog
       title="Discard changes?"
@@ -32,7 +29,7 @@ export function DiscardChangesDialog({
         <Button label="Keep Editing" role="cancel" />
       </ConfirmationDialog.Actions>
       <ConfirmationDialog.Message>
-        <Text modifiers={[dfont({ size: 16 })]}>{message}</Text>
+        <Text>{message}</Text>
       </ConfirmationDialog.Message>
     </ConfirmationDialog>
   );

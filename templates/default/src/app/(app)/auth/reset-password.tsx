@@ -1,5 +1,5 @@
-import { startTransition, useActionState, useEffect, useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import {
   Host,
   ScrollView,
@@ -26,7 +26,6 @@ import {
   accessibilityAddTraits,
   accessibilityHidden,
   accessibilityLabel,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { TouchTarget } from "@/constants/layout";
@@ -35,7 +34,7 @@ import { DynamicType } from "@/constants/ui";
 import { authClient } from "@/lib/auth-client";
 import { firstError, resetPasswordSchema } from "@/lib/schemas";
 import BrandIcon from "@/components/ui/brand-icon";
-import { PasswordField } from "@/components/auth/password-field";
+import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { OtpField } from "@/components/ui/otp-field";
 import { DiscardChangesDialog } from "@/components/ui/discard-changes-dialog";
@@ -45,8 +44,9 @@ import { ErrorText } from "@/components/ui/status-text";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { announce } from "@/lib/a11y";
-import { setNativeValue } from "@/lib/native-state";
 import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { otpErrorInfo } from "@/lib/otp-errors";
+import { wasOtpRequested } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
 import { useQuery } from "convex/react";
 
@@ -55,29 +55,66 @@ import { api } from "@/convex/_generated/api";
 type ResetState = { error?: string; ok?: boolean; expired?: boolean; badCode?: boolean };
 const initialState: ResetState = {};
 
+const RESET_UNAVAILABLE = __DEV__
+  ? "Password reset is unavailable until email verification is set up. See the Resend setup in the README."
+  : "Password reset isn't available.";
+
+function requestedOtp(email: string, otp: string): string {
+  return otp && wasOtpRequested(email, "forget-password") ? otp : "";
+}
+
+async function resetPassword(email: string, otp: string, password: string): Promise<ResetState> {
+  try {
+    const response = await authClient.emailOtp.resetPassword({ email, otp, password });
+
+    if (response.error) {
+      const info = otpErrorInfo(response.error);
+      if (info) {
+        return { ...fail(info.message), expired: info.requestNew, badCode: info.badCode };
+      }
+      return fail(response.error.message ?? "Failed to reset password");
+    }
+    succeed("Password reset");
+    return { ok: true };
+  } catch {
+    return fail(UNEXPECTED_ERROR);
+  }
+}
+
 export default function ResetPasswordScreen() {
+  const router = useRouter();
   const dfont = useDynamicFont();
-  const { email = "", otp: linkOtp = "" } = useLocalSearchParams<{ email: string; otp?: string }>();
+  const { email = "", otp: rawLinkOtp = "" } = useLocalSearchParams<{
+    email: string;
+    otp?: string;
+  }>();
+  const linkOtp = requestedOtp(email, rawLinkOtp);
   const providers = useQuery(api.auth.getEnabledProviders);
   useEffect(() => {
     if (providers !== undefined && providers.emailFeatures === false) {
-      announce(
-        "Password reset is unavailable until email verification is set up. Run npx vexpo full.",
-      );
+      announce(RESET_UNAVAILABLE);
       router.replace("/auth/sign-in");
     }
-  }, [providers]);
+  }, [providers, router]);
 
   const otpState = useNativeState(linkOtp);
   const [otp, setOtp] = useState(linkOtp);
+  const [prevLinkOtp, setPrevLinkOtp] = useState(linkOtp);
+  if (linkOtp !== prevLinkOtp) {
+    setPrevLinkOtp(linkOtp);
+    if (linkOtp) setOtp(linkOtp);
+  }
   useEffect(() => {
-    if (!linkOtp) return;
-    setNativeValue(otpState, linkOtp);
-    setOtp(linkOtp);
-  }, [linkOtp]);
+    if (linkOtp) otpState.set(linkOtp);
+  }, [linkOtp, otpState]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const emailIdentityState = useNativeState(email);
+  useEffect(() => {
+    emailIdentityState.set(email);
+  }, [email, emailIdentityState]);
+  const newPasswordRef = useRef<PasswordFieldRef>(null);
+  const confirmPasswordRef = useRef<PasswordFieldRef>(null);
 
   const [state, submit, isPending] = useActionState<ResetState, void>(async () => {
     if (!email) {
@@ -89,30 +126,7 @@ export default function ResetPasswordScreen() {
       return fail(firstError(parsed)!);
     }
 
-    try {
-      const response = await authClient.emailOtp.resetPassword({
-        email: parsed.data.email,
-        otp: parsed.data.otp,
-        password: parsed.data.password,
-      });
-
-      if (response.error) {
-        const message = response.error.message ?? "Failed to reset password";
-        const lower = message.toLowerCase();
-        if (lower.includes("expired") || lower.includes("invalid")) {
-          return {
-            ...fail("This code has expired. Request a new one."),
-            expired: true,
-            badCode: true,
-          };
-        }
-        return fail(message);
-      }
-      succeed("Password reset");
-      return { ok: true };
-    } catch {
-      return fail(UNEXPECTED_ERROR);
-    }
+    return resetPassword(parsed.data.email, parsed.data.otp, parsed.data.password);
   }, initialState);
 
   const hasInput = otp !== linkOtp || password.length > 0 || confirmPassword.length > 0;
@@ -120,12 +134,8 @@ export default function ResetPasswordScreen() {
 
   if (state.ok) {
     return (
-      <Host style={{ flex: 1, backgroundColor: Colors.background }}>
-        <VStack
-          spacing={16}
-          alignment="center"
-          modifiers={[padding({ horizontal: 24 }), tint(Colors.primary)]}
-        >
+      <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
+        <VStack spacing={16} alignment="center" modifiers={[padding({ horizontal: 24 })]}>
           <Spacer />
           <Image
             systemName="checkmark.circle.fill"
@@ -153,7 +163,7 @@ export default function ResetPasswordScreen() {
           <ProminentButton
             label="Sign in"
             onPress={() => {
-              router.replace("/auth/sign-in");
+              router.dismissTo("/auth/sign-in");
             }}
           />
           <Spacer />
@@ -163,11 +173,14 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+    <Host
+      alignment="center"
+      seedColor={Colors.primary}
+      style={{ flex: 1, backgroundColor: Colors.background }}
+    >
       <ScrollView
         modifiers={[
           scrollDismissesKeyboard("interactively"),
-          tint(Colors.primary),
           defaultScrollAnchorForRole("center", "sizeChanges"),
         ]}
       >
@@ -188,7 +201,7 @@ export default function ResetPasswordScreen() {
               Reset password
             </Text>
             <Text modifiers={[dfont({ size: 16 }), foregroundStyle(Colors.mutedForeground)]}>
-              Enter the 6-digit code sent to {email} and choose a new password.
+              Enter the 6‑digit code sent to {email} and choose a new password.
             </Text>
           </VStack>
 
@@ -217,7 +230,7 @@ export default function ResetPasswordScreen() {
                     contentShape(shapes.rectangle()),
                   ]}
                   onPress={() => {
-                    router.push("/auth/forgot-password");
+                    router.dismissTo("/auth/forgot-password");
                   }}
                 />
               )}
@@ -229,6 +242,7 @@ export default function ResetPasswordScreen() {
               text={otpState}
               hint="Enter the 6 digit code sent to your email"
               onChange={setOtp}
+              onVerify={() => newPasswordRef.current?.focus()}
               submit="next"
               isVerifying={isPending}
               invalidCode={state.badCode === true}
@@ -237,7 +251,9 @@ export default function ResetPasswordScreen() {
 
           <LabeledField label="New password">
             <PasswordField
+              ref={newPasswordRef}
               onTextChange={setPassword}
+              onSubmit={() => confirmPasswordRef.current?.focus()}
               contentType="newPassword"
               disabled={isPending}
               submitLabelType="next"
@@ -249,6 +265,7 @@ export default function ResetPasswordScreen() {
 
           <LabeledField label="Confirm password">
             <PasswordField
+              ref={confirmPasswordRef}
               onTextChange={setConfirmPassword}
               onSubmit={() => startTransition(() => submit())}
               contentType="newPassword"
@@ -265,7 +282,11 @@ export default function ResetPasswordScreen() {
           />
 
           <VStack alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
-            <PlainButton label="Back to sign in" onPress={() => router.push("/auth/sign-in")} />
+            <PlainButton
+              label="Back to sign in"
+              onPress={() => router.dismissTo("/auth/sign-in")}
+              disabled={isPending}
+            />
           </VStack>
         </VStack>
       </ScrollView>

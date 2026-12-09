@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { Button, ConfirmationDialog, Text } from "@expo/ui/swift-ui";
 
 import { SecondaryButton } from "@/components/ui/capsule-button";
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { haptics } from "@/lib/haptics";
 
 export function AccountActions({
@@ -13,7 +12,7 @@ export function AccountActions({
   hasPassword: boolean | undefined;
   onSignOut: () => void;
 }) {
-  const dfont = useDynamicFont();
+  const router = useRouter();
   const [signOutConfirm, setSignOutConfirm] = useState(false);
   return (
     <>
@@ -37,7 +36,7 @@ export function AccountActions({
             label="Sign out"
             destructive
             onPress={() => {
-              haptics.medium();
+              haptics.warning();
               setSignOutConfirm(true);
             }}
           />
@@ -47,9 +46,7 @@ export function AccountActions({
           <Button label="Cancel" role="cancel" />
         </ConfirmationDialog.Actions>
         <ConfirmationDialog.Message>
-          <Text modifiers={[dfont({ size: 16 })]}>
-            You will need to sign in again to access your account.
-          </Text>
+          <Text>You will need to sign in again to access your account.</Text>
         </ConfirmationDialog.Message>
       </ConfirmationDialog>
     </>

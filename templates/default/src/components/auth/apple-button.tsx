@@ -21,7 +21,7 @@ export function AppleButton({
   const { fontScale } = useWindowDimensions();
   const height = ButtonTokens.height * Math.min(Math.max(fontScale, 1), MAX_SCALE);
   return (
-    <VStack alignment="center" modifiers={[frame({ maxWidth: Infinity, height })]}>
+    <VStack alignment="center" modifiers={[frame({ height }), frame({ maxWidth: Infinity })]}>
       <RNHostView>
         <AppleAuthentication.AppleAuthenticationButton
           buttonType={type}
@@ -32,7 +32,6 @@ export function AppleButton({
           }
           cornerRadius={height / 2}
           style={{ width: "100%", height: "100%", opacity: disabled ? 0.5 : 1 }}
-          // Apple's button has no disabled prop, so VoiceOver needs it set here.
           accessibilityState={{ disabled: disabled ?? false }}
           onPress={disabled ? () => {} : onPress}
         />

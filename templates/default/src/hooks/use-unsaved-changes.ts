@@ -1,29 +1,26 @@
-import { useEffect, useState } from "react";
-import { useNavigation } from "expo-router";
+import { useState } from "react";
+import { usePreventRemove } from "expo-router";
 
 import { haptics } from "@/lib/haptics";
 
 export function useUnsavedChanges(active: boolean) {
-  const navigation = useNavigation();
-  const [pendingNavAction, setPendingNavAction] = useState<
-    Parameters<typeof navigation.dispatch>[0] | null
-  >(null);
+  const [pendingNavAction, setPendingNavAction] = useState<(() => void) | null>(null);
+  const [discarded, setDiscarded] = useState(false);
+  const [dismissals, setDismissals] = useState(0);
 
-  useEffect(() => {
-    if (!active) return;
-    return navigation.addListener("beforeRemove", (e) => {
-      e.preventDefault();
-      setPendingNavAction(e.data.action);
-    });
-  }, [navigation, active]);
+  usePreventRemove(active && !discarded, ({ repeat }) => setPendingNavAction(() => repeat));
 
   const discard = () => {
     haptics.warning();
-    const action = pendingNavAction;
+    const repeat = pendingNavAction;
     setPendingNavAction(null);
-    if (action) navigation.dispatch(action);
+    setDiscarded(true);
+    repeat?.();
   };
-  const dismiss = () => setPendingNavAction(null);
+  const dismiss = () => {
+    setPendingNavAction(null);
+    setDismissals((count) => count + 1);
+  };
 
-  return { pendingNavAction, discard, dismiss };
+  return { pendingNavAction, discard, dismiss, dismissals };
 }

@@ -1,0 +1,54 @@
+This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+
+## Expo has changed — do not trust your training data
+
+Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+
+1. Read the major version of the `expo` package in `package.json`.
+2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
+3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+
+## Commands
+
+Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+
+```bash
+npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
+npx expo start              # start the dev server
+npx expo lint               # lint
+npx tsc --noEmit            # typecheck
+npx expo-doctor             # diagnose dependency and config issues
+npx expo install --fix      # fix incompatible package versions
+```
+
+Run lint and typecheck before declaring any task done.
+
+## Navigation & Routing
+
+- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
+- Docs: https://docs.expo.dev/router/introduction.md
+
+## Building with EAS
+
+Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
+Docs: https://docs.expo.dev/eas/index.md
+
+## Rules
+
+- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
+- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
+- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## vexpo
+
+- The app is iOS only. Its name, slug, bundle id and Apple team id live in `app.json`. Set `ios.bundleIdentifier` and `ios.appleTeamId` there before the first `npm run ios`, and have Xcode signed in to that team. Sign in with Apple makes Expo CLI sign the app even for the simulator, so without a signing certificate `npm run ios` stops with "No code signing certificates are available to use."
+- Start and build with the package scripts (`npm start`, `npm run ios`, `npm run prebuild`), not bare `npx expo start`, `npx expo run:ios` or `npx expo prebuild`. The scripts set `APP_VARIANT=development`. Without it `app.config.ts` resolves the store variant, so the dev build gets the production name, scheme and bundle id. Prefix any other `expo` command that reads the app config with `APP_VARIANT=development`.
+- Convex is the backend. Its functions and schema live in `convex/`. Keep `npx convex dev` running while you work: it pushes `convex/` to the dev deployment and regenerates `convex/_generated/`. Set backend secrets with `npx convex env set`.
+- Auth is Better Auth on Convex through `@convex-dev/better-auth`, configured in `convex/auth.ts`. Resend sends the auth emails.
+- Every screen is SwiftUI through `@expo/ui`: components from `@expo/ui/swift-ui` inside a `Host`, modifiers from `@expo/ui/swift-ui/modifiers`. Docs: https://docs.expo.dev/versions/v58.0.0/sdk/ui/swift-ui/. Size text with `useDynamicFont()` from `src/lib/dynamic-font.ts` and cap it with `dynamicTypeSize({ max: DynamicType.control })` from `src/constants/ui.ts`. Give decorative icons `accessibilityHidden(true)`. The `expo-ui` and `expo-native-ui` Expo Skills cover this library.
+- Shipping runs on Expo Workflows in `.eas/workflows/`. Check one with `npx eas-cli@latest workflow:validate .eas/workflows/<file>.yml`. Ask before running `deploy.yml`, because it ships to TestFlight or to production users; run it with `--ref main` so it builds the pushed commit, not local files. Run with `npx eas-cli@latest workflow:run .eas/workflows/<file>.yml --non-interactive --wait --json`; if a job fails, read it with `npx eas-cli@latest workflow:logs <job id> --non-interactive`. The `eas-workflows` and `eas-app-stores` Expo Skills cover workflows and store submission. The Maestro flows in `.maestro/` cover the signed-out screens and send nothing to the backend; keep new flows that way, and run them on a Release build (`npx expo run:ios --configuration Release`) with `maestro test -e MAESTRO_APP_ID=<bundle id> .maestro`. On the development build the first tap after launch can be lost, which fails `forgot-password.yaml`. Build-time and workflow secrets are Expo environment variables (`npx eas-cli@latest env:set`).
+- Before starting a dev server, check for a running one with `npx expo command:ps --active --json`, and read its output with `npx expo command:events <session id>`.
+- In a shell without a terminal, pick the device up front: `npm run ios -- --device "<name or UDID>"`.
+- Don't run `expo login` or `eas login`. Ask the user to sign in, or use an `EXPO_TOKEN` access token (https://docs.expo.dev/accounts/programmatic-access/).
+- Never read or print `.env*` files, `credentials/`, or any `.p8`, `.p12`, `.key` or `.pem` file.

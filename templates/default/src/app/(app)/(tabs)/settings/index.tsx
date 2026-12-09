@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { useDeleteAccount } from "@/hooks/use-delete-account";
 import { useSignOutMutation } from "@/hooks/use-sign-out-mutation";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import {
   Host,
@@ -18,7 +19,6 @@ import {
 import {
   background,
   buttonStyle,
-  clipShape,
   contentShape,
   foregroundStyle,
   frame,
@@ -32,12 +32,11 @@ import {
   textSelection,
   scrollDismissesKeyboard,
   shapes,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
 import { api } from "@/convex/_generated/api";
-import { GUEST_NAME } from "@/convex/constants";
+import { ACCOUNT_DELETION_GRACE_MS, GUEST_NAME } from "@/convex/constants";
 import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
 import { Avatar } from "@/components/ui/remote-avatar";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -45,10 +44,31 @@ import { ErrorText } from "@/components/ui/status-text";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { Colors } from "@/constants/theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
+import { haptics } from "@/lib/haptics";
 
 const HEADER_AVATAR_SIZE = 56;
+const GRACE_DAYS = Math.round(ACCOUNT_DELETION_GRACE_MS / (24 * 60 * 60 * 1000));
 
-// A guest starts as GUEST_NAME with no photo, so the row asks for whatever is still missing.
+const APP_VERSION =
+  Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "1.0.0";
+const VERSION_LABEL = Application.nativeBuildVersion
+  ? `v${APP_VERSION} (${Application.nativeBuildVersion})`
+  : `v${APP_VERSION}`;
+
+async function isTestFlight(): Promise<boolean> {
+  try {
+    const [environment, releaseType] = await Promise.all([
+      Application.getAppleStoreEnvironmentAsync(),
+      Application.getIosApplicationReleaseTypeAsync(),
+    ]);
+    return (
+      environment === "sandbox" && releaseType === Application.ApplicationReleaseType.APP_STORE
+    );
+  } catch {
+    return false;
+  }
+}
+
 function guestSubtitle(name: string | undefined, hasPhoto: boolean): string {
   const needsName = !name || name === GUEST_NAME;
   if (needsName && !hasPhoto) return "Add a name and a photo";
@@ -58,21 +78,37 @@ function guestSubtitle(name: string | undefined, hasPhoto: boolean): string {
 }
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const dfont = useDynamicFont();
   const scenePrivacy = useScenePrivacy();
   const me = useQuery(api.users.getMe);
   const { isGuest } = useAuthStatus();
-  const { deleteAccount, deleteError } = useDeleteAccount();
-  const [discardGuest, discardError] = useSignOutMutation(api.users.discardGuest);
+  const { deleteAccount, deleteError, isDeleting } = useDeleteAccount();
+  const [discardGuest, discardError, isDiscarding] = useSignOutMutation(api.users.discardGuest, {
+    pendingAnnouncement: "Discarding guest data",
+  });
 
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [showDiscardGuest, setShowDiscardGuest] = useState(false);
+  const [testFlight, setTestFlight] = useState(false);
 
-  const version = Constants.expoConfig?.version ?? "1.0.0";
+  useEffect(() => {
+    let active = true;
+    isTestFlight().then((value) => {
+      if (active) setTestFlight(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }} modifiers={scenePrivacy}>
-      <ScrollView modifiers={[scrollDismissesKeyboard("interactively"), tint(Colors.primary)]}>
+    <Host
+      seedColor={Colors.primary}
+      style={{ flex: 1, backgroundColor: Colors.background }}
+      modifiers={scenePrivacy}
+    >
+      <ScrollView modifiers={[scrollDismissesKeyboard("interactively")]}>
         <VStack
           spacing={12}
           alignment="leading"
@@ -82,8 +118,7 @@ export default function SettingsScreen() {
             modifiers={[
               buttonStyle("plain"),
               frame({ maxWidth: Infinity }),
-              background(Colors.muted),
-              clipShape("capsule"),
+              background(Colors.muted, shapes.capsule()),
               accessibilityHint("Opens your profile"),
             ]}
             onPress={() => router.push("/profile")}
@@ -191,10 +226,14 @@ export default function SettingsScreen() {
               >
                 <Alert.Trigger>
                   <CapsuleRowButton
-                    label="Discard guest data"
+                    label={isDiscarding ? "Discarding..." : "Discard guest data"}
                     systemImage="trash"
-                    onPress={() => setShowDiscardGuest(true)}
+                    onPress={() => {
+                      haptics.warning();
+                      setShowDiscardGuest(true);
+                    }}
                     role="destructive"
+                    disabled={isDiscarding}
                   />
                 </Alert.Trigger>
                 <Alert.Actions>
@@ -202,7 +241,7 @@ export default function SettingsScreen() {
                   <Button label="Cancel" role="cancel" />
                 </Alert.Actions>
                 <Alert.Message>
-                  <Text modifiers={[dfont({ size: 16 })]}>
+                  <Text>
                     This deletes everything from this guest session right away. There is no account
                     to sign back into, so it cannot be undone.
                   </Text>
@@ -218,10 +257,14 @@ export default function SettingsScreen() {
               >
                 <Alert.Trigger>
                   <CapsuleRowButton
-                    label="Delete account"
+                    label={isDeleting ? "Deleting..." : "Delete account"}
                     systemImage="trash"
-                    onPress={() => setShowDeleteAccount(true)}
+                    onPress={() => {
+                      haptics.warning();
+                      setShowDeleteAccount(true);
+                    }}
                     role="destructive"
+                    disabled={isDeleting}
                   />
                 </Alert.Trigger>
                 <Alert.Actions>
@@ -229,9 +272,8 @@ export default function SettingsScreen() {
                   <Button label="Cancel" role="cancel" />
                 </Alert.Actions>
                 <Alert.Message>
-                  <Text modifiers={[dfont({ size: 16 })]}>
-                    Your account is scheduled for permanent deletion in 30 days. Sign in within that
-                    window to restore it.
+                  <Text>
+                    {`Your account is scheduled for permanent deletion in ${GRACE_DAYS} days. Sign in within that window to restore it.`}
                   </Text>
                 </Alert.Message>
               </Alert>
@@ -244,7 +286,7 @@ export default function SettingsScreen() {
           <HStack modifiers={[frame({ maxWidth: Infinity }), padding({ top: 16 })]}>
             <Spacer />
             <Text modifiers={[dfont({ size: 12 }), foregroundStyle(Colors.mutedForeground)]}>
-              v{version}
+              {testFlight ? `${VERSION_LABEL} · TestFlight` : VERSION_LABEL}
             </Text>
             <Spacer />
           </HStack>

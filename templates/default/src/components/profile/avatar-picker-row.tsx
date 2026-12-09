@@ -16,13 +16,16 @@ import {
   buttonStyle,
   clipShape,
   contentShape,
+  disabled,
   dynamicTypeSize,
   foregroundStyle,
   frame,
+  lineLimit,
   privacySensitive,
   progressViewStyle,
   shapes,
   strokeBorder,
+  truncationMode,
 } from "@expo/ui/swift-ui/modifiers";
 
 import { Avatar } from "@/components/ui/remote-avatar";
@@ -66,12 +69,12 @@ export function AvatarPickerRow({
             buttonStyle("plain"),
             frame({ maxWidth: Infinity, minHeight: TouchTarget.min }),
             contentShape(shapes.rectangle()),
-            // A label here would replace the name and email the children announce.
             accessibilityHint("Change your profile photo"),
             accessibilityInputLabels(["Change profile photo", "Profile photo", "Add a photo"]),
+            disabled(avatarUpdating),
           ]}
           onPress={() => {
-            setAvatarPicker(true);
+            if (!avatarUpdating) setAvatarPicker(true);
           }}
         >
           <HStack spacing={16} alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
@@ -82,6 +85,8 @@ export function AvatarPickerRow({
                 modifiers={[
                   dfont({ size: 14 }),
                   foregroundStyle(Colors.mutedForeground),
+                  lineLimit(1),
+                  truncationMode("middle"),
                   privacySensitive(),
                 ]}
               >
@@ -102,12 +107,8 @@ export function AvatarPickerRow({
         </Button>
       </ConfirmationDialog.Trigger>
       <ConfirmationDialog.Actions>
-        <Button
-          label="Choose Photo"
-          systemImage="photo.on.rectangle"
-          onPress={() => onPick("library")}
-        />
-        <Button label="Take Photo" systemImage="camera" onPress={() => onPick("camera")} />
+        <Button label="Choose Photo" onPress={() => onPick("library")} />
+        <Button label="Take Photo" onPress={() => onPick("camera")} />
         {me.hasUploadedAvatar && (
           <Button label="Remove Photo" role="destructive" onPress={onRemove} />
         )}
@@ -126,7 +127,7 @@ function AvatarView({ avatarUrl, loading }: { avatarUrl: string | null; loading:
           frame({ width: AVATAR_SIZE, height: AVATAR_SIZE }),
           clipShape("circle"),
           strokeBorder({
-            color: Colors.mutedForeground,
+            content: Colors.mutedForeground,
             shape: "circle",
             style: { lineWidth: 2, lineCap: "round", dash: [4, 6] },
           }),

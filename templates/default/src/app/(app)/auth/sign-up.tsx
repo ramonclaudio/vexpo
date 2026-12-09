@@ -1,7 +1,16 @@
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useQuery } from "convex/react";
-import { Host, ScrollView, VStack, HStack, Text, Image, useNativeState } from "@expo/ui/swift-ui";
+import {
+  Host,
+  ScrollView,
+  VStack,
+  HStack,
+  Text,
+  Image,
+  useNativeState,
+  type TextFieldRef,
+} from "@expo/ui/swift-ui";
 import {
   autocorrectionDisabled,
   foregroundStyle,
@@ -17,10 +26,10 @@ import {
   accessibilityHidden,
   accessibilityLabel,
   accessibilityHint,
-  tint,
   id,
   scrollPosition,
   scrollTargetLayout,
+  lineLimit,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
@@ -30,7 +39,6 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { authClient } from "@/lib/auth-client";
 import { maskUsername } from "@/lib/masks";
-import { setNativeValue } from "@/lib/native-state";
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { OtpVerification } from "@/components/auth/otp-verification";
@@ -39,12 +47,14 @@ import { DiscardChangesDialog } from "@/components/ui/discard-changes-dialog";
 import { GuestOptions } from "@/components/auth/guest-options";
 import { HelperText } from "@/components/ui/helper-text";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { PasswordField } from "@/components/auth/password-field";
+import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
 import { firstError, firstErrorField, signUpSchema } from "@/lib/schemas";
 import { ErrorText } from "@/components/ui/status-text";
 import { announce } from "@/lib/a11y";
+import { logSignUp } from "@/lib/events";
 import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { recordOtpRequest } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
 import { useAuthStatus } from "@/hooks/use-auth-status";
@@ -55,8 +65,70 @@ import { LabeledField } from "@/components/ui/labeled-field";
 type SignUpState = { error?: string };
 const initialState: SignUpState = {};
 
-const ALREADY_EXISTS = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL";
+type SignUpAction = "sign-up" | "apple" | "guest";
+
 const USERNAME_TAKEN = "USERNAME_IS_ALREADY_TAKEN";
+
+type SignUpInput = { name: string; username: string; email: string; password: string };
+type SignUpResult = SignUpState & { verify?: boolean; usernameTaken?: boolean };
+
+async function createAccount(
+  input: SignUpInput,
+  emailFeatures: boolean,
+  wasGuest: boolean,
+): Promise<SignUpResult> {
+  try {
+    const response = await authClient.signUp.email({
+      email: input.email,
+      password: input.password,
+      name: input.name,
+      ...(input.username ? { username: input.username } : {}),
+    });
+
+    if (response.error) {
+      if (response.error.code === USERNAME_TAKEN) {
+        return {
+          ...fail(
+            emailFeatures
+              ? "That username is taken. If the account is yours, sign in with your email and we'll send a new code."
+              : "That username is taken. Please choose another.",
+          ),
+          usernameTaken: true,
+        };
+      }
+      return fail("Unable to create account. Please try a different email or username.");
+    }
+    logSignUp("email", wasGuest);
+
+    if (emailFeatures) {
+      recordOtpRequest(input.email, "email-verification");
+      succeed("Account created. Check your email for the verification code.");
+      return { verify: true };
+    }
+    succeed("Account created. You're signed in.");
+    return {};
+  } catch {
+    return fail(UNEXPECTED_ERROR);
+  }
+}
+
+async function checkUsernameAvailable(username: string): Promise<boolean | null> {
+  try {
+    const result = await authClient.isUsernameAvailable({ username });
+    return result.data ? result.data.available : null;
+  } catch {
+    return null;
+  }
+}
+
+type UsernameLookup = { username: string; checking: boolean; available: boolean | null };
+
+function checkableUsername(username: string): "invalid" | "reserved" | "check" {
+  const candidate = username.trim();
+  if (!candidate || !isValidUsernameFormat(candidate)) return "invalid";
+  if (isReservedUsername(candidate)) return "reserved";
+  return "check";
+}
 
 type UsernameStatus = {
   text: string;
@@ -66,7 +138,7 @@ type UsernameStatus = {
 
 function UsernameStatusRow({ status }: { status: UsernameStatus | null }) {
   const dfont = useDynamicFont();
-  if (!status) return <HelperText>A unique handle others can use to find you.</HelperText>;
+  if (!status) return <HelperText>A unique handle you can also sign in with.</HelperText>;
   return (
     <HStack spacing={6} alignment="center">
       <Image
@@ -86,9 +158,14 @@ export default function SignUpScreen() {
   const [prefilledName, setPrefilledName] = useState("");
   const usernameState = useNativeState("");
   const [username, setUsername] = useState("");
+  const emailFieldState = useNativeState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showVerification, setShowVerification] = useState(false);
+  const [lastAction, setLastAction] = useState<SignUpAction | null>(null);
+  const usernameRef = useRef<TextFieldRef>(null);
+  const emailRef = useRef<TextFieldRef>(null);
+  const passwordRef = useRef<PasswordFieldRef>(null);
   const apple = useAppleAuth({ successMessage: "Signed up with Apple" });
   const providers = useQuery(api.auth.getEnabledProviders);
   const showApple = apple.available && providers?.apple === true;
@@ -104,28 +181,26 @@ export default function SignUpScreen() {
 
   const activeField = useNativeState<string | null>(null);
 
-  const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
-  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
+  const [lookup, setLookup] = useState<UsernameLookup | null>(null);
+  const usernameCheck = checkableUsername(username);
+  const currentLookup = lookup?.username === username ? lookup : null;
+  const usernameAvailable =
+    usernameCheck === "invalid"
+      ? null
+      : usernameCheck === "reserved"
+        ? false
+        : (currentLookup?.available ?? null);
+  const isCheckingUsername = currentLookup?.checking ?? false;
 
   useEffect(() => {
-    setUsernameAvailable(null);
     const candidate = username.trim();
-    if (!candidate || !isValidUsernameFormat(candidate)) return;
-    if (isReservedUsername(candidate)) {
-      setUsernameAvailable(false);
-      return;
-    }
+    if (checkableUsername(username) !== "check") return;
     let cancelled = false;
     const id = setTimeout(async () => {
-      setIsCheckingUsername(true);
-      try {
-        const result = await authClient.isUsernameAvailable({ username: candidate });
-        if (!cancelled && result.data) setUsernameAvailable(result.data.available);
-      } catch {
-        // Leave it unknown, the server rejects a taken username on submit anyway.
-      } finally {
-        if (!cancelled) setIsCheckingUsername(false);
-      }
+      setLookup({ username, checking: true, available: null });
+      const available = await checkUsernameAvailable(candidate);
+      if (cancelled) return;
+      setLookup({ username, checking: false, available });
     }, 500);
     return () => {
       cancelled = true;
@@ -138,72 +213,45 @@ export default function SignUpScreen() {
     else if (usernameAvailable === false) announce("This username is not available");
   }, [usernameAvailable]);
 
-  useEffect(() => {
-    if (!isGuest || !sessionName || sessionName === GUEST_NAME) return;
-    if (prefilledName === sessionName) return;
+  if (isGuest && sessionName && sessionName !== GUEST_NAME && prefilledName !== sessionName) {
     setPrefilledName(sessionName);
-    setNativeValue(nameFieldState, sessionName);
     setName(sessionName);
-  }, [isGuest, sessionName, prefilledName, nameFieldState]);
+  }
+
+  useEffect(() => {
+    if (prefilledName) nameFieldState.set(prefilledName);
+  }, [prefilledName, nameFieldState]);
 
   const hasInput =
     name !== prefilledName || username.length > 0 || email.length > 0 || password.length > 0;
-  const { pendingNavAction, discard, dismiss } = useUnsavedChanges(hasInput && !showVerification);
+  const { pendingNavAction, discard, dismiss, dismissals } = useUnsavedChanges(hasInput && !showVerification);
 
   const [state, signUp, isPending] = useActionState<SignUpState, void>(async () => {
     const parsed = signUpSchema.safeParse({ name, username, email, password });
     if (!parsed.success) {
       const field = firstErrorField(parsed);
-      if (field) setNativeValue(activeField, `field-${field}`);
+      if (field) activeField.set(`field-${field}`);
       return fail(firstError(parsed)!);
     }
 
-    try {
-      const response = await authClient.signUp.email({
-        email: parsed.data.email,
-        password: parsed.data.password,
-        name: parsed.data.name,
-        ...(parsed.data.username ? { username: parsed.data.username } : {}),
-      });
-
-      if (response.error) {
-        if (response.error.code === ALREADY_EXISTS && emailFeatures) {
-          const sent = await authClient.emailOtp.sendVerificationOtp({
-            email: parsed.data.email,
-            type: "email-verification",
-          });
-          if (sent.error) {
-            return fail("That code wouldn't send. Wait a minute and try again.");
-          }
-          succeed("Verification code sent");
-          setShowVerification(true);
-          return {};
-        }
-        if (response.error.code === USERNAME_TAKEN) {
-          setNativeValue(activeField, "field-username");
-          return fail(
-            emailFeatures
-              ? "That username is taken. If the account is yours, sign in with your email and we'll send a new code."
-              : "That username is taken. Please choose another.",
-          );
-        }
-        return fail("Unable to create account. Please try a different email or username.");
-      }
-
-      if (emailFeatures) {
-        succeed("Account created. Check your email for the verification code.");
-        setShowVerification(true);
-        return {};
-      }
-      succeed("Account created. You're signed in.");
-      return {};
-    } catch {
-      return fail(UNEXPECTED_ERROR);
-    }
+    const result = await createAccount(parsed.data, emailFeatures, isGuest);
+    if (result.usernameTaken) activeField.set("field-username");
+    if (result.verify) setShowVerification(true);
+    return result.error ? { error: result.error } : {};
   }, initialState);
 
+  const start = (action: SignUpAction, run: () => void) => {
+    setLastAction(action);
+    startTransition(run);
+  };
+
   const isLoading = [isPending, apple.isPending, guest.isPending].some(Boolean);
-  const error = [state.error, apple.error, guest.error].find(Boolean);
+  const errors: Record<SignUpAction, string | undefined> = {
+    "sign-up": state.error,
+    apple: apple.error,
+    guest: guest.error,
+  };
+  const error = lastAction ? errors[lastAction] : undefined;
   const usernameStatus: UsernameStatus | null = (() => {
     if (!username || !isValidUsernameFormat(username.trim().toLowerCase())) return null;
     if (isCheckingUsername) {
@@ -231,15 +279,26 @@ export default function SignUpScreen() {
   })();
 
   if (showVerification) {
-    return <OtpVerification email={email} onBack={() => setShowVerification(false)} />;
+    return (
+      <OtpVerification
+        email={email}
+        onBack={() => {
+          setShowVerification(false);
+          setPassword("");
+        }}
+      />
+    );
   }
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+    <Host
+      alignment="center"
+      seedColor={Colors.primary}
+      style={{ flex: 1, backgroundColor: Colors.background }}
+    >
       <ScrollView
         modifiers={[
           scrollDismissesKeyboard("interactively"),
-          tint(Colors.primary),
           scrollPosition(activeField, { anchor: "top" }),
           defaultScrollAnchorForRole("center", "sizeChanges"),
         ]}
@@ -260,12 +319,18 @@ export default function SignUpScreen() {
             >
               Create your account
             </Text>
-            <Text modifiers={[dfont({ size: 16 }), foregroundStyle(Colors.mutedForeground)]}>
+            <Text
+              modifiers={[
+                dfont({ size: 16 }),
+                foregroundStyle(Colors.mutedForeground),
+                lineLimit({ min: 2, max: 10 }),
+              ]}
+            >
               {subtitle}
             </Text>
           </VStack>
 
-          <AuthModeToggle current="sign-up" />
+          <AuthModeToggle key={dismissals} current="sign-up" />
 
           {error && <ErrorText>{error}</ErrorText>}
 
@@ -274,6 +339,7 @@ export default function SignUpScreen() {
               text={nameFieldState}
               placeholder="Your name"
               onTextChange={setName}
+              onSubmit={() => usernameRef.current?.focus()}
               modifiers={[
                 textInputAutocapitalization("words"),
                 textContentType("name"),
@@ -287,14 +353,16 @@ export default function SignUpScreen() {
 
           <LabeledField label="Username (optional)" modifiers={[id("field-username")]}>
             <CapsuleTextField
+              ref={usernameRef}
               text={usernameState}
               placeholder="johndoe"
               onTextChange={(text) => {
                 "worklet";
                 const next = maskUsername(text);
-                usernameState.value = next;
+                usernameState.set(next);
                 scheduleOnRN(setUsername, next);
               }}
+              onSubmit={() => emailRef.current?.focus()}
               modifiers={[
                 keyboardType("ascii-capable"),
                 autocorrectionDisabled(),
@@ -311,8 +379,11 @@ export default function SignUpScreen() {
 
           <LabeledField label="Email" modifiers={[id("field-email")]}>
             <CapsuleTextField
+              ref={emailRef}
+              text={emailFieldState}
               placeholder="you@example.com"
               onTextChange={setEmail}
+              onSubmit={() => passwordRef.current?.focus()}
               modifiers={[
                 keyboardType("email-address"),
                 autocorrectionDisabled(),
@@ -328,8 +399,9 @@ export default function SignUpScreen() {
 
           <LabeledField label="Password" modifiers={[id("field-password")]}>
             <PasswordField
+              ref={passwordRef}
               onTextChange={setPassword}
-              onSubmit={() => startTransition(() => signUp())}
+              onSubmit={() => start("sign-up", signUp)}
               contentType="newPassword"
               disabled={isLoading}
               accessibilityLabel="Password"
@@ -340,14 +412,14 @@ export default function SignUpScreen() {
 
           <ProminentButton
             label={isPending ? "Creating account..." : "Create account"}
-            onPress={() => startTransition(() => signUp())}
+            onPress={() => start("sign-up", signUp)}
             disabled={isLoading}
           />
 
           {showApple && (
             <AppleButton
               type={AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP}
-              onPress={() => startTransition(() => apple.signIn())}
+              onPress={() => start("apple", apple.signIn)}
               disabled={isLoading}
             />
           )}
@@ -357,7 +429,13 @@ export default function SignUpScreen() {
             showGuest={showGuest}
             isGuest={isGuest}
             isLoading={isLoading}
-            guest={guest}
+            guest={{
+              ...guest,
+              signIn: () => {
+                setLastAction("guest");
+                guest.signIn();
+              },
+            }}
           />
         </VStack>
       </ScrollView>

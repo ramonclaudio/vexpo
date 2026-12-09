@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Host, ScrollView, Button, Text, VStack, HStack, Spacer, Alert } from "@expo/ui/swift-ui";
 import {
-  accessibilityAddTraits,
   accessibilityElement,
   accessibilityInputLabels,
   accessibilityLabel,
@@ -10,7 +9,7 @@ import {
   background,
   buttonStyle,
   contentShape,
-  cornerRadius,
+  disabled,
   dynamicTypeSize,
   shapes,
   foregroundStyle,
@@ -20,18 +19,19 @@ import {
   privacySensitive,
   refreshable,
   textSelection,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 
 import { TouchTarget } from "@/constants/layout";
 import { DynamicType, Duration, toSeconds } from "@/constants/ui";
 import { ContentUnavailable } from "@/components/ui/content-unavailable";
+import { SectionLabel } from "@/components/ui/section-label";
+import { HelperText } from "@/components/ui/helper-text";
 import { SkeletonSessions } from "@/components/ui/skeleton";
 import { ErrorText } from "@/components/ui/status-text";
 import { announce } from "@/lib/a11y";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
-import { authClient } from "@/lib/auth-client";
+import { authClient, signOut } from "@/lib/auth-client";
 import { haptics } from "@/lib/haptics";
 import { fail, succeed } from "@/lib/form-result";
 import { Colors } from "@/constants/theme";
@@ -46,7 +46,6 @@ type SessionRow = {
   createdAt: Date;
 };
 
-// Order matters, an iOS user agent carries Darwin and Mac too.
 const DEVICES: [RegExp, string][] = [
   [/CFNetwork|Darwin|iPhone/i, "iPhone"],
   [/iPad/i, "iPad"],
@@ -77,6 +76,59 @@ function formatRelative(date: Date): string {
   return `${Math.floor(months / 12)}y ago`;
 }
 
+function formatIp(ip: string): string {
+  const groups = ip.split(":");
+  if (groups.length !== 8) return ip;
+  const short = groups.map((g) => g.replace(/^0+(?=.)/, "").toLowerCase());
+  let start = -1;
+  let length = 0;
+  for (let i = 0; i < short.length; ) {
+    if (short[i] !== "0") {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < short.length && short[j] === "0") j++;
+    if (j - i > length) [start, length] = [i, j - i];
+    i = j;
+  }
+  if (length < 2) return short.join(":");
+  return `${short.slice(0, start).join(":")}::${short.slice(start + length).join(":")}`;
+}
+
+type LoadError = "network" | "stale";
+
+type LoadResult = { sessions: SessionRow[] } | { error: LoadError };
+
+async function fetchSessions(): Promise<LoadResult> {
+  try {
+    const res = await authClient.listSessions();
+    if (res.error) {
+      return { error: res.error.code === "SESSION_NOT_FRESH" ? "stale" : "network" };
+    }
+    return { sessions: (res.data ?? []).map((s) => ({ ...s, createdAt: new Date(s.createdAt) })) };
+  } catch {
+    return { error: "network" };
+  }
+}
+
+function createSequence() {
+  let latest = 0;
+  return {
+    next: () => ++latest,
+    isLatest: (id: number) => id === latest,
+  };
+}
+
+async function revokeSessionToken(token: string): Promise<boolean> {
+  try {
+    const res = await authClient.revokeSession({ token });
+    return !res.error;
+  } catch {
+    return false;
+  }
+}
+
 export default function SessionsScreen() {
   const dfont = useDynamicFont();
   const scenePrivacy = useScenePrivacy();
@@ -84,75 +136,101 @@ export default function SessionsScreen() {
   const { data: current } = authClient.useSession();
   const currentToken = current?.session?.token ?? null;
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
-  const [loadError, setLoadError] = useState<"network" | "stale" | null>(null);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [confirmToken, setConfirmToken] = useState<string | null>(null);
+  const [loadSequence] = useState(createSequence);
 
-  const load = async () => {
-    try {
-      const res = await authClient.listSessions();
-      if (res.error) {
-        setLoadError(res.error.code === "SESSION_NOT_FRESH" ? "stale" : "network");
-        return;
-      }
-      setLoadError(null);
-      setSessions((res.data ?? []).map((s) => ({ ...s, createdAt: new Date(s.createdAt) })));
-    } catch {
-      setLoadError("network");
+  const applyLoad = (result: LoadResult) => {
+    if ("error" in result) {
+      setLoadError(result.error);
+      return;
     }
+    setLoadError(null);
+    setSessions(result.sessions);
   };
 
+  const applyIfLatest = (id: number, result: LoadResult) => {
+    if (loadSequence.isLatest(id)) applyLoad(result);
+  };
+
+  const load = async () => {
+    const id = loadSequence.next();
+    applyIfLatest(id, await fetchSessions());
+  };
+
+  const onInitialLoad = useEffectEvent(applyIfLatest);
+
   useEffect(() => {
+    const id = loadSequence.next();
+    void fetchSessions().then((result) => onInitialLoad(id, result));
+  }, [loadSequence]);
+
+  const retry = () => {
+    setLoadError(null);
     void load();
-  }, []);
+  };
 
   const revoke = async (token: string) => {
     haptics.medium();
     announce("Revoking session");
     setRevoking(true);
     setRevokeError(null);
-    try {
-      const res = await authClient.revokeSession({ token });
-      if (res.error) {
-        setRevokeError(fail("Couldn't revoke session").error);
-        return;
-      }
+    const revoked = await revokeSessionToken(token);
+    if (revoked) {
+      setSessions((prev) => prev?.filter((s) => s.token !== token) ?? prev);
       succeed("Session revoked");
       await load();
-    } catch {
+    } else {
       setRevokeError(fail("Couldn't revoke session").error);
-    } finally {
-      setRevoking(false);
     }
+    setRevoking(false);
   };
 
+  const handleSignOut = () => {
+    void signOut();
+  };
+
+  const hasOtherSessions = sessions?.some((s) => s.token !== currentToken) ?? false;
+
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }} modifiers={scenePrivacy}>
+    <Host
+      alignment="center"
+      seedColor={Colors.primary}
+      style={{ flex: 1, backgroundColor: Colors.background }}
+      modifiers={scenePrivacy}
+    >
       {sessions === null ? (
         loadError === "stale" ? (
           <ContentUnavailable
             title="Sign in again to manage sessions"
             systemImage="lock.shield"
             description="For your security, managing sessions needs a recent sign-in. Sign out, sign back in, and come back here."
+            actions={
+              <>
+                <Button label="Sign out" onPress={handleSignOut} />
+                <Button label="Try again" onPress={retry} />
+              </>
+            }
           />
         ) : loadError ? (
           <ContentUnavailable
             title="Couldn't load sessions"
             systemImage="exclamationmark.triangle"
             description="Check your connection and try again."
+            actions={<Button label="Try again" onPress={retry} />}
           />
         ) : (
           <SkeletonSessions />
         )
       ) : sessions.length === 0 ? (
         <ContentUnavailable
-          title="No active sessions"
+          title="No sessions found"
           systemImage="list.bullet.rectangle.portrait"
-          description="You have no other active sessions."
         />
       ) : (
-        <ScrollView modifiers={[tint(Colors.primary), refreshable(load)]}>
+        <ScrollView modifiers={[refreshable(load)]}>
           <VStack
             spacing={12}
             alignment="leading"
@@ -162,21 +240,13 @@ export default function SessionsScreen() {
                 ? []
                 : [
                     animation(
-                      Animation.easeOut({ duration: toSeconds(Duration.normal) }),
+                      Animation.smooth({ duration: toSeconds(Duration.normal) }),
                       sessions.length,
                     ),
                   ]),
             ]}
           >
-            <Text
-              modifiers={[
-                dfont({ size: 13, weight: "semibold" }),
-                foregroundStyle(Colors.mutedForeground),
-                accessibilityAddTraits(["isHeader"]),
-              ]}
-            >
-              ACTIVE SESSIONS
-            </Text>
+            <SectionLabel>ACTIVE SESSIONS</SectionLabel>
             {sessions.map((s) => {
               const isCurrent = s.token === currentToken;
               return (
@@ -187,8 +257,13 @@ export default function SessionsScreen() {
                   modifiers={[
                     frame({ maxWidth: Infinity }),
                     padding({ horizontal: 20, vertical: 14 }),
-                    background(Colors.muted),
-                    cornerRadius(20),
+                    background(
+                      Colors.muted,
+                      shapes.roundedRectangle({
+                        cornerRadius: 20,
+                        roundedCornerStyle: "continuous",
+                      }),
+                    ),
                   ]}
                 >
                   <VStack
@@ -208,8 +283,13 @@ export default function SessionsScreen() {
                             dfont({ size: 11, weight: "semibold" }),
                             foregroundStyle(Colors.primaryForeground),
                             padding({ horizontal: 8, vertical: 2 }),
-                            background(Colors.primary),
-                            cornerRadius(8),
+                            background(
+                              Colors.primary,
+                              shapes.roundedRectangle({
+                                cornerRadius: 8,
+                                roundedCornerStyle: "continuous",
+                              }),
+                            ),
                             dynamicTypeSize({ max: DynamicType.control }),
                           ]}
                         >
@@ -225,7 +305,7 @@ export default function SessionsScreen() {
                         privacySensitive(),
                       ]}
                     >
-                      {s.ipAddress ?? "Unknown IP"} · {formatRelative(s.createdAt)}
+                      {s.ipAddress ? formatIp(s.ipAddress) : "Unknown IP"} · {formatRelative(s.createdAt)}
                     </Text>
                   </VStack>
                   <Spacer />
@@ -241,8 +321,8 @@ export default function SessionsScreen() {
                             buttonStyle("plain"),
                             frame({ minHeight: TouchTarget.min }),
                             contentShape(shapes.rectangle()),
+                            disabled(revoking),
                             accessibilityLabel(`Revoke ${deviceLabel(s.userAgent)}`),
-                            // Voice Control matches the visible word, so "Revoke" has to be here too.
                             accessibilityInputLabels([
                               "Revoke",
                               `Revoke ${deviceLabel(s.userAgent)}`,
@@ -275,7 +355,7 @@ export default function SessionsScreen() {
                         <Button label="Cancel" role="cancel" />
                       </Alert.Actions>
                       <Alert.Message>
-                        <Text modifiers={[dfont({ size: 16 })]}>
+                        <Text>
                           Signing out {deviceLabel(s.userAgent)} ends the session everywhere it is
                           active.
                         </Text>
@@ -285,6 +365,7 @@ export default function SessionsScreen() {
                 </HStack>
               );
             })}
+            {hasOtherSessions ? null : <HelperText>No other devices are signed in.</HelperText>}
             {revoking ? (
               <Text
                 modifiers={[
@@ -298,6 +379,13 @@ export default function SessionsScreen() {
               </Text>
             ) : null}
             {revokeError ? <ErrorText>{revokeError}</ErrorText> : null}
+            {loadError ? (
+              <ErrorText>
+                {loadError === "stale"
+                  ? "Sign in again to refresh your sessions."
+                  : "Couldn't refresh sessions. Check your connection and try again."}
+              </ErrorText>
+            ) : null}
           </VStack>
         </ScrollView>
       )}

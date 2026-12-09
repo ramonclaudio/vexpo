@@ -8,7 +8,7 @@ import {
 } from "@/convex/constants";
 
 const PASSWORD_MIN_LENGTH = 10;
-const PASSWORD_MAX_LENGTH = 128;
+export const PASSWORD_MAX_LENGTH = 128;
 
 const usernameSchema = z
   .string()
@@ -38,11 +38,15 @@ const passwordSchema = z
     error: `Password must be ${PASSWORD_MAX_LENGTH} characters or fewer`,
   });
 
-const emailSchema = z.string().trim().toLowerCase().email({ error: "Enter a valid email address" });
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ error: "Enter a valid email address" }));
 
 const nameSchema = z.string().trim().min(1, { error: "Name is required" });
 
-const otpSchema = z.string().regex(/^\d{6}$/, { error: "Enter the 6-digit code" });
+const otpSchema = z.string().regex(/^\d{6}$/, { error: "Enter the 6‑digit code" });
 
 export const signInEmailSchema = z.object({
   email: emailSchema,

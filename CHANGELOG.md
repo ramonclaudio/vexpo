@@ -4,6 +4,197 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+### Migrating from 0.6
+
+Run these in your app folder, in order. The **Breaking** entries below have the details, and the README has every command.
+
+1. Remove `@ramonclaudio/vexpo` from `devDependencies`, along with any script that calls `vexpo`.
+2. Move the app identity into `app.json`: `EXPO_PUBLIC_APP_BUNDLE_ID` becomes `expo.ios.bundleIdentifier`, `EXPO_PUBLIC_APPLE_TEAM_ID` becomes `expo.ios.appleTeamId` and `EXPO_PUBLIC_EXPO_OWNER` becomes `expo.owner`, and the `version` in `package.json` becomes `expo.version`. Delete those three keys from `.env.local`, and from each Expo environment with `npx eas-cli@latest env:delete <environment> --variable-name <name>`.
+3. Bring over the template's code. It moved to Expo SDK 58, which needs Xcode 26.4 or newer, and the runtime version changes once, so ship a new build before publishing updates. Take `.eas/workflows/`, `scripts/rotate-apple-secret.mjs`, `eas.json`, the `package.json` scripts, `convex/env.ts`, and for Sign in with Apple token revocation `convex/apple.ts` and `src/hooks/use-apple-auth.ts`.
+4. Set a new `BETTER_AUTH_SECRET` on every deployment with `npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"`, and again with `--prod`. This signs everyone out.
+5. Re-sign Sign in with Apple so `APPLE_CLIENT_ID` is each deployment's bundle id, with `scripts/rotate-apple-secret.mjs` locally or the `rotate-apple-secret` workflow. You can then delete the `<bundle id>.signin` Services ID.
+6. Create the Expo environment variables the workflows read: the Convex URLs for each environment, `CONVEX_DEPLOY_KEY`, `APPLE_KEY_ID` and the `APPLE_SIGN_IN_KEY` file.
+7. Store a Team App Store Connect key on Expo with `npx eas-cli@latest credentials -p ios` (App Store Connect: Manage your API Key), and remove `ascApiKeyPath`, `ascApiKeyId` and `ascApiKeyIssuerId` from `eas.json`. Add the App Store Connect app's Apple ID as `ascAppId` in the `production` submit profile: the `testflight` job submits non-interactively, which needs it.
+8. Delete `.setup-state.json` and `.env.prod`. Nothing reads them anymore.
+
+### Changes
+
+- **Breaking:** move the template to Expo SDK 58, React Native 0.88 and React 19.3. It builds with Xcode 26.4 or newer and generates the `SceneDelegate` iOS 27 requires. The runtime version changes once, so existing builds won't take updates published from this one; after that, bumping `version` no longer changes it.
+- **Breaking:** the `vexpo` and `create-vexpo` CLIs are gone. vexpo is now a `create-expo-app` template: start a new app with `npx create-expo-app my-app --template @ramonclaudio/vexpo`, which names it, installs, and makes the first commit. The `@ramonclaudio/vexpo` package is the template from this version on, and `@ramonclaudio/create-vexpo` is retired. Everything the CLIs did is either an Expo, EAS or Convex command the README walks through, or an EAS workflow in the template.
+- **Breaking:** shipping runs on Expo Workflows. The template ships two in `.eas/workflows/`. `deploy.yml` runs on each push to `main` that changes more than Markdown, deploys Convex with the commit message, then builds and uploads to TestFlight when the fingerprint changed or publishes an update when it didn't, and emails the account owner if a job fails. `rotate-apple-secret.yml` signs the Sign in with Apple client secret with `scripts/rotate-apple-secret.mjs` and sets it on Convex. Seven optional workflows live in the repo's `workflows/` folder instead, because each starts on its own once its connection is set up and some use paid features. `checks.yml` typechecks and lints pull requests, `pr-update.yml` publishes each pull request as an update with a QR code for the development build, `pr-preview.yml` opens a pull request with the `preview` label on Expo Simulators and runs the Maestro flows in `.maestro/` on that build, `development-builds.yml` builds the development client and can register a new iPhone first, `app-review.yml` emails App Review results and failed uploads, `testflight-feedback.yml` prints TestFlight screenshots and crash reports, and `observe-new-error.yml` shows each new fatal production error with its stack trace. The README shows how to copy one in. `npm run eas:tf` and `npm run eas:update` are gone.
+- The template's code and workflows carry no comments. The README has what the workflow headers used to explain, including the schedule for rotating the Apple client secret and the `usernames` setting for organization accounts.
+- **Breaking:** the `eas.json` submit profile is `production`, the name `eas submit`, `eas metadata` and the `testflight` job use by default, instead of `testflight`. The build profiles name their Expo environment, and a `preview` simulator profile serves pull request previews. The submit profile no longer holds `ascApiKeyPath`, `ascApiKeyId` or `ascApiKeyIssuerId`: EAS uses the App Store Connect key stored with `eas credentials`.
+- **Breaking:** the app identity lives in `app.json`, like any Expo app: `name`, `slug`, `scheme` if you set one (it defaults to the slug), `owner`, `ios.bundleIdentifier`, `ios.appleTeamId` and the Help screen's `extra.support` links. `app.config.ts` reads them from there instead of `EXPO_PUBLIC_APP_BUNDLE_ID`, `EXPO_PUBLIC_APPLE_TEAM_ID` and `EXPO_PUBLIC_EXPO_OWNER`, and `eas init` writes `owner` and the project id there.
+- **Breaking:** drop the `metadata:pull` and `metadata:push` scripts. Run `npx eas-cli@latest metadata:pull` and `metadata:push` directly. The lint step the push script ran never stopped a push, because `eas metadata:lint` exits 0 when it finds errors.
+- The repo checks every pull request with a GitHub Actions job (`.github/workflows/template.yml`). It packs the template, creates an app from the tarball with `create-expo-app`, and typechecks, lints and runs `expo-doctor` on that app.
+- The template package is licensed 0BSD, like Expo's templates, and its README has no license section. `create-expo-app` removes a 0BSD license, so new apps start without one instead of with `"license": "MIT"`.
+- The template ships `AGENTS.md` (Expo's, plus a vexpo section) and `.claude/settings.json`, which turns on Expo's Claude Code plugin and keeps agents out of `.env` files and keys. `create-expo-app` keeps both.
+- Convex falls back to the app's scheme and name from `app.json` when `SITE_URL` or `APP_NAME` isn't set, so a new app's trusted origins and email sender name are right without editing `convex/env.ts`.
+- The template's `app.json` carries no bundle id, team id, owner or project id. Set the first two before the first `npm run ios`, and `eas init` writes the rest.
+- Development and preview builds report to Expo Observe as `development` and `preview`, set by `EXPO_PUBLIC_OBSERVE_ENVIRONMENT` in their `eas.json` profiles, so their errors don't count as production. Store builds keep Expo's default.
+- `store.config.example.json` answers the age rating questions Apple added in 2025 (advertising, age assurance, messaging, parental controls, user-generated content, health and wellness, weapons, loot boxes), asks App Review to use the demo account with `demoRequired`, and drops the empty `privacyChoicesUrl`, which `metadata:push` sent to Apple as an empty string.
+- Bump `convex` to 1.51.1, `convex-helpers` to 0.1.139, `@convex-dev/rate-limiter` to 0.4.3 and `@convex-dev/resend` to 0.2.10. Convex 1.48 fixed two CLI advisories, [GHSA-qw8j-4xj7-6f28](https://github.com/get-convex/convex-backend/security/advisories/GHSA-qw8j-4xj7-6f28) (high) and [GHSA-9mw5-7p28-rvv4](https://github.com/get-convex/convex-backend/security/advisories/GHSA-9mw5-7p28-rvv4).
+- Bump `@types/react` to 19.3.3.
+- Bump `better-auth` and `@better-auth/expo` to 1.7.30 and `@convex-dev/better-auth` to 0.13.1, and drop the cookie cache, which 0.13 turns off. 1.7.29 stops an email OTP resend from being replaced by the old code. 1.7.16 fixed a critical advisory in the `expo()` plugin ([GHSA-4wq4-2ppv-q3hg](https://github.com/better-auth/better-auth/security/advisories/GHSA-4wq4-2ppv-q3hg)). **Upgrading:** set a new `BETTER_AUTH_SECRET` on every deployment that ran 0.6.0 or earlier. Rotating signs everyone out.
+- Configure expo-observe at startup. Router events drop the `email` and `otp` params, so a reset link doesn't send the address or code to Observe, the expo-image integration reports oversized images, and the Reanimated integration reports Reanimated errors.
+- The App Store privacy answers declare usage data, and analytics as a purpose of identifiers. expo-observe collects both, and the old answers left them out.
+- `app-store/privacy.config.json` and `app-store/accessibility.config.json` are gone. They fed the removed `asc privacy` and `asc accessibility` commands, and `app-store/README.md` lists the same answers.
+- Use Expo's current service names (Expo Workflows, Expo Metadata, Expo Observe, Expo environment variables) in the READMEs, AGENTS.md and messages. The `eas` command, `eas-cli` and `eas.json` keep their names.
+- The widget marks the name and photo `privacySensitive`, so the Lock Screen hides them while the iPhone is locked.
+- Drop `metro.config.js`. It only stripped `console.log` and `console.info` from production bundles, and the app's own code has none outside the development menu, so it removed 14 library calls (614 bytes) and hid them from the Xcode console.
+- The app version lives in `app.json` (`expo.version`), as in Expo's default template, instead of being read from `package.json`. That drops `@types/node` and the `types` entry in `tsconfig.json`. **Upgrading:** copy your `package.json` version into `app.json`. It is the App Store version; `appVersionSource: "remote"` only manages the build number, so without it the next store build goes out as 1.0.0.
+- Drop the `expo.doctor` block from `package.json`. The React Native Directory check it turned on runs by default.
+- The export compliance answer is `ios.config.usesNonExemptEncryption` instead of a raw Info.plist key. The built Info.plist is the same.
+- `eas.json` drops the `ios/Pods` cache paths, since Expo Build serves CocoaPods from its own cache, and `credentialsSource: "remote"`, the default.
+- `app-store/README.md` answers the expo-updates Device ID as not linked to identity, as Expo's privacy page does, and links Expo's privacy answers for Update and Observe.
+- Drop `expo-web-browser`. Better Auth only opens it for a browser sign-in, and the app signs in with email codes, passwords and a native Apple identity token. The runtime version changes once.
+- The update and offline banners animate when Reduce Motion is set to Never in the app and on in iOS. Reanimated also checked the system setting and skipped the animation.
+- A guest who signs in with Apple keeps their guest data. The Expo auth client leaves the cookie off identity-token sign-ins, so the guest was never linked; the Apple button now sends the guest's cookie and origin.
+- A screen in the app or auth stack that throws while rendering gets the error boundary to itself, and the boundary reports the error to Observe.
+- The widget shows "Signed out" from the moment it's added. It used to have no layout until the app ran once, and the layout now ships in the build.
+- Write the uploaded avatar into the image cache under its new URL, so the profile doesn't download the photo it just sent.
+- The text fields write through `.set()` on their native state, the SDK 58 API, and `src/lib/native-state.ts` is gone.
+- The System theme setting resets the appearance with `"auto"`, the value React Native documents for following the system. It reaches UIKit the same way `"unspecified"` did.
+- Unsaved-changes prompts use expo-router's `usePreventRemove`, which ignores screens that are only preloaded.
+- Screens navigate through `useRouter()` instead of the global `router`.
+- Import native tabs from `expo-router/native-tabs`. The `unstable-native-tabs` path warns that it's deprecated.
+- The large title setting on the home and search stacks is `headerLargeTitleEnabled`. `headerLargeTitle` is deprecated.
+- The `Host` roots pass `Colors.primary` as `seedColor`.
+- The sessions, sign-up, reset password, change password and profile loading screens pass `alignment="center"` to `Host`. SDK 58 top-aligns `Host` content, and those screens were laid out centered.
+- The settings stack sets `unstable_settings.anchor`. `initialRouteName` is deprecated.
+- `strokeBorder` takes `content` instead of `color`, which is deprecated.
+- The Apple button and the skeleton field split `frame` into a fixed height and a `maxWidth`. SDK 58's `frame` takes one or the other in a call, not both.
+- The sessions list and the onboarding progress bar animate with `Animation.smooth` instead of `easeOut`.
+- `resolveDeepLink` unwraps dev launcher links, both the `?__expo_url=` form `expo start` now prints and the old `expo-development-client/?url=` form, and drops the other `__expo_*` launch parameters before it reads them.
+- Picking a photo that fails no longer throws out of the profile screen, and a failed update download no longer leaves an unhandled rejection.
+- Downloaded updates are excluded from iCloud backup.
+- `npm run prebuild` regenerates the `ios` folder each time, SDK 58's default and what Expo recommends, so a plugin change or a switch between the dev and store variants never builds on stale native code.
+- Production builds upload their source maps, and the deploy workflow publishes production iOS updates with theirs. It passes `--platform ios`, since eas-cli defaults to every platform and the export fails on one the app doesn't configure. `eas.json` needs eas-cli 28.1 or newer.
+- Fix the profile and every account screen showing a loading state after a password change. The change starts a new session and the Convex token stayed on the old one, so `getMe` came back empty until the app restarted. Change password now asks Convex for a fresh token as it closes.
+- Signing in after a sign-out no longer opens the tabs inside a sheet, and signing out from that sheet no longer crashes ("Modally presented controllers are being reshuffled"). The deep link handler now queues only links that arrive while signed out.
+- Showing or hiding the password while the field has focus no longer throws "Unable to find the 'SecureFieldView' view". The revealed field takes focus through `autoFocus`.
+- The sessions list shortens IPv6 addresses, so `2603:9001:61f0:bd30:0000:0000:0000:0000` reads `2603:9001:61f0:bd30::` and stays on one line.
+- The row labels in Settings, Help and Search line up. The button rows' icons get a minimum width, so a wider symbol no longer pushes its label over.
+- "Member since" on the profile lines up with the other fields instead of sitting in the middle.
+- The Help section header, FAQ questions that wrap, and FAQ answers stay aligned to the leading edge. An answer shorter than the row was centered under its question.
+- The haptics row keeps "Haptic feedback" on one line next to its switch.
+- The offline and update banners stay clear of the iPhone Duo's status rail. They kept a fixed 12pt from each side, so on the Duo they ran under the time and Wi-Fi column.
+- Profile photos upload through a `POST /avatar` action that checks the type (JPEG, PNG, HEIC or WebP) and the 5 MB limit before storing anything. `generateAvatarUploadUrl` and `updateAvatar` are gone; they let any user attach and delete someone else's file and left unattached uploads in storage.
+- Hitting a rate limit says "Too many tries. Wait a minute and try again." instead of showing the limiter's raw JSON.
+- Server errors show just their message. `formatError` returned the client's full error text, which carries the request ID and, on a dev deployment, the server stack; it now returns a `ConvexError`'s string data, or the `message` inside object data, and a generic message for anything else.
+- The not-found screen's header says "Lost?" with a plain back chevron. The title sat inside `Stack.Header`, which only renders children with `asChild`, so the header showed "+not-found" and a back button labelled "(app)".
+- The profile Save button is disabled while an email change is waiting for its code.
+- The `expo-asset`, `expo-constants`, `expo-font` and `expo-widgets` ranges match the versions SDK 58 installs (`~58.0.21`, `~58.0.16`, `~58.0.12`, `~58.0.30`).
+- The two daily cleanup crons no longer pin minute 0, so Convex spreads them across the hour. `convex/tsconfig.json` targets ES2023 like the Convex 1.51 codegen.
+- The READMEs and `AGENTS.md` are rewritten for the template. The template README starts with a Quick start from `create-expo-app` to the simulator, explains how a deploy works and what the Free plan covers next to the paid plans, and walks through shipping in seven steps with the Expo, EAS and Convex commands: `eas env:set`, a Team App Store Connect key, `ascAppId`, Convex deploy keys from `npx convex deployment token create`, and deploying with `--ref main`. It also covers bumping `version` in `app.json` for a new App Store version, rolling back an update, protecting production, and setting up Resend with a Sending access key and click tracking off. It says Xcode has to be signed in to your Apple Developer team before the first `npm run ios`, because Sign in with Apple makes Expo CLI sign the app even for the simulator. `AGENTS.md` adds a vexpo section for coding agents, and the build error for missing config names `eas env:set`, since eas-cli 28 deprecates `env:create`. Both READMEs say vexpo is an independent project, not made, maintained or endorsed by Expo.
+- Match Expo SDK 58.1.2: `expo` ~58.1.2, `@expo/ui` ~58.1.1, `expo-observe` ~58.1.1, `expo-router` ~58.0.35, `expo-secure-store` ~58.0.4, `expo-status-bar` ~58.0.6 `react-native-screens` ~4.31.0 and `react-native` 0.88.2.
+- Resetting a password signs out every other session. Better Auth's `revokeSessionsOnPasswordReset` was off, so a stolen session outlived the reset.
+- Auth rate limits are enforced. The default memory store lives inside one function run on Convex, so it never counted past one request; the limits are stored in the database now.
+- An account scheduled for deletion can't change its profile, photo, email, password or linked accounts from a signed-in session until it's restored, through either Convex or the Better Auth endpoints. Resetting the password with an emailed code still works.
+- A guest can't add an email, username or linked account to the guest session. Each one used to work and left an account that still counted as a guest, which the guest cleanup deleted after a week.
+- Email OTP sign-in no longer creates an account for an address that has none. It made one with an empty name.
+- Signing up with an email that already has an account emails the owner to say so, when email verification is on. Better Auth hides the duplicate from the app and sent nothing, so the sign-up screen waited for a code that never came.
+- One-time codes are stored hashed.
+- The password reset request goes to `/email-otp/request-password-reset`, so its 3-per-hour limit applies. The app used the generic send endpoint, limited to 3 a minute.
+- Opening a sign-in or reset link only fills in the code when this app asked for a code for that email in the last 10 minutes. A link with someone else's address and code signed the user into that account, and moved a guest's data into it.
+- The guest cleanup cron passes its cutoff along with the cursor. Every page after the first recomputed it, which made a different query, and Convex rejected the cursor, so the cron stopped after 50 guests.
+- Deleting an account deletes its pending sign-in, verification and reset codes. The cleanup matched the bare email, and Better Auth prefixes each code's identifier with its type.
+- `admin:createReviewAccount` with `reset` cancels a pending deletion and reports `passwordReset: false` when there was no password to reset.
+- The apple-app-site-association file lists the app's deep-link paths instead of `*`, so `/api/auth` links on the Convex site stay in the browser.
+- Convex auth recovers after the network drops. A failed token fetch left the app signed out of Convex until a restart; it now retries on foreground and reconnect, retries a 429, and times out a token request after 10 seconds.
+- `store.config.json` no longer changes the runtime version, which kept a local `eas update` from reaching store builds after `metadata:pull`. `fingerprint.config.js` leaves `extra` out of the fingerprint, which changes the runtime version once.
+- Cold launch doesn't wait for an update check. `fallbackToCacheTimeout` is back to the default, so a downloaded update applies on the next launch, and the banner says "Downloading update".
+- The update banner no longer reloads the app because of a download it didn't start.
+- Production builds upload their dSYMs to Expo Observe with `ios.uploadDebugSymbols`, so native crashes are symbolicated without a manual upload, and keep the dSYM zip as a build artifact. The build cache no longer saves `node_modules`, which EAS restores after install without overwriting anything.
+- The App Store privacy answers add user content for the profile photo and bio, and coarse location for the country expo-observe derives from the IP address. The iOS privacy manifest declares the email, name, user id, photo and bio the app collects.
+- The library picker no longer asks for photo access, which it doesn't need. Turning access down used to block setting a photo at all.
+- Deleting an account works on a device with no passcode or Face ID. It required device authentication, and the confirmation dialog stays.
+- Every screen compiles with the React Compiler. Thirteen components and hooks were skipped, mostly over values read inside `try` blocks.
+- The keyboard's Next key moves to the next field on every form.
+- Errors belong to the action that caused them. Sign-in, sign-up and the profile showed an earlier action's error over a later one's result.
+- Code errors say whether the code is wrong, expired, tried too often or rate limited, from Better Auth's error codes instead of the message text.
+- Cancelling an email change puts the current email back in the field.
+- The photo button is disabled while a photo uploads or is removed.
+- Sessions can be reloaded after a failed load, a revoked session leaves the list at once, and the list says when no other device is signed in.
+- Delete account and Discard guest show that they're working and can't be tapped twice.
+- Reset password goes back to the existing sign-in or forgot-password screen instead of pushing another one, and forgot password's Back works when the screen was opened from a link.
+- VoiceOver reads "Error:" before error messages and announces each onboarding step.
+- With email verification on, a new sign-up replaces an unverified, password-only account for the same email that has no live session and is over 5 minutes old, the life of its first code. Someone could sign up with another person's email first and keep the account after the owner verified it ([better-auth#11023](https://github.com/better-auth/better-auth/issues/11023)). Accounts made while verification was off are never replaced.
+- The guest and pending-deletion checks also apply to requests that authenticate with an `Authorization: Bearer` session token. The Convex plugin turns that header into a session after the app's hook has already looked for one, so those requests skipped both checks.
+- Guest status for those checks comes from the app's `users` row, so turning `GUEST_MODE` off doesn't let existing guests add an email or username.
+- A guest signing into an account that's pending deletion no longer moves the guest's bio or photo into it.
+- Password reset codes can only be sent through `request-password-reset`. The generic send endpoint with `type: "forget-password"` and the deprecated `/forget-password/email-otp` each sent 3 more a minute, so one address could get hundreds an hour.
+- With email verification on, a daily cron deletes accounts that never verified, 1 to 8 days after sign-up, if they have no live session. A sign-up with a typo no longer holds its username forever.
+- Sign in with Apple requires the nonce. Better Auth checks it only when the request includes one, so a captured identity token could be replayed without it.
+- The display username follows the same format and reserved-name rules as the username.
+- A photo upload whose attach step throws deletes the stored file.
+- `admin:createReviewAccount` lowercases the email. A mixed-case address failed with "user not found after signUpEmail" on every run.
+- Convex `db.patch` and `db.delete` calls pass the table name, as Convex 1.51 recommends.
+- A session revoked from another device, by a password change or by a reset signs the app out right away. The app stayed signed in with every screen loading until it went to the background.
+- A link that arrives while signed in but not ready, during onboarding or on the restore screen, is opened once the app is ready. A queued link to the home screen no longer pushes a second Home.
+- The app remembers which codes it asked for across a relaunch, so a sign-in or reset link still fills in the code after iOS closes the app.
+- Switching the sign-in method while a code is being sent no longer opens the code screen without an email.
+- Leaving forgot password while the code is sending, by Back or the edge swipe, no longer opens reset password when the response arrives.
+- Reset password's account field follows the email when a newer link opens the same screen.
+- Signing out always finishes on the device and clears cached images. A failed sign-out request used to show "Couldn't sign out" on a device that was already signed out, and deleting or discarding an account showed an error after it worked.
+- The revoke buttons on Sessions are disabled while a revoke is running.
+- Retrying a failed update download shows its progress instead of keeping "Update failed".
+- Email change shows why a code failed (wrong, expired, too many tries, rate limited, or the address is taken) instead of always "Invalid or expired code".
+- The code field uses the ASCII number pad, so a device set to Arabic or Persian digits can type a code.
+- The widget has a system background, so iOS 17 and later show it instead of "Please adopt containerBackground API", and it falls back to "Signed in" when the name is empty.
+- Screen titles use `Stack.Title` instead of the deprecated `Stack.Screen.Title`.
+- The theme passes its dynamic colors as `ColorValue`. The cast to `string` isn't needed with SDK 58's types.
+- Sign in with Apple shows a message when iOS has no window to present the sheet in, which SDK 58 reports as `ERR_WINDOW_UNAVAILABLE` instead of crashing.
+- `+native-intent` catches its own errors and opens the home screen, as the expo-router docs require.
+- Sign in with Apple on an email that already has an unverified password account says to sign in with email instead of asking to try again.
+- Drop `react-native-keyboard-controller`. Only its provider was mounted, and every form is SwiftUI.
+- The onboarding pager animates between steps, and the Delete account and Discard guest rows pass the destructive role to SwiftUI.
+- Store builds show the support email and issues link on the Help screen. They came from the gitignored `store.config.json`, which EAS doesn't upload, and now come from `extra.support` in `app.json`.
+- The App Store privacy answers declare diagnostics for app functionality only, per Expo's Observe and Update guides, and note that expo-updates also collects the device id and crash data.
+- The iOS app icon is an Icon Composer `.icon` (`assets/vexpo.icon`), so iOS 26 and later draw it with Liquid Glass and its dark and tinted variants. `icon.png` stays as the fallback.
+- `npm run lint` runs `expo lint` with `eslint-config-expo`, as Expo's SDK 58 template does, including the React Compiler rules.
+- The widget extension's bundle id and App Group are set explicitly from the app's bundle id instead of the plugin's fallbacks, which warned on every prebuild.
+- The app checks for an update when it returns to the foreground and downloads it for the next launch. It skips the check while an update is downloading or waiting, which used to download it again every time, and a failed reload no longer leaves an unhandled rejection.
+- Updates carry every image the app uses. `assetPatternsToBeBundled` limited them to the two brand icons, so an image added later rendered blank after an update.
+- Production builds no longer register the `exp+` dev-client URL scheme, which only the development build needs.
+- `tsconfig.json` keeps Expo's default excludes. The `.gitignore` adds the Metro health check, merge leftovers, `*.tsbuildinfo`, `*.pem`, `*.key` and `credentials.json`. `store.config.example.json` drops the deprecated `seventeenPlus`.
+- Retrying a failed update download reloads the app when the download finishes. A retry after an update was already waiting left a flag set, so a later theme or motion change reloaded the app.
+- The widget's avatar can't be left stale or left behind. Overlapping downloads could save the older photo, and a download still running at sign-out wrote the file after it was cleared.
+- A code request counts as pending only within 10 minutes after it was made, so moving the device clock back no longer keeps it pending.
+- The sign-in method switch is disabled while signing in or sending a code.
+- An older Sessions load can't overwrite a newer one after a refresh, retry or revoke.
+- Help keeps the feedback draft and rating while you search.
+- Continue as guest opens onboarding, or the home screen once onboarding is done. The app showed a loading screen while the new guest's account loaded, which unmounted the sign-in screen before it could leave, so the guest stayed on sign-in.
+- The app waits for the account to load before choosing between onboarding, the tabs and restore, so an account pending deletion doesn't show the tabs first.
+- Settings > Privacy has a Share Diagnostics switch. It sets expo-observe's consent and is remembered across launches. Turning it off applies at once; turning it back on applies from the next launch, and Help disables Send feedback until then.
+- Help has a feedback form that sends a message and an optional rating with `Observe.reportFeedback`.
+- Sign-in, sign-up, guest upgrades and account deletion log events with `Observe.logEvent`, and photo uploads are traced with `Observe.startSpan`.
+- Profile photos are cropped to a centred square and resized to 512×512 JPEG before upload. The camera opens on the front camera, and a denied permission offers to open Settings.
+- The session is stored in the keychain as available when unlocked, on this device only, so it isn't restored to another device from a backup. Existing sessions keep working.
+- Sign in with Apple sends Apple the SHA-256 of a random nonce and sends the nonce itself to the server.
+- The widget also comes in the Lock Screen's rectangular and inline sizes.
+- Password and bio fields stop at their maximum length, and the show-password button animates its symbol.
+- The dev menu's copy items mark the clipboard as local only, with an expiry, so the value doesn't sync to other devices.
+- The Settings footer shows the native version and build number from expo-application.
+- Forgot password and reset password declare the screens they need below them with `unstable_requiredScreensBelow`, so a link that opens one directly still has a way back.
+- Headers no longer force a title or tint color, so iOS 26's Liquid Glass headers adapt them to the content behind.
+- Search keeps its header while the search field is active. iOS hid the navigation bar, and the list slid under the status bar.
+- The Preferences row in Search no longer lists Dynamic Type, which Preferences doesn't have.
+- "6‑digit" uses a non-breaking hyphen, so it no longer splits across two lines.
+- The sign-in and sign-up subtitles reserve two lines, so the Sign in and Sign up switch stays put when you change screens.
+- The last onboarding step keeps its button where Next was, says "Get started", and centers a title that wraps.
+- Row icons and chevrons stop growing past the accessibility1 text size and the label takes the rest of the row, so large text no longer breaks "Feedback" mid-word.
+- The code field shows its 24pt monospaced digits. The text field's own font came after the caller's in the modifier list and won.
+- Disabled buttons dim the whole capsule, not only the label.
+- Help, Profile and Sessions show a plain back chevron, and the back title on those screens and Privacy is "Back". Search opens them too, and the back button and its long-press menu said "Settings".
+- The Sessions and Linked section headers line up with the other section labels, and the Sessions loading cards show in light mode.
+- Privacy no longer repeats the restart note, and tells a guest they can discard their guest data rather than delete an account.
+- The small widget fits a two-line name and keeps its text at the leading edge.
+- The profile header shows a long email on one line, shortened in the middle, instead of wrapping it mid-word.
+- Deleting an account revokes the user's Sign in with Apple tokens, as Apple asks of apps that offer it. After an Apple sign-in the app sends Apple's authorization code to Convex, Convex trades it for a refresh token, and the deletion job revokes that token. A native sign-in's code belongs to the app, so `APPLE_CLIENT_ID` on each deployment is now that deployment's bundle id (`<bundle id>.dev` on dev) and the client secret is signed for it. The app never used the `<bundle id>.signin` Services ID, and you can delete it in the Apple Developer portal. Users who signed in with Apple before the update are only revoked after their next Apple sign-in.
+
 ## [0.6.0] - 2026-09-14
 
 - Fix `npm run eas:tf` and `npm run metadata:push` stopping with "EAS project not configured". The project id was only in `.env.local`, which `eas-cli` does not read, so it gave up before it got as far as loading that file, and `eas metadata` then worked on `com.example.vexpo`. `eas init` writes the id into `app.json` and the scripts are plain `npx eas-cli` calls again.
@@ -480,7 +671,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/ramonclaudio/vexpo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.6.0
 [0.5.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.5.0
 [0.4.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.4.0

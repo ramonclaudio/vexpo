@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { startTransition, useActionState, useState } from "react";
 import { Host, ScrollView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
@@ -27,6 +27,7 @@ type ActionState = { error?: string };
 const initialState: ActionState = {};
 
 export default function RestoreAccountScreen() {
+  const router = useRouter();
   const dfont = useDynamicFont();
   const me = useQuery(api.users.getMe);
   const restoreMutation = useMutation(api.users.restoreAccount);
@@ -47,16 +48,13 @@ export default function RestoreAccountScreen() {
 
   const handleSignOut = async () => {
     setSigningOut(true);
-    try {
-      await signOut();
-    } finally {
-      setSigningOut(false);
-    }
+    await signOut();
+    setSigningOut(false);
   };
 
   if (!me?.deletedAt) {
     return (
-      <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+      <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
         <Spacer />
       </Host>
     );
@@ -71,7 +69,7 @@ export default function RestoreAccountScreen() {
   }).format(permanentDeleteAt);
 
   return (
-    <Host style={{ flex: 1, backgroundColor: Colors.background }}>
+    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
       <ScrollView modifiers={[defaultScrollAnchor("center")]}>
         <VStack
           spacing={24}

@@ -6,7 +6,7 @@ import { FontFamily } from "@/constants/layout";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 
 export const unstable_settings = {
-  initialRouteName: "index",
+  anchor: "index",
 };
 
 export function SuspenseFallback() {
@@ -27,9 +27,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="preferences" options={{ headerShown: true }}>
         <Stack.Header transparent />
-        <Stack.Screen.Title style={{ color: Colors.foreground, fontFamily: FontFamily.semiBold }}>
-          Preferences
-        </Stack.Screen.Title>
+        <Stack.Title style={{ fontFamily: FontFamily.semiBold }}>Preferences</Stack.Title>
         <Stack.Screen.BackButton>Settings</Stack.Screen.BackButton>
       </Stack.Screen>
     </Stack>

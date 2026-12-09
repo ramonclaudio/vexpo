@@ -1,0 +1,26 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: ['main']
+    types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
+    paths: ['**', '!**/*.md']
+    if: ${{ !github.event.pull_request.draft }}
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel_in_progress: true
+
+jobs:
+  checks:
+    name: Typecheck and lint
+    environment: development
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Typecheck the app
+        run: npx tsc --noEmit
+      - name: Typecheck the Convex functions
+        run: npx tsc --noEmit -p convex
+      - name: Lint
+        run: npx expo lint

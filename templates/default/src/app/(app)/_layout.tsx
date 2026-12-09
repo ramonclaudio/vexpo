@@ -1,16 +1,20 @@
-import { Stack, router } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { useEffect } from "react";
 
 import { api } from "@/convex/_generated/api";
+import { authClient } from "@/lib/auth-client";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useDeepLinkHandler } from "@/hooks/use-deep-link";
+import { takeGuestEntry } from "@/hooks/use-guest-sign-in";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { Colors } from "@/constants/theme";
 import { useMotionScreenOptions } from "@/hooks/use-motion-screen-options";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { FontFamily } from "@/constants/layout";
 import { LoadingScreen } from "@/components/ui/loading-screen";
+
+import { AppErrorBoundary } from "@/components/ui/error-boundary";
 
 export { AppErrorBoundary as ErrorBoundary } from "@/components/ui/error-boundary";
 
@@ -25,51 +29,58 @@ export default function AppLayout() {
 
   const me = useQuery(api.users.getMe, isAuthenticated ? {} : "skip");
   const isAccountDeleted = !!me?.deletedAt;
+  const isSessionOrphaned = isAuthenticated && me === null;
+
+  useEffect(() => {
+    if (isSessionOrphaned) authClient.$store.notify("$sessionSignal");
+  }, [isSessionOrphaned]);
 
   const { seen } = useOnboarding();
-  useEffect(() => {
-    if (isAuthenticated && me !== undefined && !isAccountDeleted && !seen) {
-      router.replace("/welcome");
-    }
-  }, [isAuthenticated, me, isAccountDeleted, seen]);
 
-  useDeepLinkHandler();
+  useDeepLinkHandler(isAuthenticated && me !== undefined && !isAccountDeleted && seen);
+
+  const router = useRouter();
+  useEffect(() => {
+    if (isGuest && me !== undefined && !isAccountDeleted && takeGuestEntry()) {
+      router.replace(seen ? "/" : "/welcome");
+    }
+  }, [isGuest, me, isAccountDeleted, seen, router]);
 
   const reduceMotion = useReducedMotion();
   const motion = useMotionScreenOptions();
-  const headerTint = Colors.foreground;
-  const titleStyle = { color: headerTint, fontFamily: FontFamily.semiBold };
+  const titleStyle = { fontFamily: FontFamily.semiBold };
+
+  if (isAuthenticated && me === undefined) return <LoadingScreen />;
 
   return (
     <Stack
+      unstable_screenErrorBoundary={AppErrorBoundary}
       screenOptions={{
         ...motion,
         headerShown: false,
         contentStyle: { backgroundColor: Colors.background },
         headerBackTitle: "Back",
-        headerTintColor: headerTint,
         headerShadowVisible: false,
       }}
     >
-      <Stack.Protected guard={isAuthenticated && !isAccountDeleted}>
-        <Stack.Screen name="(tabs)" />
+      <Stack.Protected guard={isAuthenticated && !isAccountDeleted && !seen}>
+        <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
+      </Stack.Protected>
 
-        <Stack.Screen
-          name="welcome"
-          options={{ presentation: "fullScreenModal", gestureEnabled: false, animation: "fade" }}
-        />
+      <Stack.Protected guard={isAuthenticated && !isAccountDeleted && seen}>
+        <Stack.Screen name="(tabs)" />
 
         <Stack.Screen name="help">
           <Stack.Header transparent />
-          <Stack.Screen.Title style={titleStyle}>Help</Stack.Screen.Title>
-          <Stack.Screen.BackButton>Settings</Stack.Screen.BackButton>
+          <Stack.Title style={titleStyle}>Help</Stack.Title>
+          <Stack.Screen.BackButton displayMode="minimal">Back</Stack.Screen.BackButton>
         </Stack.Screen>
 
         <Stack.Screen name="privacy">
           <Stack.Header transparent />
-          <Stack.Screen.Title style={titleStyle}>Privacy</Stack.Screen.Title>
+          <Stack.Title style={titleStyle}>Privacy</Stack.Title>
           <Stack.Screen.BackButton displayMode="minimal" withMenu>
-            Settings
+            Back
           </Stack.Screen.BackButton>
         </Stack.Screen>
 
@@ -89,8 +100,8 @@ export default function AppLayout() {
 
         <Stack.Screen name="profile/index" options={{ headerShown: true }}>
           <Stack.Header transparent />
-          <Stack.Screen.Title style={titleStyle}>Profile</Stack.Screen.Title>
-          <Stack.Screen.BackButton>Settings</Stack.Screen.BackButton>
+          <Stack.Title style={titleStyle}>Profile</Stack.Title>
+          <Stack.Screen.BackButton displayMode="minimal">Back</Stack.Screen.BackButton>
         </Stack.Screen>
 
         <Stack.Protected guard={hasAccount}>
@@ -99,14 +110,14 @@ export default function AppLayout() {
             options={{ headerShown: true, presentation: "modal" }}
           >
             <Stack.Header transparent />
-            <Stack.Screen.Title style={titleStyle}>Password</Stack.Screen.Title>
+            <Stack.Title style={titleStyle}>Password</Stack.Title>
             <Stack.Screen.BackButton>Profile</Stack.Screen.BackButton>
           </Stack.Screen>
 
           <Stack.Screen name="sessions" options={{ headerShown: true }}>
             <Stack.Header transparent />
-            <Stack.Screen.Title style={titleStyle}>Sessions</Stack.Screen.Title>
-            <Stack.Screen.BackButton>Settings</Stack.Screen.BackButton>
+            <Stack.Title style={titleStyle}>Sessions</Stack.Title>
+            <Stack.Screen.BackButton displayMode="minimal">Back</Stack.Screen.BackButton>
           </Stack.Screen>
         </Stack.Protected>
       </Stack.Protected>
@@ -114,7 +125,7 @@ export default function AppLayout() {
       <Stack.Protected guard={isAuthenticated && isAccountDeleted}>
         <Stack.Screen
           name="restore-account"
-          options={{ presentation: "modal", gestureEnabled: false }}
+          options={{ gestureEnabled: false }}
         />
       </Stack.Protected>
 
@@ -122,7 +133,7 @@ export default function AppLayout() {
         <Stack.Screen
           name="auth"
           options={{
-            presentation: "fullScreenModal",
+            presentation: isGuest ? "fullScreenModal" : "card",
             gestureEnabled: isGuest,
             animation: reduceMotion ? "fade" : "fade_from_bottom",
             animationDuration: reduceMotion ? 150 : 250,

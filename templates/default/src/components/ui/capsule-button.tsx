@@ -3,12 +3,12 @@ import {
   accessibilityInputLabels,
   background,
   buttonStyle,
-  clipShape,
   contentShape,
   disabled as disabledModifier,
   foregroundStyle,
   frame,
   multilineTextAlignment,
+  opacity,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 
@@ -42,15 +42,14 @@ function CapsuleButton({
       modifiers={[
         buttonStyle("plain"),
         frame({ maxWidth: Infinity }),
-        ...(filled ? [background(fill)] : []),
-        clipShape("capsule"),
-        // Prominent always emits .disabled() so it never inherits an ancestor's.
+        ...(filled ? [background(fill, shapes.capsule())] : []),
         ...(prominent
           ? [disabledModifier(disabled ?? false)]
           : disabled === undefined
             ? []
             : [disabledModifier(disabled)]),
         ...(inputLabels ? [accessibilityInputLabels(inputLabels)] : []),
+        opacity(disabled ? 0.5 : 1),
       ]}
       onPress={onPress}
     >

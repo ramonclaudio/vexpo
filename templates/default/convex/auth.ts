@@ -4,13 +4,14 @@ import type { AuthFunctions, GenericCtx } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
 import { requireRunMutationCtx } from "@convex-dev/better-auth/utils";
 import type { BetterAuthOptions } from "better-auth";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { anonymous, emailOTP, username } from "better-auth/plugins";
 import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { DataModel, Doc } from "./_generated/dataModel";
-import { query } from "./_generated/server";
+import { internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import authConfig from "./auth.config";
 import {
@@ -19,8 +20,9 @@ import {
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
   isReservedUsername,
+  isValidUsernameFormat,
 } from "./constants";
-import { sendAuthOTP } from "./email";
+import { sendAuthOTP, sendExistingAccountNotice } from "./email";
 import { env } from "./env";
 
 const ONE_MINUTE = 60;
@@ -29,6 +31,8 @@ const ONE_DAY = 24 * ONE_HOUR;
 const SEVEN_DAYS = 7 * ONE_DAY;
 const TEN_MINUTES = 10 * ONE_MINUTE;
 const FIVE_MINUTES = 5 * ONE_MINUTE;
+const MIN_PASSWORD_LENGTH = 10;
+const MAX_PASSWORD_LENGTH = 128;
 
 export const SESSION_MAX_AGE_MS = SEVEN_DAYS * 1000;
 
@@ -48,7 +52,96 @@ export async function purgeAppUser(ctx: MutationCtx, authId: string): Promise<vo
   const user = await getUserByAuthId(ctx, authId);
   if (!user) return;
   if (user.avatar) await ctx.storage.delete(user.avatar);
-  await ctx.db.delete(user._id);
+  await ctx.db.delete("users", user._id);
+}
+
+const accountFlagsValidator = v.object({ guest: v.boolean(), pending: v.boolean() });
+type AccountFlags = typeof accountFlagsValidator.type;
+
+async function readAccountFlags(ctx: QueryCtx | MutationCtx, authId: string): Promise<AccountFlags> {
+  const user = await getUserByAuthId(ctx, authId);
+  return { guest: user?.guestSince !== undefined, pending: user?.deletedAt !== undefined };
+}
+
+export const accountFlags = internalQuery({
+  args: { authId: v.string() },
+  returns: accountFlagsValidator,
+  handler: async (ctx, { authId }) => await readAccountFlags(ctx, authId),
+});
+
+const ACCOUNT_CHANGE_PATHS = new Set([
+  "/update-user",
+  "/change-password",
+  "/change-email",
+  "/email-otp/request-email-change",
+  "/email-otp/change-email",
+  "/link-social",
+  "/unlink-account",
+]);
+
+const IDENTITY_FIELDS = ["email", "username", "displayUsername"];
+
+function guestMayNotChange(path: string, body: unknown): boolean {
+  if (path !== "/update-user") return true;
+  return !!body && typeof body === "object" && IDENTITY_FIELDS.some((key) => key in body);
+}
+
+async function flagsFor(ctx: GenericCtx<DataModel>, authId: string): Promise<AccountFlags> {
+  if ("db" in ctx) return await readAccountFlags(ctx, authId);
+  return await ctx.runQuery(internal.auth.accountFlags, { authId });
+}
+
+type HookCtx = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+function bearerSessionToken(hookCtx: HookCtx): string | undefined {
+  const header = hookCtx.headers?.get("authorization");
+  if (!header || header.slice(0, 7).toLowerCase() !== "bearer ") return undefined;
+  const value = header.slice(7).trim();
+  try {
+    return decodeURIComponent(value).split(".")[0] || undefined;
+  } catch {
+    return value.split(".")[0] || undefined;
+  }
+}
+
+async function actingUsers(hookCtx: HookCtx): Promise<{ id: string; isAnonymous: boolean }[]> {
+  const users: { id: string; isAnonymous: boolean }[] = [];
+  const add = (user: { id: string; isAnonymous?: boolean | null }) =>
+    users.push({ id: user.id, isAnonymous: !!user.isAnonymous });
+  const session = await getSessionFromCtx(hookCtx);
+  if (session) add(session.user);
+  const token = bearerSessionToken(hookCtx);
+  if (token) {
+    const found = await hookCtx.context.internalAdapter.findSession(token);
+    if (found) add(found.user);
+  }
+  return users;
+}
+
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function signUpClaimEmail(path: string, body: unknown): string {
+  if (path !== "/sign-up/email" || !body || typeof body !== "object") return "";
+  const { email, password } = body as { email?: unknown; password?: unknown };
+  if (typeof email !== "string" || !EMAIL_FORMAT.test(email)) return "";
+  if (typeof password !== "string") return "";
+  if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) return "";
+  return email.toLowerCase();
+}
+
+function idTokenWithoutNonce(path: string, body: unknown): boolean {
+  if (path !== "/sign-in/social" || !body || typeof body !== "object") return false;
+  const idToken = (body as { idToken?: unknown }).idToken;
+  return !!idToken && typeof idToken === "object" && !(idToken as { nonce?: unknown }).nonce;
+}
+
+function requestsPasswordResetCode(path: string, body: unknown): boolean {
+  return (
+    path === "/email-otp/send-verification-otp" &&
+    !!body &&
+    typeof body === "object" &&
+    (body as { type?: unknown }).type === "forget-password"
+  );
 }
 
 export type AuthUser = Doc<"users"> & {
@@ -76,6 +169,8 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
           createdAt: now,
           updatedAt: now,
           guestSince: isAnonymous ? now : undefined,
+          awaitingVerification:
+            !isAnonymous && env.requireEmailVerification && !authUser.emailVerified ? true : undefined,
         });
       },
       onDelete: async (ctx, authUser) => {
@@ -90,17 +185,49 @@ export const { onCreate, onDelete } = authComponent.triggersApi();
 export const createAuth = (ctx: GenericCtx<DataModel>) =>
   betterAuth({
     baseURL: env.convexSiteUrl,
-    // The prod build's origin is SITE_URL and the dev build's is that scheme plus "dev"
-    // (app.config.ts). Convex runs every deployment with NODE_ENV=production, so the dev
-    // origin can't be gated on the environment.
     trustedOrigins: [env.siteUrl, env.siteUrl.replace("://", "dev://")],
     database: authComponent.adapter(ctx),
+    hooks: {
+      before: createAuthMiddleware(async (hookCtx) => {
+        if (requestsPasswordResetCode(hookCtx.path, hookCtx.body)) {
+          throw new APIError("BAD_REQUEST", { message: "Use request-password-reset instead." });
+        }
+        if (idTokenWithoutNonce(hookCtx.path, hookCtx.body)) {
+          throw new APIError("BAD_REQUEST", { message: "Sign in with Apple needs a nonce." });
+        }
+        const signUpEmail = env.requireEmailVerification
+          ? signUpClaimEmail(hookCtx.path, hookCtx.body)
+          : "";
+        if (signUpEmail) {
+          await requireRunMutationCtx(ctx).runMutation(internal.users.releaseUnverifiedClaim, {
+            email: signUpEmail,
+          });
+        }
+        if (!ACCOUNT_CHANGE_PATHS.has(hookCtx.path)) return;
+        for (const user of await actingUsers(hookCtx)) {
+          const flags = await flagsFor(ctx, user.id);
+          if ((flags.guest || user.isAnonymous) && guestMayNotChange(hookCtx.path, hookCtx.body)) {
+            throw new APIError("FORBIDDEN", { message: "Create an account to change this." });
+          }
+          if (flags.pending) {
+            throw new APIError("FORBIDDEN", {
+              message: "This account is scheduled for deletion. Restore it to make changes.",
+            });
+          }
+        }
+      }),
+    },
+    disabledPaths: ["/forget-password/email-otp"],
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: env.requireEmailVerification,
-      minPasswordLength: 10,
-      maxPasswordLength: 128,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      maxPasswordLength: MAX_PASSWORD_LENGTH,
       autoSignIn: !env.requireEmailVerification,
+      revokeSessionsOnPasswordReset: true,
+      onExistingUserSignUp: async ({ user }) => {
+        await sendExistingAccountNotice(ctx, user.email);
+      },
     },
     emailVerification: {
       autoSignInAfterVerification: true,
@@ -119,10 +246,10 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
       expiresIn: SEVEN_DAYS,
       updateAge: ONE_DAY,
       freshAge: TEN_MINUTES,
-      cookieCache: { enabled: true, maxAge: FIVE_MINUTES },
     },
     rateLimit: {
       enabled: true,
+      storage: "database",
       window: ONE_MINUTE,
       max: 100,
       customRules: {
@@ -139,7 +266,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
     },
     advanced: {
       ipAddress: {
-        ipAddressHeaders: ["x-forwarded-for", "x-real-ip"],
+        ipAddressHeaders: ["x-forwarded-for"],
       },
     },
     plugins: [
@@ -148,7 +275,8 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
         otpLength: 6,
         expiresIn: FIVE_MINUTES,
         overrideDefaultEmailVerification: true,
-        sendVerificationOnSignUp: env.requireEmailVerification,
+        disableSignUp: true,
+        storeOTP: "hashed",
         changeEmail: { enabled: true },
         sendVerificationOTP: async ({ email, otp, type }) => {
           await sendAuthOTP(ctx, { email, otp, type });
@@ -162,6 +290,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
           if (isReservedUsername(normalized)) return false;
           return USERNAME_FORMAT_REGEX.test(normalized);
         },
+        displayUsernameValidator: (displayUsername) => isValidUsernameFormat(displayUsername.toLowerCase()) && !isReservedUsername(displayUsername),
       }),
       ...(env.guestMode
         ? [
@@ -225,6 +354,7 @@ export const authUserValidator = v.object({
   updatedAt: v.number(),
   deletedAt: v.optional(v.number()),
   guestSince: v.optional(v.number()),
+  awaitingVerification: v.optional(v.boolean()),
   authUserId: v.string(),
   isAnonymous: v.boolean(),
   email: v.string(),
