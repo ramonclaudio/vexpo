@@ -1,8 +1,19 @@
 import { v } from "convex/values";
 
-import { components } from "./_generated/api";
-import { internalAction } from "./_generated/server";
-import { createAuth } from "./auth";
+import { components, internal } from "./_generated/api";
+import { internalAction, internalMutation } from "./_generated/server";
+import { createAuth, getUserByAuthId } from "./auth";
+
+export const cancelPendingDeletion = internalMutation({
+  args: { authId: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { authId }) => {
+    const user = await getUserByAuthId(ctx, authId);
+    if (!user?.deletedAt) return false;
+    await ctx.db.patch("users", user._id, { deletedAt: undefined, updatedAt: Date.now() });
+    return true;
+  },
+});
 
 export const createReviewAccount = internalAction({
   args: {
@@ -18,9 +29,22 @@ export const createReviewAccount = internalAction({
     created: v.boolean(),
     verified: v.boolean(),
     passwordReset: v.boolean(),
+    deletionCanceled: v.boolean(),
     name: v.string(),
   }),
-  handler: async (ctx, { email, password, name, username, reset }) => {
+  handler: async (
+    ctx,
+    { email: rawEmail, password, name, username, reset },
+  ): Promise<{
+    userId: string;
+    email: string;
+    created: boolean;
+    verified: boolean;
+    passwordReset: boolean;
+    deletionCanceled: boolean;
+    name: string;
+  }> => {
+    const email = rawEmail.trim().toLowerCase();
     const auth = createAuth(ctx);
 
     type User = { _id?: string; id?: string; email: string; emailVerified: boolean };
@@ -60,7 +84,7 @@ export const createReviewAccount = internalAction({
     let passwordReset = false;
     if (!created && reset) {
       const hash = await (await auth.$context).password.hash(password);
-      await ctx.runMutation(components.betterAuth.adapter.updateOne, {
+      const updated = await ctx.runMutation(components.betterAuth.adapter.updateOne, {
         input: {
           model: "account",
           where: [
@@ -70,8 +94,12 @@ export const createReviewAccount = internalAction({
           update: { password: hash },
         },
       });
-      passwordReset = true;
+      passwordReset = !!updated;
     }
+
+    const deletionCanceled = reset
+      ? await ctx.runMutation(internal.admin.cancelPendingDeletion, { authId: docId })
+      : false;
 
     return {
       userId: docId,
@@ -79,6 +107,7 @@ export const createReviewAccount = internalAction({
       created,
       verified: true,
       passwordReset,
+      deletionCanceled,
       name,
     };
   },

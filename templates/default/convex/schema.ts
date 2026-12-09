@@ -10,6 +10,7 @@ export default defineSchema({
     updatedAt: v.number(),
     deletedAt: v.optional(v.number()),
     guestSince: v.optional(v.number()),
+    awaitingVerification: v.optional(v.boolean()),
   })
     .index("by_authId", ["authId"])
     .index("by_deletedAt", ["deletedAt"])

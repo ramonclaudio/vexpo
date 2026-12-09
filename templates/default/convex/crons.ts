@@ -1,4 +1,5 @@
 import { cronJobs } from "convex/server";
+import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
@@ -7,7 +8,7 @@ const crons = cronJobs();
 
 crons.daily(
   "hard-delete expired account tombstones",
-  { hourUTC: 4, minuteUTC: 0 },
+  { hourUTC: 4 },
   internal.users.hardDeleteExpired,
 );
 
@@ -15,6 +16,13 @@ crons.daily(
   "purge abandoned guest accounts",
   { hourUTC: 4, minuteUTC: 30 },
   internal.users.purgeAbandonedGuests,
+  {},
+);
+
+crons.daily(
+  "purge accounts never verified",
+  { hourUTC: 5 },
+  internal.users.purgeUnverifiedAccounts,
   {},
 );
 
@@ -28,6 +36,7 @@ const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const cleanupResend = internalMutation({
   args: {},
+  returns: v.null(),
   handler: async (ctx) => {
     await ctx.scheduler.runAfter(0, components.resend.lib.cleanupOldEmails, {
       olderThan: ONE_WEEK_MS,
@@ -35,6 +44,7 @@ export const cleanupResend = internalMutation({
     await ctx.scheduler.runAfter(0, components.resend.lib.cleanupAbandonedEmails, {
       olderThan: 4 * ONE_WEEK_MS,
     });
+    return null;
   },
 });
 

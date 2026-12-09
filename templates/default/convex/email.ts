@@ -100,6 +100,22 @@ export async function sendAuthOTP(
   });
 }
 
+export async function sendExistingAccountNotice(ctx: GenericCtx<DataModel>, email: string) {
+  if (testMode) {
+    console.log(`[auth] sign-up attempted for existing account ${email}`);
+    return;
+  }
+  const heading = "You already have an account";
+  const body = `Someone tried to create a new ${env.appName} account with this email. If it was you, sign in instead, or reset your password if you forgot it. Otherwise you can ignore this email.`;
+  await resend.sendEmail(requireRunMutationCtx(ctx), {
+    from: `${env.appName} <${env.email.from}>`,
+    to: email,
+    subject: `${env.appName}: ${heading}`,
+    html: `<!doctype html><html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;color:#111"><h1 style="font-size:20px;margin:0 0 16px">${heading}</h1><p style="margin:0">${body}</p></body></html>`,
+    text: `${heading}\n\n${body}`,
+  });
+}
+
 function renderHtml(heading: string, body: string, otp: string, link: string | null): string {
   const button = link
     ? `<a href="${link}" style="display:block;margin:24px 0 0;padding:14px;background:#111;color:#fff;border-radius:8px;text-align:center;text-decoration:none;font-weight:600">Open in ${env.appName}</a>`
