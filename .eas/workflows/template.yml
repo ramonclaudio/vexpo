@@ -8,6 +8,9 @@ on:
     branches: ['main']
     paths: ['**', '!**/*.md', '!LICENSE']
 
+defaults:
+  image: sdk-58
+
 concurrency:
   group: template-${{ github.event.pull_request.number || github.ref }}
   cancel_in_progress: true
