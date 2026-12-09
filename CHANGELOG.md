@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+### Changes
+
+- `deploy.yml` takes the fingerprint before it deploys Convex. Reading the app config is the first thing that can fail, so a missing `ios.bundleIdentifier` or `ios.appleTeamId` used to stop the run only after the backend had already been deployed.
+- The repo checks the template on Expo Workflows (`.eas/workflows/template.yml` at the repo root) instead of GitHub Actions.
+
 ## [0.7.0] - 2026-12-09
 
 ### Migrating from 0.6

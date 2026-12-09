@@ -53,9 +53,10 @@ vexpo is an independent project. It isn't made, maintained or endorsed by Expo.
 
 Expo Workflows run your CI/CD on Expo's servers, from YAML files in `.eas/workflows/`. `deploy.yml` runs on every push to `main`, or when you start it by hand:
 
-1. It deploys `convex/` to your production Convex deployment.
-2. It takes a fingerprint of the native project. If a store build with the same fingerprint exists, it publishes the JavaScript as an update to that build. If not, it builds the app and uploads it to TestFlight.
-3. If any job fails, it emails you. On an organization account, put your Expo username in `usernames` in `deploy.yml` and `app-review.yml`.
+1. It takes a fingerprint of the native project. This reads your app config first, so a missing bundle id or team stops the run before anything ships.
+2. It deploys `convex/` to your production Convex deployment.
+3. If a store build with the same fingerprint exists, it publishes the JavaScript as an update to that build. If not, it builds the app and uploads it to TestFlight.
+4. If any job fails, it emails you. On an organization account, put your Expo username in `usernames` in `deploy.yml` and `app-review.yml`.
 
 A few words you'll see:
 

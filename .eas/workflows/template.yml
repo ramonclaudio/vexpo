@@ -1,0 +1,40 @@
+name: Template
+
+on:
+  pull_request:
+    branches: ['main']
+    paths: ['**', '!**/*.md', '!LICENSE']
+  push:
+    branches: ['main']
+    paths: ['**', '!**/*.md', '!LICENSE']
+
+defaults:
+  image: sdk-58
+
+concurrency:
+  group: template-${{ github.event.pull_request.number || github.ref }}
+  cancel_in_progress: true
+
+jobs:
+  scaffold:
+    name: Scaffold and check
+    steps:
+      - uses: eas/checkout
+      - name: Pack the template
+        working_directory: templates/default
+        run: mkdir -p ../../ci && npm pack --pack-destination ../../ci
+      - name: Create an app from the tarball
+        working_directory: ci
+        run: npx --yes create-expo-app@latest ci-app --template "$PWD"/ramonclaudio-vexpo-*.tgz
+      - name: Typecheck the app
+        working_directory: ci/ci-app
+        run: npx tsc --noEmit
+      - name: Typecheck the Convex functions
+        working_directory: ci/ci-app
+        run: npx tsc --noEmit -p convex
+      - name: Lint
+        working_directory: ci/ci-app
+        run: npx expo lint
+      - name: Expo doctor
+        working_directory: ci/ci-app
+        run: env -u EAS_BUILD npx expo-doctor
