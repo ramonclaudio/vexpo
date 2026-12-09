@@ -39,7 +39,6 @@ export function useDeepLinkHandler(ready: boolean) {
     if (!ready || inAuth || pendingUrl.current !== url) return;
     pendingUrl.current = null;
 
-    // Auth links already opened their screen while signed out, and the auth stack is gone now.
     const resolved = resolveDeepLink(url);
     if (!resolved.href || resolved.href.startsWith("/auth/")) return;
     router.navigate({ pathname: resolved.href, params: resolved.params } as Href);

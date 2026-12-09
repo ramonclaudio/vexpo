@@ -30,7 +30,6 @@ function showPublicEnv() {
   console.log("[DevMenu] EXPO_PUBLIC_* env:", snapshot);
 }
 
-// The auth cookie and session live in SecureStore, preferences and onboarding in localStorage.
 async function deleteStoredValue(key: string) {
   for (const prefix of [key, `${key}.0`, `${key}.1`]) {
     for (let i = 0; SecureStore.getItem(`${prefix}.${i}`) !== null; i++) {

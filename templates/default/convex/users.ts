@@ -132,7 +132,6 @@ export const mergeGuestData = internalMutation({
 
 type UserDoc = Doc<"users">;
 
-// The avatar moves rather than copies, so the storage id has one owner.
 async function mergeProfile(
   ctx: MutationCtx,
   guest: UserDoc,

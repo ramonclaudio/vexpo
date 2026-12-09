@@ -29,7 +29,6 @@ const NOOP_STATE: UpdatesState = {
   restartCount: 0,
 };
 
-// The reload screen is drawn natively, so it takes plain hex, not the palette.
 function reloadScreenOptions(scheme: "light" | "dark", reduceMotion: boolean): ReloadScreenOptions {
   const dark = scheme === "dark";
   return {

@@ -117,7 +117,6 @@ async function checkUsernameAvailable(username: string): Promise<boolean | null>
     const result = await authClient.isUsernameAvailable({ username });
     return result.data ? result.data.available : null;
   } catch {
-    // Leave it unknown, the server rejects a taken username on submit anyway.
     return null;
   }
 }

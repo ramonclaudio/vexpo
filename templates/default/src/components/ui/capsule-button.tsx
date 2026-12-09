@@ -43,7 +43,6 @@ function CapsuleButton({
         buttonStyle("plain"),
         frame({ maxWidth: Infinity }),
         ...(filled ? [background(fill, shapes.capsule())] : []),
-        // Prominent always emits .disabled() so it never inherits an ancestor's.
         ...(prominent
           ? [disabledModifier(disabled ?? false)]
           : disabled === undefined

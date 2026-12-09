@@ -1,12 +1,3 @@
-# Checks
-#
-# Typechecks the app and the Convex functions and lints the project on each pull request to main,
-# on a Linux worker. Draft pull requests and changes to Markdown files only are skipped, since each
-# run bills Linux minutes. Needs the GitHub repository connected.
-# It reads no environment variables, so it uses the development environment and protected
-# production variables can't fail it.
-# Learn more: https://docs.expo.dev/eas/workflows/syntax/#custom-jobs
-
 name: Checks
 
 on:

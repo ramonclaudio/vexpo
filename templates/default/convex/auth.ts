@@ -185,9 +185,6 @@ export const { onCreate, onDelete } = authComponent.triggersApi();
 export const createAuth = (ctx: GenericCtx<DataModel>) =>
   betterAuth({
     baseURL: env.convexSiteUrl,
-    // The prod build's origin is SITE_URL and the dev build's is that scheme plus "dev"
-    // (app.config.ts). Convex runs every deployment with NODE_ENV=production, so the dev
-    // origin can't be gated on the environment.
     trustedOrigins: [env.siteUrl, env.siteUrl.replace("://", "dev://")],
     database: authComponent.adapter(ctx),
     hooks: {

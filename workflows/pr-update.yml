@@ -1,14 +1,3 @@
-# Pull request update
-#
-# For each pull request to main, publishes the pull request's JavaScript as an Expo update on a branch
-# named after the Git branch, and comments a QR code that opens it in your development build.
-# It never builds, so it costs only the few minutes the update job runs. Draft pull requests and
-# changes to Markdown files only are skipped. When the Git branch is deleted, it deletes the update branch.
-# The development build must have the same native code (fingerprint) as the pull request;
-# development-builds.yml makes one. Needs the GitHub repository connected.
-# Learn more: https://docs.expo.dev/eas/workflows/examples/publish-preview-update/ and
-# https://docs.expo.dev/eas/workflows/examples/branch-cleanup/
-
 name: Pull request update
 
 on:

@@ -46,7 +46,6 @@ type SessionRow = {
   createdAt: Date;
 };
 
-// Order matters, an iOS user agent carries Darwin and Mac too.
 const DEVICES: [RegExp, string][] = [
   [/CFNetwork|Darwin|iPhone/i, "iPhone"],
   [/iPad/i, "iPad"],
@@ -324,7 +323,6 @@ export default function SessionsScreen() {
                             contentShape(shapes.rectangle()),
                             disabled(revoking),
                             accessibilityLabel(`Revoke ${deviceLabel(s.userAgent)}`),
-                            // Voice Control matches the visible word, so "Revoke" has to be here too.
                             accessibilityInputLabels([
                               "Revoke",
                               `Revoke ${deviceLabel(s.userAgent)}`,

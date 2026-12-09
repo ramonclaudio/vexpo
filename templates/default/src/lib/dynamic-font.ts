@@ -19,7 +19,6 @@ const GEIST_BY_WEIGHT: Record<Weight, string> = {
   black: FontFamily.bold,
 };
 
-// Point sizes map onto SwiftUI text styles so they scale with Larger Text.
 const TEXT_STYLE_STEPS: [number, TextStyle][] = [
   [31, "largeTitle"],
   [26, "title"],

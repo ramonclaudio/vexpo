@@ -38,8 +38,6 @@ export const handleEmailEvent = internalMutation({
 
 type OTPType = "sign-in" | "email-verification" | "forget-password" | "change-email";
 
-// Public paths from src/lib/deep-link.ts. The associated domain is the Convex site, so these
-// open the app straight onto the screen that takes the code. Change email happens in the app.
 const OPEN_IN_APP: Record<OTPType, string | null> = {
   "sign-in": "/sign-in",
   "email-verification": "/sign-in?flow=verify-email",

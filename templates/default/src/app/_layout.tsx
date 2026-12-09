@@ -29,7 +29,6 @@ const convex = new ConvexReactClient(env.convexUrl, {
 
 export { AppErrorBoundary as ErrorBoundary } from "@/components/ui/error-boundary";
 
-// The magic links put the address and code in the route params, so they stay on the device.
 Observe.configure({
   ...(process.env.EXPO_PUBLIC_OBSERVE_ENVIRONMENT && {
     environment: process.env.EXPO_PUBLIC_OBSERVE_ENVIRONMENT,

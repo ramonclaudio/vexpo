@@ -18,7 +18,6 @@ export default function TabLayout() {
         default: Colors.tabIconDefault,
         selected: Colors.tabIconSelected,
       }}
-      // No fontSize here, it opts tab labels out of Larger Text.
       labelStyle={{ fontFamily: FontFamily.medium }}
       sidebarAdaptable
       minimizeBehavior="automatic"

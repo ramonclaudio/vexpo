@@ -62,7 +62,6 @@ export function CapsuleRowButton({
         modifiers={[
           frame({ maxWidth: Infinity, minHeight: ButtonTokens.height }),
           padding({ horizontal: 16 }),
-          // Must sit on the content, not the Button, or the dialog anchor breaks.
           contentShape(shapes.capsule()),
         ]}
       >

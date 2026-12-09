@@ -1,11 +1,3 @@
-# Deploy to production
-#
-# Deploys the Convex backend, then builds and uploads to TestFlight when native code changed,
-# or publishes an over-the-air update when a build with the same fingerprint already exists.
-# Pushes that only change Markdown files don't start it. If a job fails, the account owner gets an email;
-# on an organization account, put your Expo username in `usernames` instead.
-# Learn more: https://docs.expo.dev/eas/workflows/examples/deploy-to-production/
-
 name: Deploy to production
 
 on:

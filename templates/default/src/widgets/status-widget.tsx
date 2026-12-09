@@ -69,7 +69,6 @@ const StatusWidget = (
       />
     );
 
-  // Don't use a point size here, it opts the widget out of Larger Text.
   const headline = (lines: number) => (
     <Text
       modifiers={[
@@ -81,7 +80,6 @@ const StatusWidget = (
       {props.headline}
     </Text>
   );
-  // A hex here would sit outside the palette and its contrast test.
   const detail = (
     <Text
       modifiers={[

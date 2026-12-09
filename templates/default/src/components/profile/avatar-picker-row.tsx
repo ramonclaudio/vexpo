@@ -69,7 +69,6 @@ export function AvatarPickerRow({
             buttonStyle("plain"),
             frame({ maxWidth: Infinity, minHeight: TouchTarget.min }),
             contentShape(shapes.rectangle()),
-            // A label here would replace the name and email the children announce.
             accessibilityHint("Change your profile photo"),
             accessibilityInputLabels(["Change profile photo", "Profile photo", "Add a photo"]),
             disabled(avatarUpdating),

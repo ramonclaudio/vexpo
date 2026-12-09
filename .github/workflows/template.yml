@@ -1,6 +1,3 @@
-# Packs the template, creates an app from the tarball with create-expo-app, then typechecks,
-# lints and runs expo-doctor on that app. It checks what people get from npm, not this folder.
-
 name: Template
 
 on:

@@ -55,7 +55,7 @@ Expo Workflows run your CI/CD on Expo's servers, from YAML files in `.eas/workfl
 
 1. It deploys `convex/` to your production Convex deployment.
 2. It takes a fingerprint of the native project. If a store build with the same fingerprint exists, it publishes the JavaScript as an update to that build. If not, it builds the app and uploads it to TestFlight.
-3. If any job fails, it emails you.
+3. If any job fails, it emails you. On an organization account, put your Expo username in `usernames` in `deploy.yml` and `app-review.yml`.
 
 A few words you'll see:
 
@@ -159,7 +159,12 @@ Add `--prod` to each command to set the production deployment the same way.
    npx eas-cli@latest workflow:run .eas/workflows/rotate-apple-secret.yml -F environment=production
    ```
 
-The client secret lasts 180 days, so run it again before then. On a paid plan, uncomment the schedule in the workflow file and it rotates production on its own.
+The client secret lasts 180 days, so run it again before then. On a paid plan, add a schedule under `on:` in `rotate-apple-secret.yml` and it rotates production on its own:
+
+```yaml
+  schedule:
+    - cron: '0 9 1 */5 *'
+```
 
 ## Ship it
 

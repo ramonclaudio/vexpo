@@ -69,7 +69,6 @@ async function isTestFlight(): Promise<boolean> {
   }
 }
 
-// A guest starts as GUEST_NAME with no photo, so the row asks for whatever is still missing.
 function guestSubtitle(name: string | undefined, hasPhoto: boolean): string {
   const needsName = !name || name === GUEST_NAME;
   if (needsName && !hasPhoto) return "Add a name and a photo";
