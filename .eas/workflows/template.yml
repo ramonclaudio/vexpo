@@ -37,4 +37,4 @@ jobs:
         run: npx expo lint
       - name: Expo doctor
         working_directory: ci/ci-app
-        run: npx expo-doctor
+        run: env -u EAS_BUILD npx expo-doctor
