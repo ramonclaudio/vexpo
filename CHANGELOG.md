@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+### Changes
+
+- `@ramonclaudio/create-vexpo` is back as a shortcut, so `npm create @ramonclaudio/vexpo my-app` works. It runs `create-expo-app` with `--template @ramonclaudio/vexpo`, passes your arguments through, and does nothing else.
+
 ## [0.7.0] - 2026-12-09
 
 ### Migrating from 0.6

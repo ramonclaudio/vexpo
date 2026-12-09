@@ -9,6 +9,8 @@ npx create-expo-app my-app --template @ramonclaudio/vexpo
 cd my-app
 ```
 
+`npm create @ramonclaudio/vexpo my-app` is a shortcut for the same command.
+
 Put your bundle id and Apple team id in `app.json`, run `npx convex dev`, set three Convex values, then `npm run ios`. The app opens on the simulator at the sign-in screen. The [template README](templates/default/README.md#quick-start) has the exact commands.
 
 ## What you get
