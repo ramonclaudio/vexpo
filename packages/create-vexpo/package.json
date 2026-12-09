@@ -1,0 +1,21 @@
+{
+  "name": "@ramonclaudio/create-vexpo",
+  "version": "0.7.0",
+  "description": "Creates an app from the vexpo template with create-expo-app.",
+  "type": "module",
+  "bin": {
+    "create-vexpo": "index.js"
+  },
+  "files": [
+    "index.js"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ramonclaudio/vexpo.git",
+    "directory": "packages/create-vexpo"
+  },
+  "license": "MIT"
+}
