@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
+### Migrating from 0.7
+
+Bring these over together, because the verify-email fix needs both the backend hook and the app sending the password: `convex/claimProof.ts`, `convex/auth.ts`, `convex/constants.ts`, `src/lib/claim-password.ts`, `src/components/auth/otp-verification.tsx`, `src/app/(app)/auth/sign-in.tsx` and `src/app/(app)/auth/sign-up.tsx`. If your code calls `rateLimitWithThrow`, call `rateLimiter.limit(ctx, name, { key, throws: true })`. `PASSWORD_MAX_LENGTH` moved from `src/lib/schemas.ts` to `convex/constants.ts`.
+
 ### Changes
 
 - `@ramonclaudio/create-vexpo` is back as a shortcut, so `npm create @ramonclaudio/vexpo my-app` works. It runs `create-expo-app` with `--template @ramonclaudio/vexpo`, passes your arguments through, and does nothing else.
@@ -687,7 +693,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/ramonclaudio/vexpo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.6.0
 [0.5.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.5.0
