@@ -39,7 +39,7 @@ import { Colors } from "@/constants/theme";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { haptics } from "@/lib/haptics";
-import { PASSWORD_MAX_LENGTH } from "@/lib/schemas";
+import { PASSWORD_MAX_LENGTH } from "@/convex/constants";
 
 type SubmitLabel = Parameters<typeof submitLabel>[0];
 type ContentType = "password" | "newPassword";

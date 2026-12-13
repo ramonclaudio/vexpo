@@ -1,6 +1,8 @@
 import type { Href } from "expo-router";
 import { parse, unwrapDevLaunchURL } from "expo-linking";
 
+import type { AppLinkPath } from "@/convex/constants";
+
 const DeepLinkRoutes = {
   "/": "/",
   "/welcome": "/welcome",
@@ -12,9 +14,9 @@ const DeepLinkRoutes = {
   "/sign-up": "/auth/sign-up",
   "/forgot-password": "/auth/forgot-password",
   "/reset-password": "/auth/reset-password",
-} as const satisfies Record<string, Href>;
+} as const satisfies Record<AppLinkPath, Href>;
 
-type DeepLinkPath = keyof typeof DeepLinkRoutes;
+type DeepLinkPath = AppLinkPath;
 type DeepLinkHref = (typeof DeepLinkRoutes)[DeepLinkPath];
 
 function normalizePath(raw: string | null | undefined): string {

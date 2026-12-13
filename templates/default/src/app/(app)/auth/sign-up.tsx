@@ -34,10 +34,16 @@ import {
 import { useDynamicFont } from "@/lib/dynamic-font";
 
 import { api } from "@/convex/_generated/api";
-import { GUEST_NAME, isReservedUsername, isValidUsernameFormat } from "@/convex/constants";
+import {
+  GUEST_NAME,
+  PASSWORD_MIN_LENGTH,
+  isReservedUsername,
+  isValidUsernameFormat,
+} from "@/convex/constants";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { authClient } from "@/lib/auth-client";
+import { holdClaimPassword, releaseClaimPassword } from "@/lib/claim-password";
 import { maskUsername } from "@/lib/masks";
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton } from "@/components/ui/capsule-button";
@@ -101,6 +107,7 @@ async function createAccount(
     logSignUp("email", wasGuest);
 
     if (emailFeatures) {
+      holdClaimPassword(input.email, input.password);
       recordOtpRequest(input.email, "email-verification");
       succeed("Account created. Check your email for the verification code.");
       return { verify: true };
@@ -121,7 +128,10 @@ async function checkUsernameAvailable(username: string): Promise<boolean | null>
   }
 }
 
-type UsernameLookup = { username: string; checking: boolean; available: boolean | null };
+type UsernameLookup = { username: string } & (
+  | { status: "checking" }
+  | { status: "checked"; available: boolean | null }
+);
 
 function checkableUsername(username: string): "invalid" | "reserved" | "check" {
   const candidate = username.trim();
@@ -170,7 +180,7 @@ export default function SignUpScreen() {
   const providers = useQuery(api.auth.getEnabledProviders);
   const showApple = apple.available && providers?.apple === true;
   const emailFeatures = providers?.emailFeatures === true;
-  const { isGuest, name: sessionName } = useAuthStatus();
+  const { isGuest, hasAccount, name: sessionName } = useAuthStatus();
   const guest = useGuestSignIn();
   const showGuest = providers?.guest === true && !isGuest;
   const subtitle = isGuest
@@ -189,18 +199,20 @@ export default function SignUpScreen() {
       ? null
       : usernameCheck === "reserved"
         ? false
-        : (currentLookup?.available ?? null);
-  const isCheckingUsername = currentLookup?.checking ?? false;
+        : currentLookup?.status === "checked"
+          ? currentLookup.available
+          : null;
+  const isCheckingUsername = currentLookup?.status === "checking";
 
   useEffect(() => {
     const candidate = username.trim();
     if (checkableUsername(username) !== "check") return;
     let cancelled = false;
     const id = setTimeout(async () => {
-      setLookup({ username, checking: true, available: null });
+      setLookup({ username, status: "checking" });
       const available = await checkUsernameAvailable(candidate);
       if (cancelled) return;
-      setLookup({ username, checking: false, available });
+      setLookup({ username, status: "checked", available });
     }, 500);
     return () => {
       cancelled = true;
@@ -245,7 +257,7 @@ export default function SignUpScreen() {
     startTransition(run);
   };
 
-  const isLoading = [isPending, apple.isPending, guest.isPending].some(Boolean);
+  const isLoading = [isPending, apple.isPending, guest.isPending, hasAccount].some(Boolean);
   const errors: Record<SignUpAction, string | undefined> = {
     "sign-up": state.error,
     apple: apple.error,
@@ -284,6 +296,7 @@ export default function SignUpScreen() {
         email={email}
         onBack={() => {
           setShowVerification(false);
+          releaseClaimPassword();
           setPassword("");
         }}
       />
@@ -405,9 +418,9 @@ export default function SignUpScreen() {
               contentType="newPassword"
               disabled={isLoading}
               accessibilityLabel="Password"
-              accessibilityHint="Choose a password with at least 10 characters"
+              accessibilityHint={`Choose a password with at least ${PASSWORD_MIN_LENGTH} characters`}
             />
-            <HelperText>At least 10 characters.</HelperText>
+            <HelperText>{`At least ${PASSWORD_MIN_LENGTH} characters.`}</HelperText>
           </LabeledField>
 
           <ProminentButton

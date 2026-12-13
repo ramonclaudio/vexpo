@@ -7,6 +7,7 @@ export const Duration = {
   fast: 150,
   normal: 200,
   splash: 1000,
+  profileWait: 2000,
 } as const;
 
 export const toSeconds = (ms: number) => ms / 1000;

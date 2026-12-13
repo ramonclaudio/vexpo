@@ -1,13 +1,11 @@
 import { Stack, useRouter } from "expo-router";
-import { useQuery } from "convex/react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
-import { useAuthStatus } from "@/hooks/use-auth-status";
+import { useAppGate } from "@/hooks/use-app-gate";
+import type { SettledGate } from "@/lib/app-gate";
 import { useDeepLinkHandler } from "@/hooks/use-deep-link";
 import { takeGuestEntry } from "@/hooks/use-guest-sign-in";
-import { useOnboarding } from "@/hooks/use-onboarding";
 import { Colors } from "@/constants/theme";
 import { useMotionScreenOptions } from "@/hooks/use-motion-screen-options";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
@@ -25,32 +23,29 @@ export function SuspenseFallback() {
 export const unstable_settings = { anchor: "(tabs)" } as const;
 
 export default function AppLayout() {
-  const { isAuthenticated, isGuest, hasAccount } = useAuthStatus();
+  const { gate, isGuest, hasAccount, isSessionOrphaned } = useAppGate();
 
-  const me = useQuery(api.users.getMe, isAuthenticated ? {} : "skip");
-  const isAccountDeleted = !!me?.deletedAt;
-  const isSessionOrphaned = isAuthenticated && me === null;
+  const [settled, setSettled] = useState<SettledGate | null>(null);
+  if (gate !== "loading" && gate !== settled) setSettled(gate);
+  const shown = gate !== "loading" ? gate : isGuest ? null : settled;
 
   useEffect(() => {
     if (isSessionOrphaned) authClient.$store.notify("$sessionSignal");
   }, [isSessionOrphaned]);
 
-  const { seen } = useOnboarding();
-
-  useDeepLinkHandler(isAuthenticated && me !== undefined && !isAccountDeleted && seen);
+  useDeepLinkHandler(gate === "app");
 
   const router = useRouter();
   useEffect(() => {
-    if (isGuest && me !== undefined && !isAccountDeleted && takeGuestEntry()) {
-      router.replace(seen ? "/" : "/welcome");
-    }
-  }, [isGuest, me, isAccountDeleted, seen, router]);
+    if (!isGuest || (gate !== "app" && gate !== "welcome")) return;
+    if (takeGuestEntry()) router.replace(gate === "app" ? "/" : "/welcome");
+  }, [isGuest, gate, router]);
 
   const reduceMotion = useReducedMotion();
   const motion = useMotionScreenOptions();
   const titleStyle = { fontFamily: FontFamily.semiBold };
 
-  if (isAuthenticated && me === undefined) return <LoadingScreen />;
+  if (shown === null) return <LoadingScreen />;
 
   return (
     <Stack
@@ -63,11 +58,11 @@ export default function AppLayout() {
         headerShadowVisible: false,
       }}
     >
-      <Stack.Protected guard={isAuthenticated && !isAccountDeleted && !seen}>
+      <Stack.Protected guard={shown === "welcome"}>
         <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
       </Stack.Protected>
 
-      <Stack.Protected guard={isAuthenticated && !isAccountDeleted && seen}>
+      <Stack.Protected guard={shown === "app"}>
         <Stack.Screen name="(tabs)" />
 
         <Stack.Screen name="help">
@@ -122,14 +117,14 @@ export default function AppLayout() {
         </Stack.Protected>
       </Stack.Protected>
 
-      <Stack.Protected guard={isAuthenticated && isAccountDeleted}>
+      <Stack.Protected guard={shown === "restore"}>
         <Stack.Screen
           name="restore-account"
           options={{ gestureEnabled: false }}
         />
       </Stack.Protected>
 
-      <Stack.Protected guard={!hasAccount}>
+      <Stack.Protected guard={shown === "signed-out" || isGuest}>
         <Stack.Screen
           name="auth"
           options={{
