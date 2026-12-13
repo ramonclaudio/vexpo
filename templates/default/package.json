@@ -13,7 +13,8 @@
     "start": "APP_VARIANT=development expo start",
     "ios": "APP_VARIANT=development expo run:ios",
     "prebuild": "APP_VARIANT=development expo prebuild",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "vitest run"
   },
   "dependencies": {
     "@better-auth/expo": "1.7.30",
@@ -67,6 +68,7 @@
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "sf-symbols-typescript": "^2.2.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }
