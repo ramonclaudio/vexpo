@@ -1,6 +1,6 @@
 {
   "name": "@ramonclaudio/create-vexpo",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Creates an app from the vexpo template with create-expo-app.",
   "type": "module",
   "bin": {
