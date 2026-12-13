@@ -21,6 +21,7 @@ Bring these over together, because the verify-email fix needs both the backend h
 - The template has tests. `npm test` runs Vitest over `tests/`, covering the app gate, the storage cache and the verify-email password rule. The optional `checks.yml` workflow runs them too, and so does this repo's template check on Expo Workflows.
 - The profile screen says when an account has no password and how to add one.
 - The sign-in screen scrolls the password field above the keyboard. It sat behind the keyboard while the email field had focus.
+- `@ramonclaudio/create-vexpo` is 0.8.0 too, so both packages share a version. Its code didn't change.
 - The Expo packages are on their current SDK 58 versions, with `expo` on 58.1.3 and `expo-router` on 58.1.0, and `convex` is on 1.51.2. A new app passes `expo-doctor` again.
 - The Change password button's query makes one lookup instead of building a Better Auth instance.
 - Password length limits, the code expiry and the universal link paths each live once in `convex/constants.ts`. Adding a link path without a route for it is now a type error.
