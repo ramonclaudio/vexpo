@@ -21,7 +21,7 @@ import {
 } from "./constants";
 import { env } from "./env";
 import { authMutation, authMutationIncludingDeleted, optionalAuthQuery } from "./functions";
-import { rateLimitWithThrow, rateLimiter } from "./rateLimit";
+import { rateLimiter } from "./rateLimit";
 
 export const getMe = optionalAuthQuery({
   args: {},
@@ -35,7 +35,7 @@ export const updateProfile = authMutation({
   args: { bio: v.optional(v.string()) },
   returns: v.id("users"),
   handler: async (ctx, args): Promise<Id<"users">> => {
-    await rateLimitWithThrow(ctx, "userAction", ctx.user._id.toString());
+    await rateLimiter.limit(ctx, "userAction", { key: ctx.user._id.toString(), throws: true });
 
     if (args.bio !== undefined && args.bio.length > BIO_MAX_LENGTH) {
       throw new ConvexError(`Bio must be ${BIO_MAX_LENGTH} characters or less`);
@@ -98,7 +98,7 @@ export const deleteAvatar = authMutation({
   args: {},
   returns: v.object({ success: v.boolean() }),
   handler: async (ctx) => {
-    await rateLimitWithThrow(ctx, "userAction", ctx.user._id.toString());
+    await rateLimiter.limit(ctx, "userAction", { key: ctx.user._id.toString(), throws: true });
 
     if (ctx.user.avatar) await ctx.storage.delete(ctx.user.avatar);
 
@@ -152,7 +152,7 @@ export const discardGuest = authMutation({
   returns: v.object({ success: v.boolean() }),
   handler: async (ctx) => {
     if (!ctx.user.isAnonymous) throw new ConvexError("This is not a guest session");
-    await rateLimitWithThrow(ctx, "criticalAction", ctx.user._id.toString());
+    await rateLimiter.limit(ctx, "criticalAction", { key: ctx.user._id.toString(), throws: true });
     await purgeUser(ctx, ctx.user.authUserId);
     return { success: true };
   },
@@ -272,7 +272,7 @@ export const deleteAccount = authMutationIncludingDeleted({
   returns: v.object({ success: v.boolean(), deletedAt: v.number() }),
   handler: async (ctx) => {
     if (ctx.user.isAnonymous) throw new ConvexError("Guest sessions are discarded, not deleted");
-    await rateLimitWithThrow(ctx, "criticalAction", ctx.user._id.toString());
+    await rateLimiter.limit(ctx, "criticalAction", { key: ctx.user._id.toString(), throws: true });
     const now = Date.now();
 
     if (ctx.user.deletedAt) {
@@ -294,7 +294,7 @@ export const restoreAccount = authMutationIncludingDeleted({
   args: {},
   returns: v.object({ success: v.boolean() }),
   handler: async (ctx) => {
-    await rateLimitWithThrow(ctx, "criticalAction", ctx.user._id.toString());
+    await rateLimiter.limit(ctx, "criticalAction", { key: ctx.user._id.toString(), throws: true });
 
     if (ctx.user.deletedAt) {
       await ctx.db.patch("users", ctx.user._id, { deletedAt: undefined, updatedAt: Date.now() });

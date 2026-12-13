@@ -2,6 +2,9 @@ export const GUEST_NAME = "Guest";
 
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 30;
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MAX_LENGTH = 128;
+export const OTP_EXPIRY_MINUTES = 5;
 export const BIO_MAX_LENGTH = 500;
 export const ACCOUNT_DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 export const UNVERIFIED_ACCOUNT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -15,6 +18,21 @@ export const AVATAR_CONTENT_TYPES: readonly string[] = [
   "image/heif",
   "image/webp",
 ];
+
+export const APP_LINK_PATHS = [
+  "/",
+  "/welcome",
+  "/settings",
+  "/help",
+  "/privacy",
+  "/linked",
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/reset-password",
+] as const;
+
+export type AppLinkPath = (typeof APP_LINK_PATHS)[number];
 
 export const USERNAME_FORMAT_REGEX = /^[a-zA-Z0-9_.]+$/;
 

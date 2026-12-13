@@ -14,8 +14,13 @@ import type { DataModel, Doc } from "./_generated/dataModel";
 import { internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import authConfig from "./auth.config";
+import { claimProof, isAcceptablePassword, settleUnprovenPassword } from "./claimProof";
+import type { ClaimProof } from "./claimProof";
 import {
   GUEST_NAME,
+  OTP_EXPIRY_MINUTES,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
   USERNAME_FORMAT_REGEX,
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
@@ -30,9 +35,6 @@ const ONE_HOUR = 60 * ONE_MINUTE;
 const ONE_DAY = 24 * ONE_HOUR;
 const SEVEN_DAYS = 7 * ONE_DAY;
 const TEN_MINUTES = 10 * ONE_MINUTE;
-const FIVE_MINUTES = 5 * ONE_MINUTE;
-const MIN_PASSWORD_LENGTH = 10;
-const MAX_PASSWORD_LENGTH = 128;
 
 export const SESSION_MAX_AGE_MS = SEVEN_DAYS * 1000;
 
@@ -125,7 +127,7 @@ function signUpClaimEmail(path: string, body: unknown): string {
   const { email, password } = body as { email?: unknown; password?: unknown };
   if (typeof email !== "string" || !EMAIL_FORMAT.test(email)) return "";
   if (typeof password !== "string") return "";
-  if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) return "";
+  if (!isAcceptablePassword(password)) return "";
   return email.toLowerCase();
 }
 
@@ -182,13 +184,15 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
 
 export const { onCreate, onDelete } = authComponent.triggersApi();
 
-export const createAuth = (ctx: GenericCtx<DataModel>) =>
-  betterAuth({
+export const createAuth = (ctx: GenericCtx<DataModel>) => {
+  let proof: ClaimProof | undefined;
+  return betterAuth({
     baseURL: env.convexSiteUrl,
     trustedOrigins: [env.siteUrl, env.siteUrl.replace("://", "dev://")],
     database: authComponent.adapter(ctx),
     hooks: {
       before: createAuthMiddleware(async (hookCtx) => {
+        proof = claimProof(hookCtx);
         if (requestsPasswordResetCode(hookCtx.path, hookCtx.body)) {
           throw new APIError("BAD_REQUEST", { message: "Use request-password-reset instead." });
         }
@@ -221,8 +225,8 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: env.requireEmailVerification,
-      minPasswordLength: MIN_PASSWORD_LENGTH,
-      maxPasswordLength: MAX_PASSWORD_LENGTH,
+      minPasswordLength: PASSWORD_MIN_LENGTH,
+      maxPasswordLength: PASSWORD_MAX_LENGTH,
       autoSignIn: !env.requireEmailVerification,
       revokeSessionsOnPasswordReset: true,
       onExistingUserSignUp: async ({ user }) => {
@@ -231,6 +235,9 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
     },
     emailVerification: {
       autoSignInAfterVerification: true,
+      beforeEmailVerification: async (user) => {
+        if (proof) await settleUnprovenPassword(proof, user);
+      },
     },
     socialProviders:
       process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET
@@ -253,6 +260,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
       window: ONE_MINUTE,
       max: 100,
       customRules: {
+        "/sign-in/email-otp": { window: ONE_MINUTE, max: 3 },
         "/sign-in/*": { window: ONE_MINUTE, max: 5 },
         "/sign-up/*": { window: ONE_MINUTE, max: 3 },
         "/email-otp/request-password-reset": { window: ONE_HOUR, max: 3 },
@@ -264,16 +272,11 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
         "/get-session": { window: ONE_MINUTE, max: 60 },
       },
     },
-    advanced: {
-      ipAddress: {
-        ipAddressHeaders: ["x-forwarded-for"],
-      },
-    },
     plugins: [
       convex({ authConfig }),
       emailOTP({
         otpLength: 6,
-        expiresIn: FIVE_MINUTES,
+        expiresIn: OTP_EXPIRY_MINUTES * ONE_MINUTE,
         overrideDefaultEmailVerification: true,
         disableSignUp: true,
         storeOTP: "hashed",
@@ -308,6 +311,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
       expo(),
     ],
   } satisfies BetterAuthOptions);
+};
 
 export async function safeGetAuthenticatedUser(
   ctx: QueryCtx | MutationCtx,
@@ -371,11 +375,16 @@ export const hasPassword = query({
   args: {},
   returns: v.boolean(),
   handler: async (ctx) => {
-    const user = await safeGetAuthenticatedUser(ctx);
-    if (!user) return false;
-    const { auth, headers } = await authComponent.getAuth(createAuth, ctx);
-    const accounts = await auth.api.listUserAccounts({ headers });
-    return accounts.some((account) => account.providerId === "credential");
+    const authUser = await authComponent.safeGetAuthUser(ctx);
+    if (!authUser) return false;
+    const credential: unknown = await ctx.runQuery(components.betterAuth.adapter.findOne, {
+      model: "account",
+      where: [
+        { field: "userId", value: authUser._id },
+        { field: "providerId", value: "credential", connector: "AND" },
+      ],
+    });
+    return credential !== null;
   },
 });
 
