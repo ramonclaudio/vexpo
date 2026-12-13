@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Typecheck and lint
+    name: Typecheck, lint and test
     environment: development
     steps:
       - uses: eas/checkout
@@ -24,3 +24,5 @@ jobs:
         run: npx tsc --noEmit -p convex
       - name: Lint
         run: npx expo lint
+      - name: Test
+        run: npm test
