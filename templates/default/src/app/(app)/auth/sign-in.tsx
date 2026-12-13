@@ -1,4 +1,5 @@
-import { startTransition, useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { Keyboard } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useQuery } from "convex/react";
@@ -20,6 +21,9 @@ import {
   contentShape,
   shapes,
   scrollDismissesKeyboard,
+  scrollPosition,
+  scrollTargetLayout,
+  id,
   accessibilityAddTraits,
   accessibilityLabel,
   accessibilityHint,
@@ -30,6 +34,7 @@ import { TouchTarget } from "@/constants/layout";
 
 import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
+import { holdClaimPassword, releaseClaimPassword } from "@/lib/claim-password";
 import { maskUsername } from "@/lib/masks";
 import {
   firstError,
@@ -171,13 +176,15 @@ function ForgotPasswordLink() {
 
 type LinkParams = { email?: string; otp?: string; flow?: string };
 
-function linkPrefill(link: LinkParams): { email: string; otp: string; flow: OtpFlow } | null {
+type Verification = { email: string; flow: OtpFlow; code: string };
+
+function linkPrefill(link: LinkParams): Verification | null {
   if (!link.email || !link.otp) return null;
   const flow: OtpFlow = link.flow === "verify-email" ? "verify-email" : "sign-in";
   if (!wasOtpRequested(link.email, flow === "verify-email" ? "email-verification" : "sign-in")) {
     return null;
   }
-  return { email: link.email, otp: link.otp, flow };
+  return { email: link.email, flow, code: link.otp };
 }
 
 export default function SignInScreen() {
@@ -190,11 +197,18 @@ export default function SignInScreen() {
   const [usernameValue, setUsernameValue] = useState("");
   const [password, setPassword] = useState("");
   const [otpEmail, setOtpEmail] = useState("");
-  const [showOtpVerification, setShowOtpVerification] = useState(false);
-  const [otpFlow, setOtpFlow] = useState<OtpFlow>("sign-in");
-  const [linkOtp, setLinkOtp] = useState("");
+  const [verification, setVerification] = useState<Verification | null>(null);
   const [lastAction, setLastAction] = useState<SignInAction | null>(null);
   const passwordRef = useRef<PasswordFieldRef>(null);
+  const scrollTarget = useNativeState<string | null>(null);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () => scrollTarget.set("field-password"));
+    const hidden = Keyboard.addListener("keyboardDidHide", () => scrollTarget.set(null));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, [scrollTarget]);
 
   const resetForm = () => {
     setLastAction(null);
@@ -203,7 +217,6 @@ export default function SignInScreen() {
     setUsernameValue("");
     setPassword("");
     setOtpEmail("");
-    setLinkOtp("");
   };
 
   const start = (action: SignInAction, run: () => void) => {
@@ -216,12 +229,7 @@ export default function SignInScreen() {
   if (linkKey !== seenLinkKey) {
     setSeenLinkKey(linkKey);
     const prefill = linkPrefill(link);
-    if (prefill) {
-      setOtpEmail(prefill.email);
-      setOtpFlow(prefill.flow);
-      setLinkOtp(prefill.otp);
-      setShowOtpVerification(true);
-    }
+    if (prefill) setVerification(prefill);
   }
 
   const apple = useAppleAuth({ successMessage: "Signed in with Apple" });
@@ -229,7 +237,7 @@ export default function SignInScreen() {
   const showApple = apple.available && providers?.apple === true;
   const emailFeatures = providers?.emailFeatures === true;
   const isOtp = signInMethod === "otp";
-  const { isGuest } = useAuthStatus();
+  const { isGuest, hasAccount } = useAuthStatus();
   const guest = useGuestSignIn();
   const showGuest = providers?.guest === true && !isGuest;
   const subtitle = isGuest
@@ -241,9 +249,7 @@ export default function SignInScreen() {
   const startEmailVerification = async (email: string): Promise<SignInState> => {
     const sent = await sendEmailVerification(email);
     if (sent.error) return sent;
-    setOtpEmail(email);
-    setOtpFlow("verify-email");
-    setShowOtpVerification(true);
+    setVerification({ email, flow: "verify-email", code: "" });
     return {};
   };
 
@@ -254,7 +260,10 @@ export default function SignInScreen() {
         return fail(firstError(parsed)!);
       }
       const result = await emailSignIn(parsed.data.email, parsed.data.password, isGuest);
-      if (result.unverified) return await startEmailVerification(parsed.data.email);
+      if (result.unverified) {
+        holdClaimPassword(parsed.data.email, parsed.data.password);
+        return await startEmailVerification(parsed.data.email);
+      }
       return result;
     },
     initialState,
@@ -279,9 +288,7 @@ export default function SignInScreen() {
       }
       const sent = await sendSignInCode(parsed.data.email);
       if (sent.error) return sent;
-      setOtpEmail(parsed.data.email);
-      setOtpFlow("sign-in");
-      setShowOtpVerification(true);
+      setVerification({ email: parsed.data.email, flow: "sign-in", code: "" });
       return {};
     },
     initialState,
@@ -301,17 +308,19 @@ export default function SignInScreen() {
     isSendingOtp,
     apple.isPending,
     guest.isPending,
+    hasAccount,
   ].some(Boolean);
 
-  if (showOtpVerification) {
+  if (verification) {
     return (
       <OtpVerification
-        key={linkOtp}
-        email={otpEmail}
-        flow={otpFlow}
-        initialOtp={linkOtp}
+        key={verification.code}
+        email={verification.email}
+        flow={verification.flow}
+        initialOtp={verification.code}
         onBack={() => {
-          setShowOtpVerification(false);
+          setVerification(null);
+          releaseClaimPassword();
           resetForm();
         }}
       />
@@ -337,13 +346,14 @@ export default function SignInScreen() {
       <ScrollView
         modifiers={[
           scrollDismissesKeyboard("interactively"),
+          scrollPosition(scrollTarget, { anchor: "bottom" }),
           defaultScrollAnchorForRole("center", "sizeChanges"),
         ]}
       >
         <VStack
           spacing={20}
           alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 })]}
+          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 }), scrollTargetLayout()]}
         >
           <BrandIcon />
 
@@ -401,7 +411,7 @@ export default function SignInScreen() {
                   ]}
                 />
               </LabeledField>
-              <LabeledField label="Password">
+              <LabeledField label="Password" modifiers={[id("field-password")]}>
                 <PasswordField
                   ref={passwordRef}
                   onTextChange={setPassword}
@@ -439,7 +449,7 @@ export default function SignInScreen() {
                   ]}
                 />
               </LabeledField>
-              <LabeledField label="Password">
+              <LabeledField label="Password" modifiers={[id("field-password")]}>
                 <PasswordField
                   ref={passwordRef}
                   onTextChange={setPassword}

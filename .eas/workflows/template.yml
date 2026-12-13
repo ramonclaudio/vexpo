@@ -35,6 +35,9 @@ jobs:
       - name: Lint
         working_directory: ci/ci-app
         run: npx expo lint
+      - name: Test
+        working_directory: ci/ci-app
+        run: npm test
       - name: Expo doctor
         working_directory: ci/ci-app
         run: env -u EAS_BUILD npx expo-doctor

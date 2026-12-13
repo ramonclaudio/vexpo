@@ -6,6 +6,8 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
+import { OTP_EXPIRY_MINUTES } from "./constants";
+import type { AppLinkPath } from "./constants";
 import { env } from "./env";
 
 const testMode = process.env.RESEND_TEST_MODE !== "false";
@@ -38,17 +40,20 @@ export const handleEmailEvent = internalMutation({
 
 type OTPType = "sign-in" | "email-verification" | "forget-password" | "change-email";
 
-const OPEN_IN_APP: Record<OTPType, string | null> = {
-  "sign-in": "/sign-in",
-  "email-verification": "/sign-in?flow=verify-email",
-  "forget-password": "/reset-password",
+const OPEN_IN_APP: Record<OTPType, { path: AppLinkPath; flow?: string } | null> = {
+  "sign-in": { path: "/sign-in" },
+  "email-verification": { path: "/sign-in", flow: "verify-email" },
+  "forget-password": { path: "/reset-password" },
   "change-email": null,
 };
 
+const EXPIRY_NOTE = `This code expires in ${OTP_EXPIRY_MINUTES} minutes.`;
+
 function appLink(type: OTPType, email: string, otp: string): string | null {
-  const path = OPEN_IN_APP[type];
-  if (!path) return null;
-  const url = new URL(path, env.convexSiteUrl);
+  const target = OPEN_IN_APP[type];
+  if (!target) return null;
+  const url = new URL(target.path, env.convexSiteUrl);
+  if (target.flow) url.searchParams.set("flow", target.flow);
   url.searchParams.set("email", email);
   url.searchParams.set("otp", otp);
   return url.href;
@@ -94,7 +99,7 @@ export async function sendAuthOTP(
     to: email,
     subject: `${env.appName}: ${subject} (${otp})`,
     html: renderHtml(heading, body, otp, link),
-    text: `${heading}\n\n${body}\n\nCode: ${otp}${openInApp}\n\nThis code expires in 5 minutes.`,
+    text: `${heading}\n\n${body}\n\nCode: ${otp}${openInApp}\n\n${EXPIRY_NOTE}`,
   });
 }
 
@@ -118,5 +123,5 @@ function renderHtml(heading: string, body: string, otp: string, link: string | n
   const button = link
     ? `<a href="${link}" style="display:block;margin:24px 0 0;padding:14px;background:#111;color:#fff;border-radius:8px;text-align:center;text-decoration:none;font-weight:600">Open in ${env.appName}</a>`
     : "";
-  return `<!doctype html><html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;color:#111"><h1 style="font-size:20px;margin:0 0 16px">${heading}</h1><p style="margin:0 0 24px">${body}</p><div style="font-size:28px;letter-spacing:6px;font-weight:600;padding:16px;background:#f5f5f5;border-radius:8px;text-align:center">${otp}</div>${button}<p style="margin:24px 0 0;color:#666;font-size:13px">This code expires in 5 minutes.</p></body></html>`;
+  return `<!doctype html><html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;color:#111"><h1 style="font-size:20px;margin:0 0 16px">${heading}</h1><p style="margin:0 0 24px">${body}</p><div style="font-size:28px;letter-spacing:6px;font-weight:600;padding:16px;background:#f5f5f5;border-radius:8px;text-align:center">${otp}</div>${button}<p style="margin:24px 0 0;color:#666;font-size:13px">${EXPIRY_NOTE}</p></body></html>`;
 }

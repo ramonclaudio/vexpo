@@ -32,6 +32,7 @@ import { TouchTarget } from "@/constants/layout";
 import { DynamicType } from "@/constants/ui";
 
 import { authClient } from "@/lib/auth-client";
+import { PASSWORD_MIN_LENGTH } from "@/convex/constants";
 import { firstError, resetPasswordSchema } from "@/lib/schemas";
 import BrandIcon from "@/components/ui/brand-icon";
 import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
@@ -258,9 +259,9 @@ export default function ResetPasswordScreen() {
               disabled={isPending}
               submitLabelType="next"
               accessibilityLabel="New password"
-              accessibilityHint="Choose a new password with at least 10 characters"
+              accessibilityHint={`Choose a new password with at least ${PASSWORD_MIN_LENGTH} characters`}
             />
-            <HelperText>At least 10 characters.</HelperText>
+            <HelperText>{`At least ${PASSWORD_MIN_LENGTH} characters.`}</HelperText>
           </LabeledField>
 
           <LabeledField label="Confirm password">

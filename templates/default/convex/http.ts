@@ -3,25 +3,12 @@ import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
-import { AVATAR_CONTENT_TYPES, MAX_AVATAR_BYTES } from "./constants";
+import { APP_LINK_PATHS, AVATAR_CONTENT_TYPES, MAX_AVATAR_BYTES } from "./constants";
 import { resend } from "./email";
 
 const http = httpRouter();
 
 authComponent.registerRoutesLazy(http, createAuth);
-
-const APP_LINK_PATHS = [
-  "/",
-  "/welcome",
-  "/settings",
-  "/help",
-  "/privacy",
-  "/linked",
-  "/sign-in",
-  "/sign-up",
-  "/forgot-password",
-  "/reset-password",
-];
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

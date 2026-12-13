@@ -100,6 +100,28 @@ type LoadError = "network" | "stale";
 
 type LoadResult = { sessions: SessionRow[] } | { error: LoadError };
 
+type SessionsState =
+  | { status: "loading" }
+  | { status: "failed"; error: LoadError }
+  | { status: "loaded"; sessions: SessionRow[]; refreshError: LoadError | null };
+
+function afterLoad(prev: SessionsState, result: LoadResult): SessionsState {
+  if ("sessions" in result) {
+    return { status: "loaded", sessions: result.sessions, refreshError: null };
+  }
+  if (prev.status === "loaded") return { ...prev, refreshError: result.error };
+  return { status: "failed", error: result.error };
+}
+
+function beforeRetry(prev: SessionsState): SessionsState {
+  return prev.status === "loaded" ? { ...prev, refreshError: null } : { status: "loading" };
+}
+
+function withoutSession(prev: SessionsState, token: string): SessionsState {
+  if (prev.status !== "loaded") return prev;
+  return { ...prev, sessions: prev.sessions.filter((s) => s.token !== token) };
+}
+
 async function fetchSessions(): Promise<LoadResult> {
   try {
     const res = await authClient.listSessions();
@@ -135,24 +157,21 @@ export default function SessionsScreen() {
   const reduceMotion = useReducedMotion();
   const { data: current } = authClient.useSession();
   const currentToken = current?.session?.token ?? null;
-  const [sessions, setSessions] = useState<SessionRow[] | null>(null);
-  const [loadError, setLoadError] = useState<LoadError | null>(null);
+  const [state, setState] = useState<SessionsState>({ status: "loading" });
+  const sessions = state.status === "loaded" ? state.sessions : null;
+  const loadError =
+    state.status === "failed"
+      ? state.error
+      : state.status === "loaded"
+        ? state.refreshError
+        : null;
   const [revoking, setRevoking] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [confirmToken, setConfirmToken] = useState<string | null>(null);
   const [loadSequence] = useState(createSequence);
 
-  const applyLoad = (result: LoadResult) => {
-    if ("error" in result) {
-      setLoadError(result.error);
-      return;
-    }
-    setLoadError(null);
-    setSessions(result.sessions);
-  };
-
   const applyIfLatest = (id: number, result: LoadResult) => {
-    if (loadSequence.isLatest(id)) applyLoad(result);
+    if (loadSequence.isLatest(id)) setState((prev) => afterLoad(prev, result));
   };
 
   const load = async () => {
@@ -168,7 +187,7 @@ export default function SessionsScreen() {
   }, [loadSequence]);
 
   const retry = () => {
-    setLoadError(null);
+    setState(beforeRetry);
     void load();
   };
 
@@ -179,7 +198,7 @@ export default function SessionsScreen() {
     setRevokeError(null);
     const revoked = await revokeSessionToken(token);
     if (revoked) {
-      setSessions((prev) => prev?.filter((s) => s.token !== token) ?? prev);
+      setState((prev) => withoutSession(prev, token));
       succeed("Session revoked");
       await load();
     } else {

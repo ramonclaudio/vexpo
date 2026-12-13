@@ -29,6 +29,7 @@ import { Colors } from "@/constants/theme";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { PASSWORD_MIN_LENGTH } from "@/convex/constants";
 import { changePasswordSchema, firstError } from "@/lib/schemas";
 
 type ChangePasswordState = { error?: string; ok?: boolean };
@@ -150,9 +151,9 @@ function ChangePasswordForm({ email }: { email: string }) {
               disabled={isPending}
               submitLabelType="next"
               accessibilityLabel="New password"
-              accessibilityHint="Choose a new password with at least 10 characters"
+              accessibilityHint={`Choose a new password with at least ${PASSWORD_MIN_LENGTH} characters`}
             />
-            <HelperText>At least 10 characters.</HelperText>
+            <HelperText>{`At least ${PASSWORD_MIN_LENGTH} characters.`}</HelperText>
           </LabeledField>
 
           <LabeledField label="Confirm new password">

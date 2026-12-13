@@ -3,13 +3,16 @@ import { useRouter } from "expo-router";
 import { Button, ConfirmationDialog, Text } from "@expo/ui/swift-ui";
 
 import { SecondaryButton } from "@/components/ui/capsule-button";
+import { HelperText } from "@/components/ui/helper-text";
 import { haptics } from "@/lib/haptics";
 
 export function AccountActions({
   hasPassword,
+  canResetPassword,
   onSignOut,
 }: {
   hasPassword: boolean | undefined;
+  canResetPassword: boolean;
   onSignOut: () => void;
 }) {
   const router = useRouter();
@@ -23,6 +26,10 @@ export function AccountActions({
             router.push("/profile/change-password");
           }}
         />
+      ) : hasPassword === false && canResetPassword ? (
+        <HelperText>
+          This account has no password. To add one, sign out and choose Forgot password.
+        </HelperText>
       ) : null}
 
       <ConfirmationDialog

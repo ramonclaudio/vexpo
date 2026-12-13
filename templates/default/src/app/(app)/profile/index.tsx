@@ -49,6 +49,11 @@ type ProfileAction = "save" | "otp" | "avatar" | "signout";
 type AvatarSource = "library" | "camera";
 type TaskResult = { error?: string };
 
+type AvatarState =
+  | { status: "idle" }
+  | { status: "updating" }
+  | { status: "failed"; message: string; offerSettings: boolean };
+
 async function settle(task: () => Promise<unknown>): Promise<TaskResult> {
   try {
     await task();
@@ -319,15 +324,15 @@ export default function ProfileScreen() {
     }
   }, {} as OtpState);
 
-  const [avatarUpdating, setAvatarUpdating] = useState(false);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
-  const [offerCameraSettings, setOfferCameraSettings] = useState(false);
+  const [avatar, setAvatar] = useState<AvatarState>({ status: "idle" });
+  const avatarUpdating = avatar.status === "updating";
+  const avatarError = avatar.status === "failed" ? avatar.message : null;
+  const offerCameraSettings = avatar.status === "failed" && avatar.offerSettings;
   const avatarBusy = useRef(false);
 
   const raiseAvatarError = (message: string, offerSettings = false) => {
     setLastAction("avatar");
-    setAvatarError(fail(message).error);
-    setOfferCameraSettings(offerSettings);
+    setAvatar({ status: "failed", message: fail(message).error, offerSettings });
   };
 
   const openCameraSettings = async () => {
@@ -336,11 +341,9 @@ export default function ProfileScreen() {
 
   const runAvatarTask = async (task: () => Promise<TaskResult>) => {
     setLastAction("avatar");
-    setAvatarError(null);
-    setOfferCameraSettings(false);
-    setAvatarUpdating(true);
+    setAvatar({ status: "updating" });
     const result = await task();
-    setAvatarUpdating(false);
+    setAvatar({ status: "idle" });
     avatarBusy.current = false;
     if (result.error) raiseAvatarError(result.error);
   };
@@ -523,7 +526,11 @@ export default function ProfileScreen() {
                     inputLabels={["Create an account", "Sign up"]}
                   />
                 ) : (
-                  <AccountActions hasPassword={hasPasswordResult} onSignOut={submitSignOut} />
+                  <AccountActions
+                    hasPassword={hasPasswordResult}
+                    canResetPassword={emailFeatures}
+                    onSignOut={submitSignOut}
+                  />
                 )}
               </>
             )}

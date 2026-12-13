@@ -1,14 +1,13 @@
 import { z } from "zod";
 
 import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
   USERNAME_FORMAT_REGEX,
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
   isReservedUsername,
 } from "@/convex/constants";
-
-const PASSWORD_MIN_LENGTH = 10;
-export const PASSWORD_MAX_LENGTH = 128;
 
 const usernameSchema = z
   .string()

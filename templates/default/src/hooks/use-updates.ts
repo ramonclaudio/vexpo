@@ -55,7 +55,7 @@ export function useAppUpdates() {
   const state = enabled ? live : NOOP_STATE;
 
   const onForeground = useEffectEvent(() => {
-    if (!state.isUpdatePending && !state.isDownloading) fetchIfAvailable();
+    if (!state.isUpdatePending && !state.isDownloading && !state.isChecking) fetchIfAvailable();
   });
 
   useEffect(() => {

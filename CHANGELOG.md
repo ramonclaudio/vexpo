@@ -4,9 +4,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
+### Migrating from 0.7
+
+Bring these over together, because the verify-email fix needs both the backend hook and the app sending the password: `convex/claimProof.ts`, `convex/auth.ts`, `convex/constants.ts`, `src/lib/claim-password.ts`, `src/components/auth/otp-verification.tsx`, `src/app/(app)/auth/sign-in.tsx` and `src/app/(app)/auth/sign-up.tsx`. If your code calls `rateLimitWithThrow`, call `rateLimiter.limit(ctx, name, { key, throws: true })`. `PASSWORD_MAX_LENGTH` moved from `src/lib/schemas.ts` to `convex/constants.ts`.
+
 ### Changes
 
 - `@ramonclaudio/create-vexpo` is back as a shortcut, so `npm create @ramonclaudio/vexpo my-app` works. It runs `create-expo-app` with `--template @ramonclaudio/vexpo`, passes your arguments through, and does nothing else.
+- With email verification on, verifying an email no longer keeps a password set by someone else. The app sends the password you chose along with the code. If it matches the account's, nothing changes; if it differs, yours replaces it; if none is sent, such as when the link is opened after the app was closed, the account is verified with no password and you set one with Forgot password. Before, whoever signed up with your address first could still sign in with their password after you verified it, even inside the 5-minute hold from 0.7.0.
+- Preferences are read from SQLite once and kept in memory. Every render of a screen that reads the theme, haptics, reduce-motion, onboarding or diagnostics setting ran a synchronous query before.
+- Signing in keeps the sign-in screen up until your profile loads, then moves to the app, instead of swapping the whole navigator for a loading screen. The sign-in, sign-up and code screens stay disabled during that moment. On launch the splash screen now waits for the profile too, for up to 2 seconds.
+- Sign-in by email code is limited to 3 tries a minute again. The `/sign-in/*` rule had raised it to 5.
+- Coming back to the app doesn't start a second update check while one is running.
+- The template has tests. `npm test` runs Vitest over `tests/`, covering the app gate, the storage cache and the verify-email password rule. The optional `checks.yml` workflow runs them too, and so does this repo's template check on Expo Workflows.
+- The profile screen says when an account has no password and how to add one.
+- The sign-in screen scrolls the password field above the keyboard. It sat behind the keyboard while the email field had focus.
+- The Expo packages are on their current SDK 58 versions, with `expo` on 58.1.3 and `expo-router` on 58.1.0, and `convex` is on 1.51.2. A new app passes `expo-doctor` again.
+- The Change password button's query makes one lookup instead of building a Better Auth instance.
+- Password length limits, the code expiry and the universal link paths each live once in `convex/constants.ts`. Adding a link path without a route for it is now a type error.
+- **Breaking:** `rateLimitWithThrow` is gone; call `rateLimiter.limit(ctx, name, { key, throws: true })`. The `ipAddressHeaders` setting is gone too, since it only repeated Better Auth's default.
 
 ## [0.7.0] - 2026-12-09
 
@@ -676,7 +694,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/ramonclaudio/vexpo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.6.0
 [0.5.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.5.0

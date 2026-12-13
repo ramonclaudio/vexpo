@@ -3,7 +3,7 @@ import { Observe, ObserveRoot, useObserve } from "expo-observe";
 import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 
@@ -14,6 +14,7 @@ import { BetterAuthConvexProvider } from "@/lib/convex-auth";
 import { assetModules } from "@/lib/assets";
 import { useAssets } from "expo-asset";
 import { env } from "@/lib/env";
+import { useAppGate } from "@/hooks/use-app-gate";
 import { useColorScheme } from "@/hooks/use-theme";
 import { useMotionScreenOptions } from "@/hooks/use-motion-screen-options";
 import { useWidgetSync } from "@/hooks/use-widget-sync";
@@ -65,15 +66,23 @@ function RootNavigator() {
   const [assets, assetError] = useAssets(assetModules);
   const { markInteractive } = useObserve();
 
+  const isProfileLoading = useAppGate().gate === "loading";
+  const [profileWaitOver, setProfileWaitOver] = useState(false);
+
   useWidgetSync();
 
   useEffect(() => {
+    const id = setTimeout(() => setProfileWaitOver(true), Duration.profileWait);
+    return () => clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
     if (assetError && __DEV__) console.warn("[assets] failed to load:", assetError);
-    if (!isPending && (assets || assetError)) {
+    if (!isPending && (assets || assetError) && (!isProfileLoading || profileWaitOver)) {
       SplashScreen.hide();
       markInteractive();
     }
-  }, [isPending, assets, assetError, markInteractive]);
+  }, [isPending, assets, assetError, isProfileLoading, profileWaitOver, markInteractive]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.background }}>

@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 type Listener = () => void;
 
 const listeners = new Map<string, Set<Listener>>();
+const cache = new Map<string, unknown>();
 
 function notify(key: string) {
   listeners.get(key)?.forEach((fn) => fn());
@@ -42,10 +43,17 @@ export function createStorage<T>(
   defaultValue: T,
   isValid: (value: unknown) => value is T,
 ): Storage<T> {
+  const get = (): T => {
+    if (cache.has(key)) return cache.get(key) as T;
+    const value = read(key, defaultValue, isValid);
+    cache.set(key, value);
+    return value;
+  };
   return {
-    get: () => read(key, defaultValue, isValid),
+    get,
     set: (value: T) => {
       localStorage.setItem(key, JSON.stringify(value));
+      cache.set(key, value);
       notify(key);
     },
     subscribe: (listener: Listener) => {
@@ -58,6 +66,11 @@ export function createStorage<T>(
       };
     },
   };
+}
+
+export function clearStorage(): void {
+  localStorage.clear();
+  cache.clear();
 }
 
 export function useStore<T>(store: Storage<T>): T {

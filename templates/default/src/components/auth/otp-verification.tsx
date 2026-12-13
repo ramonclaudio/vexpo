@@ -31,6 +31,7 @@ import { ButtonTokens, TouchTarget } from "@/constants/layout";
 import { DynamicType } from "@/constants/ui";
 
 import { authClient } from "@/lib/auth-client";
+import { claimPasswordFor, releaseClaimPassword } from "@/lib/claim-password";
 import { Colors } from "@/constants/theme";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { ErrorText } from "@/components/ui/status-text";
@@ -59,9 +60,15 @@ async function verifyCode(
   wasGuest: boolean,
 ): Promise<OtpState> {
   try {
+    const password = claimPasswordFor(email);
+    const proof: { email: string; otp: string; password?: string } = {
+      email,
+      otp: code,
+      ...(password ? { password } : {}),
+    };
     const response = isSignIn
       ? await authClient.signIn.emailOtp({ email, otp: code })
-      : await authClient.emailOtp.verifyEmail({ email, otp: code });
+      : await authClient.emailOtp.verifyEmail(proof);
 
     if (response.error) {
       const info = otpErrorInfo(response.error);
@@ -69,8 +76,11 @@ async function verifyCode(
       return { ...fail("Invalid or expired code. Please try again."), badCode: true };
     }
 
+    releaseClaimPassword();
     if (isSignIn) logSignIn("otp", wasGuest);
-    succeed(isSignIn ? "Signed in" : "Email verified");
+    if (isSignIn) succeed("Signed in");
+    else if (password) succeed("Email verified");
+    else succeed("Email verified. Use Forgot password to set a password.");
     return { ok: true };
   } catch {
     return {
@@ -110,7 +120,7 @@ export function OtpVerification({
   const [otp, setOtp] = useState(initialOtp);
   const [lastAction, setLastAction] = useState<"verify" | "resend">("verify");
   const isSignIn = flow === "sign-in";
-  const { isGuest } = useAuthStatus();
+  const { isGuest, hasAccount } = useAuthStatus();
 
   const [verifyState, verify, isVerifying] = useActionState<OtpState, void>(async () => {
     const code = otpState.get();
@@ -203,14 +213,14 @@ export function OtpVerification({
             <ProminentButton
               label={verifyLabel}
               onPress={runVerify}
-              disabled={isVerifying || otp.length !== 6}
+              disabled={isVerifying || hasAccount || otp.length !== 6}
             />
 
             <Button
               modifiers={[
                 buttonStyle("plain"),
                 frame({ maxWidth: Infinity }),
-                disabled(isResending),
+                disabled(isResending || hasAccount),
               ]}
               onPress={runResend}
             >

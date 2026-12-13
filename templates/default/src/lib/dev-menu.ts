@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Clipboard from "expo-clipboard";
 
 import { authClient, storagePrefix } from "@/lib/auth-client";
+import { clearStorage } from "@/lib/storage";
 
 const COPY_EXPIRY_MS = 2 * 60 * 1000;
 
@@ -44,7 +45,7 @@ async function resetAppData() {
     deleteStoredValue(`${storagePrefix}_cookie`),
     deleteStoredValue(`${storagePrefix}_session_data`),
   ]).catch(() => {});
-  localStorage.clear();
+  clearStorage();
   console.log("[DevMenu] App data reset. Reload to start fresh");
 }
 
