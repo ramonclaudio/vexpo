@@ -124,6 +124,7 @@ Use the package scripts (`npm start`, `npm run ios`, `npm run prebuild`) for any
 - Expo CLI loads `.env.local` in development and production alike, so a local Release build still talks to your dev deployment. Store builds get their Convex URLs from Expo environment variables instead (see [Ship it](#ship-it) and the [environment variables guide](https://docs.expo.dev/guides/environment-variables/)).
 - `npx eas-cli@latest env:pull` writes to `.env.local` by default and replaces it, so pass `--path` with another file name if you use it.
 - The emails carry a link that opens the app on the right screen. Try one on the simulator with `npx uri-scheme open "my-appdev://linked?from=cli" --ios`. The dev build's scheme is your `slug` plus `dev`, or your `scheme` plus `dev` if you set one in `app.json`.
+- `npm run drive` drives the development build on the booted simulator with [Maestro](https://docs.maestro.dev/getting-started/installing-maestro): `npm run drive -- seed` creates a test account on your dev deployment, `npm run drive -- sign-in` signs it in, and `npm run drive -- open /settings --shot settings.png` opens a screen and saves a screenshot. The account's generated password stays in `.expo/drive.json`.
 - `.claude/settings.json` turns on Expo's Claude Code plugin, which brings Expo Skills and the [Expo MCP Server](https://docs.expo.dev/mcp/). For other agents, see [Expo for AI agents](https://docs.expo.dev/agents/).
 
 ## Email with Resend
