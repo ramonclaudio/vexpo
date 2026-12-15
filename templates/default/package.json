@@ -14,7 +14,8 @@
     "ios": "APP_VARIANT=development expo run:ios",
     "prebuild": "APP_VARIANT=development expo prebuild",
     "lint": "expo lint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "tsc --noEmit && tsc --noEmit -p convex && expo lint && vitest run"
   },
   "dependencies": {
     "@better-auth/expo": "1.7.30",
