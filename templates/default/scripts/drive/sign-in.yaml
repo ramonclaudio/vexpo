@@ -1,0 +1,43 @@
+appId: ${MAESTRO_APP_ID}
+name: Sign in the drive account
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Enter your credentials to access your account.|Skip|Home'
+    timeout: 60000
+- extendedWaitUntil:
+    visible: 'Skip|Home'
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Enter your credentials to access your account.'
+      notVisible: 'Skip|Home'
+    commands:
+      - tapOn: 'Email address'
+      - inputText: ${DRIVE_EMAIL}
+      - tapOn:
+          text: 'Password'
+          index: 1
+      - inputText: ${DRIVE_PASSWORD}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          visible: 'Skip|Home'
+          timeout: 30000
+      - extendedWaitUntil:
+          visible: 'Not Now'
+          timeout: 5000
+          optional: true
+- runFlow:
+    when:
+      visible: 'Not Now'
+    commands:
+      - tapOn: 'Not Now'
+- runFlow:
+    when:
+      visible: 'Skip'
+    commands:
+      - tapOn: 'Skip'
+- extendedWaitUntil:
+    visible: 'Home'
+    timeout: 30000
