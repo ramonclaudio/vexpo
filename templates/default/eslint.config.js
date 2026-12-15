@@ -10,6 +10,21 @@ module.exports = defineConfig([
     files: ['convex/**'],
     rules: {
       'expo/no-dynamic-env-var': 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "MemberExpression[object.object.name='components'][object.property.name='betterAuth'][property.name='adapter']",
+          message:
+            'Use the typed helpers in convex/authAdapter.ts. The raw adapter returns any, so callers end up guessing its shape with casts.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['convex/authAdapter.ts'],
+    rules: {
+      'no-restricted-syntax': 'off',
     },
   },
   {
