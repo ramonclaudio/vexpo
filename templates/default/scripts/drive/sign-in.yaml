@@ -3,8 +3,35 @@ name: Sign in the drive account
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Enter your credentials to access your account.|Skip|Home'
+    visible: 'Enter your credentials to access your account.|Skip|Home|DEVELOPMENT SERVERS'
     timeout: 60000
+- runFlow:
+    when:
+      visible: 'DEVELOPMENT SERVERS'
+    commands:
+      - tapOn:
+          text: 'http://.*'
+          optional: true
+      - extendedWaitUntil:
+          notVisible: 'DEVELOPMENT SERVERS'
+          timeout: 60000
+      - extendedWaitUntil:
+          visible: 'Enter your credentials to access your account.|Skip|Home|Runtime version: .*'
+          timeout: 60000
+      - extendedWaitUntil:
+          visible: 'Runtime version: .*'
+          timeout: 3000
+          optional: true
+- runFlow:
+    when:
+      visible: 'This is the developer menu.*'
+    commands:
+      - tapOn: 'Continue'
+- runFlow:
+    when:
+      visible: 'Runtime version: .*'
+    commands:
+      - tapOn: 'Close'
 - extendedWaitUntil:
     visible: 'Skip|Home'
     timeout: 8000
@@ -41,3 +68,4 @@ name: Sign in the drive account
 - extendedWaitUntil:
     visible: 'Home'
     timeout: 30000
+- assertNotVisible: 'DEVELOPMENT SERVERS'
