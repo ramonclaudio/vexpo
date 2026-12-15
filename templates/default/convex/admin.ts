@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { internalAction, internalMutation } from "./_generated/server";
 import { createAuth, getUserByAuthId } from "./auth";
+import { findAuthDoc, updateAuthDoc } from "./authAdapter";
 
 export const cancelPendingDeletion = internalMutation({
   args: { authId: v.string() },
@@ -47,13 +48,7 @@ export const createReviewAccount = internalAction({
     const email = rawEmail.trim().toLowerCase();
     const auth = createAuth(ctx);
 
-    type User = { _id?: string; id?: string; email: string; emailVerified: boolean };
-
-    const lookup = async (): Promise<User | null> =>
-      (await ctx.runQuery(components.betterAuth.adapter.findOne, {
-        model: "user",
-        where: [{ field: "email", value: email }],
-      })) as User | null;
+    const lookup = () => findAuthDoc(ctx, "user", [{ field: "email", value: email }]);
 
     let user = await lookup();
     let created = false;
@@ -70,30 +65,22 @@ export const createReviewAccount = internalAction({
       created = true;
     }
 
-    const docId = user._id ?? user.id;
-    if (!docId) throw new Error("user document is missing both _id and id");
+    const docId = user._id;
 
-    await ctx.runMutation(components.betterAuth.adapter.updateOne, {
-      input: {
-        model: "user",
-        where: [{ field: "_id", value: docId }],
-        update: { emailVerified: true },
-      },
-    });
+    await updateAuthDoc(ctx, "user", [{ field: "_id", value: docId }], { emailVerified: true });
 
     let passwordReset = false;
     if (!created && reset) {
       const hash = await (await auth.$context).password.hash(password);
-      const updated = await ctx.runMutation(components.betterAuth.adapter.updateOne, {
-        input: {
-          model: "account",
-          where: [
-            { field: "userId", value: docId },
-            { field: "providerId", value: "credential" },
-          ],
-          update: { password: hash },
-        },
-      });
+      const updated = await updateAuthDoc(
+        ctx,
+        "account",
+        [
+          { field: "userId", value: docId },
+          { field: "providerId", value: "credential" },
+        ],
+        { password: hash },
+      );
       passwordReset = !!updated;
     }
 

@@ -1,7 +1,6 @@
-import type { FunctionArgs } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { internalMutation } from "./_generated/server";
@@ -12,6 +11,7 @@ import {
   purgeAppUser,
   safeGetAuthenticatedUser,
 } from "./auth";
+import { deleteAuthDoc, deleteAuthDocs, findAuthDoc, findAuthDocs } from "./authAdapter";
 import {
   ACCOUNT_DELETION_GRACE_MS,
   BIO_MAX_LENGTH,
@@ -223,10 +223,7 @@ export const releaseUnverifiedClaim = internalMutation({
   args: { email: v.string() },
   returns: v.boolean(),
   handler: async (ctx, { email }) => {
-    const authUser = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "user",
-      where: [{ field: "email", value: email }],
-    })) as { _id: string } | null;
+    const authUser = await findAuthDoc(ctx, "user", [{ field: "email", value: email }]);
     if (!authUser) return false;
     const now = Date.now();
     const appUser = await getUserByAuthId(ctx, authUser._id);
@@ -242,27 +239,16 @@ async function isUnprovenClaim(ctx: MutationCtx, authId: string, now: number): P
   const appUser = await getUserByAuthId(ctx, authId);
   if (!appUser?.awaitingVerification) return false;
   if (appUser.guestSince !== undefined || appUser.deletedAt !== undefined) return false;
-  const authUser = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
-    model: "user",
-    where: [{ field: "_id", value: authId }],
-  })) as { emailVerified?: boolean } | null;
+  const authUser = await findAuthDoc(ctx, "user", [{ field: "_id", value: authId }]);
   if (!authUser || authUser.emailVerified) return false;
-  const accounts = (await ctx.runQuery(components.betterAuth.adapter.findMany, {
-    model: "account",
-    where: [{ field: "userId", value: authId }],
-    paginationOpts: { numItems: 100, cursor: null },
-  })) as { page: { providerId: string }[] };
-  if (accounts.page.some((account) => account.providerId !== "credential")) return false;
+  const accounts = await findAuthDocs(ctx, "account", [{ field: "userId", value: authId }]);
+  if (accounts.some((account) => account.providerId !== "credential")) return false;
   return !(await hasLiveSession(ctx, authId, now));
 }
 
 async function hasLiveSession(ctx: MutationCtx, authUserId: string, now: number) {
-  const sessions = (await ctx.runQuery(components.betterAuth.adapter.findMany, {
-    model: "session",
-    where: [{ field: "userId", value: authUserId }],
-    paginationOpts: { numItems: 100, cursor: null },
-  })) as { page: { expiresAt: number }[] };
-  return sessions.page.some((s) => s.expiresAt > now);
+  const sessions = await findAuthDocs(ctx, "session", [{ field: "userId", value: authUserId }]);
+  return sessions.some((s) => s.expiresAt > now);
 }
 
 const HARD_DELETE_BATCH = 50;
@@ -279,10 +265,7 @@ export const deleteAccount = authMutationIncludingDeleted({
       return { success: true, deletedAt: ctx.user.deletedAt };
     }
 
-    await deleteAllWhere(ctx, {
-      model: "session",
-      where: [{ field: "userId", value: ctx.user.authUserId }],
-    });
+    await deleteAuthDocs(ctx, "session", [{ field: "userId", value: ctx.user.authUserId }]);
 
     await ctx.db.patch("users", ctx.user._id, { deletedAt: now, updatedAt: now });
 
@@ -325,20 +308,13 @@ export const hardDeleteExpired = internalMutation({
 });
 
 async function purgeUser(ctx: MutationCtx, authUserId: string): Promise<void> {
-  const authUser = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
-    model: "user",
-    where: [{ field: "_id", value: authUserId }],
-  })) as { email?: string } | null;
+  const authUser = await findAuthDoc(ctx, "user", [{ field: "_id", value: authUserId }]);
 
-  const appleAccounts = (await ctx.runQuery(components.betterAuth.adapter.findMany, {
-    model: "account",
-    where: [
-      { field: "userId", value: authUserId },
-      { field: "providerId", value: "apple", connector: "AND" },
-    ],
-    paginationOpts: { numItems: 100, cursor: null },
-  })) as { page: Record<string, unknown>[] };
-  for (const account of appleAccounts.page) {
+  const appleAccounts = await findAuthDocs(ctx, "account", [
+    { field: "userId", value: authUserId },
+    { field: "providerId", value: "apple", connector: "AND" },
+  ]);
+  for (const account of appleAccounts) {
     const token = account.refreshToken;
     if (typeof token === "string" && token.length > 0) {
       await ctx.scheduler.runAfter(0, internal.apple.revokeRefreshToken, {
@@ -348,35 +324,17 @@ async function purgeUser(ctx: MutationCtx, authUserId: string): Promise<void> {
   }
 
   for (const model of ["session", "account"] as const) {
-    await deleteAllWhere(ctx, { model, where: [{ field: "userId", value: authUserId }] });
+    await deleteAuthDocs(ctx, model, [{ field: "userId", value: authUserId }]);
   }
   if (authUser?.email) {
     for (const type of ["sign-in", "email-verification", "forget-password"]) {
-      await deleteAllWhere(ctx, {
-        model: "verification",
-        where: [{ field: "identifier", value: `${type}-otp-${authUser.email}` }],
-      });
+      await deleteAuthDocs(ctx, "verification", [
+        { field: "identifier", value: `${type}-otp-${authUser.email}` },
+      ]);
     }
   }
 
-  await ctx.runMutation(components.betterAuth.adapter.deleteOne, {
-    input: { model: "user", where: [{ field: "_id", value: authUserId }] },
-  });
+  await deleteAuthDoc(ctx, "user", [{ field: "_id", value: authUserId }]);
 
   await purgeAppUser(ctx, authUserId);
 }
-
-type DeleteManyInput = FunctionArgs<typeof components.betterAuth.adapter.deleteMany>["input"];
-
-const deleteAllWhere = async (ctx: MutationCtx, input: DeleteManyInput) => {
-  let cursor: string | null = null;
-  let isDone = false;
-  while (!isDone) {
-    const result = (await ctx.runMutation(components.betterAuth.adapter.deleteMany, {
-      input,
-      paginationOpts: { numItems: 100, cursor },
-    })) as { isDone: boolean; continueCursor: string };
-    isDone = result.isDone;
-    cursor = result.continueCursor;
-  }
-};

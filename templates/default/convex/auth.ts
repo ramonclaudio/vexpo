@@ -14,6 +14,7 @@ import type { DataModel, Doc } from "./_generated/dataModel";
 import { internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import authConfig from "./auth.config";
+import { findAuthDoc } from "./authAdapter";
 import { claimProof, isAcceptablePassword, settleUnprovenPassword } from "./claimProof";
 import type { ClaimProof } from "./claimProof";
 import {
@@ -377,13 +378,10 @@ export const hasPassword = query({
   handler: async (ctx) => {
     const authUser = await authComponent.safeGetAuthUser(ctx);
     if (!authUser) return false;
-    const credential: unknown = await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "account",
-      where: [
-        { field: "userId", value: authUser._id },
-        { field: "providerId", value: "credential", connector: "AND" },
-      ],
-    });
+    const credential = await findAuthDoc(ctx, "account", [
+      { field: "userId", value: authUser._id },
+      { field: "providerId", value: "credential", connector: "AND" },
+    ]);
     return credential !== null;
   },
 });
