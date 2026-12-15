@@ -18,11 +18,5 @@ jobs:
     steps:
       - uses: eas/checkout
       - uses: eas/install_node_modules
-      - name: Typecheck the app
-        run: npx tsc --noEmit
-      - name: Typecheck the Convex functions
-        run: npx tsc --noEmit -p convex
-      - name: Lint
-        run: npx expo lint
-      - name: Test
-        run: npm test
+      - name: Typecheck, lint and test
+        run: npm run check
