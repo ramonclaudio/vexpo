@@ -24,7 +24,7 @@ Put your bundle id and Apple team id in `app.json`, run `npx convex dev`, set th
 
 ## Your daily loop
 
-`npm start` to develop, `npx expo install` to add packages, `npx expo lint` and `npx expo-doctor` before you push, and `git push` to ship. The [template README](templates/default/README.md#your-daily-loop) covers each step.
+`npm start` to develop, `npx expo install` to add packages, `npm run check` and `npx expo-doctor` before you push, and `git push` to ship. The [template README](templates/default/README.md#your-daily-loop) covers each step.
 
 ## Free and paid
 
