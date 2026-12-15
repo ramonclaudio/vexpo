@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 
-import { components } from "./_generated/api";
 import { action, internalAction } from "./_generated/server";
 import { authComponent } from "./auth";
+import { findAuthDoc, updateAuthDoc } from "./authAdapter";
 import { rateLimiter } from "./rateLimit";
 
 const TOKEN_URL = "https://appleid.apple.com/auth/token";
@@ -44,13 +44,10 @@ export const storeAuthorizationCode = action({
       return null;
     }
 
-    const account = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "account",
-      where: [
-        { field: "userId", value: authUser._id },
-        { field: "providerId", value: "apple", connector: "AND" },
-      ],
-    })) as { _id: string; accountId: string } | null;
+    const account = await findAuthDoc(ctx, "account", [
+      { field: "userId", value: authUser._id },
+      { field: "providerId", value: "apple", connector: "AND" },
+    ]);
     if (!account) {
       console.warn("[apple] code skipped: no Apple account for this user");
       return null;
@@ -92,12 +89,9 @@ export const storeAuthorizationCode = action({
       return null;
     }
 
-    await ctx.runMutation(components.betterAuth.adapter.updateOne, {
-      input: {
-        model: "account",
-        where: [{ field: "_id", value: account._id }],
-        update: { refreshToken, updatedAt: Date.now() },
-      },
+    await updateAuthDoc(ctx, "account", [{ field: "_id", value: account._id }], {
+      refreshToken,
+      updatedAt: Date.now(),
     });
     return null;
   },
