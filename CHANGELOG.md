@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 - `npm run check` typechecks the app and the Convex functions, lints and runs the tests in one command. The optional `checks.yml` workflow and this repo's template check run it instead of the four separate steps.
 - Lint rejects direct `localStorage` calls outside `src/lib/storage.ts`, because they leave its in-memory cache stale. Use `createStorage` and `useStore`, or `clearStorage()`.
+- The Convex functions read and write Better Auth's tables through typed helpers in `convex/authAdapter.ts`, so documents come back with their real fields and a misspelled field in a `where` clause fails the typecheck. The raw adapter returns `any`, and each caller had cast it to a guessed shape. Lint rejects `components.betterAuth.adapter` outside that file.
+- `npm run lint` and `npm run check` lint the whole project. `expo lint` on its own only covers `src/`, `app/` and `components/`, so `convex/`, `tests/` and `scripts/` were never linted.
 
 ## [0.8.0] - 2026-12-13
 
