@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 - The Convex functions read and write Better Auth's tables through typed helpers in `convex/authAdapter.ts`, so documents come back with their real fields and a misspelled field in a `where` clause fails the typecheck. The raw adapter returns `any`, and each caller had cast it to a guessed shape. Lint rejects `components.betterAuth.adapter` outside that file.
 - `npm run lint` and `npm run check` lint the whole project. `expo lint` on its own only covers `src/`, `app/` and `components/`, so `convex/`, `tests/` and `scripts/` were never linted.
 - `AGENTS.md` no longer contradicts itself. Expo's generic section at the top listed `npx expo start`, `npx expo lint` and `npx tsc --noEmit`, and asked for cross-platform and Android support. It now says the app is iOS only and points to `npm start`, `npm run ios` and `npm run check`, like the vexpo section below it.
+- `npm run drive` drives the development build on the booted simulator, so you or an agent can see a change on screen. `seed` creates or resets a test account on the dev deployment with a generated password kept in `.expo/drive.json`, `sign-in` signs it in with a Maestro flow, and `open /route --shot file.png` opens a deep link and saves a screenshot. It needs Maestro installed.
 
 ## [0.8.0] - 2026-12-13
 

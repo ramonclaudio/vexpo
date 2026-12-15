@@ -1,0 +1,13 @@
+appId: ${MAESTRO_APP_ID}
+name: Open a deep link in the app
+---
+- openLink: ${DRIVE_URL}
+- extendedWaitUntil:
+    visible: 'Open in .*'
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Open in .*'
+    commands:
+      - tapOn: 'Open'

@@ -13,6 +13,7 @@
     "start": "APP_VARIANT=development expo start",
     "ios": "APP_VARIANT=development expo run:ios",
     "prebuild": "APP_VARIANT=development expo prebuild",
+    "drive": "node scripts/drive.mjs",
     "lint": "expo lint .",
     "test": "vitest run",
     "check": "tsc --noEmit && tsc --noEmit -p convex && expo lint . && vitest run"
