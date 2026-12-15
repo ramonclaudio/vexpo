@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+### Changes
+
+- `npm run check` typechecks the app and the Convex functions, lints and runs the tests in one command. The optional `checks.yml` workflow and this repo's template check run it instead of the four separate steps.
+- Lint rejects direct `localStorage` calls outside `src/lib/storage.ts`, because they leave its in-memory cache stale. Use `createStorage` and `useStore`, or `clearStorage()`.
+
 ## [0.8.0] - 2026-12-13
 
 ### Migrating from 0.7

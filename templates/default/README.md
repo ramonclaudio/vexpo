@@ -112,7 +112,7 @@ Until you set up Resend, sign-up verifies on its own and the flows that send ema
 
 1. `npm start` starts the dev server (`expo start`). Edit a screen and it reloads. Press `j` for [React Native DevTools](https://docs.expo.dev/debugging/tools/), or `Shift+M` and pick Open expo-sqlite to browse the app's local storage ([inspector](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#browse-an-on-device-database)).
 2. `npx expo install <package>` adds a package at the version SDK 58 expects. If it has native code, run `npm run ios` again to rebuild (`expo run:ios`). Add `-- --device` to build onto a plugged-in iPhone with [Developer Mode](https://docs.expo.dev/guides/ios-developer-mode/) on.
-3. `npx expo lint` and `npx expo-doctor` before you push. `npx expo install --fix` brings package versions back in line when doctor complains.
+3. `npm run check` and `npx expo-doctor` before you push. `npm run check` typechecks the app and the Convex functions, lints and runs the tests. `npx expo install --fix` brings package versions back in line when doctor complains.
 4. `git push` to `main`, and `deploy.yml` ships it.
 
 Use the package scripts (`npm start`, `npm run ios`, `npm run prebuild`) for anything that reads the app config. They set `APP_VARIANT=development`, which gives the dev build its own name, scheme and bundle id so it can sit next to the store app. `npm run prebuild` regenerates the `ios` folder from `app.json` and the config plugins.

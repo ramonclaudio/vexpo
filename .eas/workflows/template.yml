@@ -26,18 +26,9 @@ jobs:
       - name: Create an app from the tarball
         working_directory: ci
         run: npx --yes create-expo-app@latest ci-app --template "$PWD"/ramonclaudio-vexpo-*.tgz
-      - name: Typecheck the app
+      - name: Typecheck, lint and test
         working_directory: ci/ci-app
-        run: npx tsc --noEmit
-      - name: Typecheck the Convex functions
-        working_directory: ci/ci-app
-        run: npx tsc --noEmit -p convex
-      - name: Lint
-        working_directory: ci/ci-app
-        run: npx expo lint
-      - name: Test
-        working_directory: ci/ci-app
-        run: npm test
+        run: npm run check
       - name: Expo doctor
         working_directory: ci/ci-app
         run: env -u EAS_BUILD npx expo-doctor
