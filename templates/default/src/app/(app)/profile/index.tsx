@@ -301,6 +301,7 @@ export default function ProfileScreen() {
     if (result.pendingEmail) {
       setPendingEmail(result.pendingEmail);
       setOtp("");
+      otpCodeState.set("");
     }
     return result;
   }, {} as SaveState);
