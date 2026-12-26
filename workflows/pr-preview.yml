@@ -40,6 +40,8 @@ jobs:
     needs: [get_build]
     if: ${{ needs.get_build.outputs.build_id }}
     type: repack
+    env:
+      EXPO_PUBLIC_OBSERVE_ENVIRONMENT: preview
     params:
       build_id: ${{ needs.get_build.outputs.build_id }}
       profile: preview

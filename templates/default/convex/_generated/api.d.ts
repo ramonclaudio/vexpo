@@ -11,6 +11,8 @@
 import type * as admin from "../admin.js";
 import type * as apple from "../apple.js";
 import type * as auth from "../auth.js";
+import type * as authAdapter from "../authAdapter.js";
+import type * as claimProof from "../claimProof.js";
 import type * as constants from "../constants.js";
 import type * as crons from "../crons.js";
 import type * as email from "../email.js";
@@ -30,6 +32,8 @@ declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   apple: typeof apple;
   auth: typeof auth;
+  authAdapter: typeof authAdapter;
+  claimProof: typeof claimProof;
   constants: typeof constants;
   crons: typeof crons;
   email: typeof email;

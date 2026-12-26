@@ -13,6 +13,8 @@ jobs:
     name: Fingerprint
     type: fingerprint
     environment: development
+    env:
+      APP_VARIANT: development
 
   get_simulator_build:
     name: Check for an existing simulator build

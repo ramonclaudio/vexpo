@@ -20,6 +20,9 @@ export const env = {
   get convexSiteUrl() {
     return required("CONVEX_SITE_URL");
   },
+  get authSecret() {
+    return required("BETTER_AUTH_SECRET");
+  },
   siteUrl: optional("SITE_URL", `${expo.scheme ?? expo.slug}://`),
   appName: optional("APP_NAME", expo.name),
   email: {
