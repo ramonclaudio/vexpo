@@ -1,4 +1,5 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import type { ColorValue } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useQuery } from "convex/react";
 import {
@@ -142,7 +143,7 @@ function checkableUsername(username: string): "invalid" | "reserved" | "check" {
 
 type UsernameStatus = {
   text: string;
-  color: string;
+  color: ColorValue;
   icon: "ellipsis.circle" | "checkmark.circle.fill" | "exclamationmark.circle.fill";
 };
 

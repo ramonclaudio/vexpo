@@ -109,7 +109,7 @@ const TONES = {
 } as const satisfies Record<string, Tone>;
 
 const t = Object.fromEntries(Object.entries(TONES).map(([key, value]) => [key, tone(value)])) as {
-  [K in keyof typeof TONES]: string;
+  [K in keyof typeof TONES]: ColorValue;
 };
 
 export const Colors = {
