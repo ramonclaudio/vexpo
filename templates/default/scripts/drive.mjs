@@ -45,7 +45,7 @@ function maestro() {
   if (!onPath.error) return "maestro";
   const installed = path.join(homedir(), ".maestro", "bin", "maestro");
   if (existsSync(installed)) return installed;
-  fail("Maestro isn't installed: https://docs.maestro.dev/getting-started/installing-maestro");
+  fail("Maestro isn't installed: https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli");
 }
 
 function option(name) {
