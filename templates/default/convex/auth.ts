@@ -189,6 +189,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
   let proof: ClaimProof | undefined;
   return betterAuth({
     baseURL: env.convexSiteUrl,
+    secret: env.authSecret,
     trustedOrigins: [env.siteUrl, env.siteUrl.replace("://", "dev://")],
     database: authComponent.adapter(ctx),
     hooks: {
