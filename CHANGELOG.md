@@ -14,6 +14,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 - `npm run drive` drives the development build on the booted simulator, so you or an agent can see a change on screen. `seed` creates or resets a test account on the dev deployment with a generated password kept in `.expo/drive.json`, `sign-in` signs it in with a Maestro flow, and `open /route --shot file.png` opens a deep link and saves a screenshot. It needs Maestro installed.
 - `npm run drive -- sign-in` works on a fresh install of the development build. It connects to the dev server from the dev client's launcher and dismisses the developer menu's intro, and it fails when it ends on the launcher. Before, the launcher's own Home tab made it pass without signing in.
 - Changing your email a second time on the profile screen starts with an empty code field. It kept the code from the previous request, after a cancel or a successful change, and new digits were dropped until you deleted the old ones.
+- New apps install again. `expo-router` 58.1.2 needs `@expo/ui` 58.2.1 and the template only allowed 58.1, so `npm install` stopped with `ERESOLVE` while `create-expo-app` still said the project was ready. The Expo packages are on their current SDK 58 versions, with `expo` on 58.1.5.
+- **Security:** auth stops with "Missing required env var: BETTER_AUTH_SECRET" when a deployment has no secret. Better Auth fell back to its published default without a warning, so anyone could sign a verification link and get into an unverified account. If a deployment ran without one, set it with `npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"`, and again with `--prod`.
+- Bump `convex` to 1.52.0, `convex-helpers` to 0.1.140, `@convex-dev/rate-limiter` to 0.5.0 and `@types/react` to 19.3.4.
+- Better Auth stays on 1.7.30. Newer versions pull `node:async_hooks` into the app, so the production bundle fails with "Invalid expression encountered".
+- Convex session IDs come from `expo-crypto` instead of `Math.random()`, which Convex falls back to because React Native has no `crypto.getRandomValues`.
+- `development-builds.yml` takes its fingerprint with `APP_VARIANT=development`, like the builds it looks for. It hashed the store variant before, so it never found an existing build. `pr-preview.yml` sets the Observe environment on its repack job too, because a build profile's `env` only applies to build jobs.
+- `AGENTS.md` follows Expo's current file: agents search the docs with `npx @expo/agent-cli docs:search` first, and the services go by their new names.
+- The App Store checklist has Apple's January 12, 2027 deadline for the new age rating questions, the current screenshot sizes with the iPhone Duo ones needed from April 2027, trader status as a required step, and the Help screen's feedback in the privacy answers.
+- The theme's colors are typed as `ColorValue`. 0.7.0 said so, but a cast to `string` was left.
+- `package.json` lists `esbuild` and `fsevents` under `allowScripts` as not allowed to run install scripts, so npm 12 installs without a warning. Neither needs them.
 
 ## [0.8.0] - 2026-12-13
 

@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View, type ViewProps } from "react-native";
+import {
+  AccessibilityInfo,
+  StyleSheet,
+  View,
+  type ColorValue,
+  type ViewProps,
+} from "react-native";
 import { BlurView } from "expo-blur";
 import {
   GlassView,
@@ -51,7 +57,7 @@ function useGlassAppearance(): GlassViewProps["glassEffectStyle"] {
 }
 
 type MaterialProps = ViewProps & {
-  tintColor: string;
+  tintColor: ColorValue;
   isInteractive?: boolean;
 };
 

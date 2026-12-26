@@ -1,4 +1,5 @@
 import { ConvexReactClient } from "convex/react";
+import { getRandomValues } from "expo-crypto";
 import { Observe, ObserveRoot, useObserve } from "expo-observe";
 import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -23,6 +24,8 @@ import { UpdateBanner } from "@/components/ui/update-banner";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { Duration } from "@/constants/ui";
 import { Colors, NavigationDark, NavigationLight } from "@/constants/theme";
+
+globalThis.crypto ??= { getRandomValues } as Crypto;
 
 const convex = new ConvexReactClient(env.convexUrl, {
   unsavedChangesWarning: false,
