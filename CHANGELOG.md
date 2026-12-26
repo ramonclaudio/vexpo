@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 - `AGENTS.md` no longer contradicts itself. Expo's generic section at the top listed `npx expo start`, `npx expo lint` and `npx tsc --noEmit`, and asked for cross-platform and Android support. It now says the app is iOS only and points to `npm start`, `npm run ios` and `npm run check`, like the vexpo section below it.
 - `npm run drive` drives the development build on the booted simulator, so you or an agent can see a change on screen. `seed` creates or resets a test account on the dev deployment with a generated password kept in `.expo/drive.json`, `sign-in` signs it in with a Maestro flow, and `open /route --shot file.png` opens a deep link and saves a screenshot. It needs Maestro installed.
 - `npm run drive -- sign-in` works on a fresh install of the development build. It connects to the dev server from the dev client's launcher and dismisses the developer menu's intro, and it fails when it ends on the launcher. Before, the launcher's own Home tab made it pass without signing in.
+- Changing your email a second time on the profile screen starts with an empty code field. It kept the code from the previous request, after a cancel or a successful change, and new digits were dropped until you deleted the old ones.
 
 ## [0.8.0] - 2026-12-13
 
