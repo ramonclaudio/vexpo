@@ -29,6 +29,7 @@ globalThis.crypto ??= { getRandomValues } as Crypto;
 
 const convex = new ConvexReactClient(env.convexUrl, {
   unsavedChangesWarning: false,
+  initialAuthTokenReuse: true,
 });
 
 export { AppErrorBoundary as ErrorBoundary } from "@/components/ui/error-boundary";
