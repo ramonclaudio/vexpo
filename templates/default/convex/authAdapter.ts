@@ -38,12 +38,21 @@ export async function findAuthDocs<M extends Model>(
   model: M,
   where: AuthWhere<M>,
 ): Promise<AuthDoc<M>[]> {
-  const result: { page: AuthDoc<M>[] } = await ctx.runQuery(adapter.findMany, {
-    model,
-    where,
-    paginationOpts: { numItems: PAGE_SIZE, cursor: null },
-  });
-  return result.page;
+  const docs: AuthDoc<M>[] = [];
+  let cursor: string | null = null;
+  let isDone = false;
+  while (!isDone) {
+    const result: { page: AuthDoc<M>[]; isDone: boolean; continueCursor: string } =
+      await ctx.runQuery(adapter.findMany, {
+        model,
+        where,
+        paginationOpts: { numItems: PAGE_SIZE, cursor },
+      });
+    docs.push(...result.page);
+    isDone = result.isDone;
+    cursor = result.continueCursor;
+  }
+  return docs;
 }
 
 export async function updateAuthDoc<M extends Model>(

@@ -7,11 +7,12 @@ import { internalMutation } from "./_generated/server";
 import {
   SESSION_MAX_AGE_MS,
   authUserValidator,
+  deleteAppUser,
   getUserByAuthId,
-  purgeAppUser,
   safeGetAuthenticatedUser,
 } from "./auth";
-import { deleteAuthDoc, deleteAuthDocs, findAuthDoc, findAuthDocs } from "./authAdapter";
+import { deleteAuthDocs, findAuthDoc, findAuthDocs } from "./authAdapter";
+import type { AuthDoc, AuthWhere } from "./authAdapter";
 import {
   ACCOUNT_DELETION_GRACE_MS,
   BIO_MAX_LENGTH,
@@ -152,7 +153,9 @@ export const discardGuest = authMutation({
   handler: async (ctx) => {
     if (!ctx.user.isAnonymous) throw new ConvexError("This is not a guest session");
     await rateLimiter.limit(ctx, "criticalAction", { key: ctx.user._id.toString(), throws: true });
-    await purgeUser(ctx, ctx.user.authUserId);
+    await purgeUsers(ctx, [ctx.user], {
+      authUsers: [{ _id: ctx.user.authUserId, email: ctx.user.email }],
+    });
     return { success: true };
   },
 });
@@ -168,12 +171,10 @@ export const purgeAbandonedGuests = internalMutation({
       .withIndex("by_guestSince", (q) => q.gt("guestSince", undefined).lt("guestSince", oldEnough))
       .paginate({ numItems: HARD_DELETE_BATCH, cursor: args.cursor ?? null });
 
-    let purged = 0;
-    for (const guest of page.page) {
-      if (await hasLiveSession(ctx, guest.authId, now)) continue;
-      await purgeUser(ctx, guest.authId);
-      purged++;
-    }
+    const sessions = await docsOf(ctx, "session", page.page);
+    const live = liveOwners(sessions, now);
+    const abandoned = page.page.filter((guest) => !live.has(guest.authId));
+    await purgeUsers(ctx, abandoned, { sessions });
 
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.users.purgeAbandonedGuests, {
@@ -182,7 +183,7 @@ export const purgeAbandonedGuests = internalMutation({
       });
     }
 
-    return purged;
+    return abandoned.length;
   },
 });
 
@@ -200,15 +201,12 @@ export const purgeUnverifiedAccounts = internalMutation({
       )
       .paginate({ numItems: HARD_DELETE_BATCH, cursor: args.cursor ?? null });
 
-    let purged = 0;
-    for (const user of page.page) {
-      const authUser = await findAuthDoc(ctx, "user", [{ field: "_id", value: user.authId }]);
-      if (authUser?.emailVerified)
+    const authUsers = await authUsersOf(ctx, page.page);
+    const verified = new Set(authUsers.filter((u) => u.emailVerified).map((u) => u._id));
+    for (const user of page.page)
+      if (verified.has(user.authId))
         await ctx.db.patch("users", user._id, { awaitingVerification: undefined });
-      if (!(await isUnprovenClaim(ctx, user.authId, now))) continue;
-      await purgeUser(ctx, user.authId);
-      purged++;
-    }
+    const purged = await purgeUnprovenClaims(ctx, page.page, authUsers, now);
 
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.users.purgeUnverifiedAccounts, {
@@ -229,28 +227,63 @@ export const releaseUnverifiedClaim = internalMutation({
     if (!authUser) return false;
     const now = Date.now();
     const appUser = await getUserByAuthId(ctx, authUser._id);
-    if (appUser && now - appUser.createdAt < UNVERIFIED_CLAIM_HOLD_MS) return false;
-    if (!(await isUnprovenClaim(ctx, authUser._id, now))) return false;
-
-    await purgeUser(ctx, authUser._id);
-    return true;
+    if (!appUser || now - appUser.createdAt < UNVERIFIED_CLAIM_HOLD_MS) return false;
+    return (await purgeUnprovenClaims(ctx, [appUser], [authUser], now)) === 1;
   },
 });
 
-async function isUnprovenClaim(ctx: MutationCtx, authId: string, now: number): Promise<boolean> {
-  const appUser = await getUserByAuthId(ctx, authId);
-  if (!appUser?.awaitingVerification) return false;
-  if (appUser.guestSince !== undefined || appUser.deletedAt !== undefined) return false;
-  const authUser = await findAuthDoc(ctx, "user", [{ field: "_id", value: authId }]);
-  if (!authUser || authUser.emailVerified) return false;
-  const accounts = await findAuthDocs(ctx, "account", [{ field: "userId", value: authId }]);
-  if (accounts.some((account) => account.providerId !== "credential")) return false;
-  return !(await hasLiveSession(ctx, authId, now));
+type AuthUserKey = Pick<AuthDoc<"user">, "_id" | "email">;
+type Known = {
+  authUsers?: AuthUserKey[];
+  accounts?: AuthDoc<"account">[];
+  sessions?: AuthDoc<"session">[];
+};
+
+async function authUsersOf(ctx: MutationCtx, users: UserDoc[]) {
+  if (users.length === 0) return [];
+  return await findAuthDocs(ctx, "user", [
+    { field: "_id", operator: "in", value: users.map((user) => user.authId) },
+  ]);
 }
 
-async function hasLiveSession(ctx: MutationCtx, authUserId: string, now: number) {
-  const sessions = await findAuthDocs(ctx, "session", [{ field: "userId", value: authUserId }]);
-  return sessions.some((s) => s.expiresAt > now);
+async function docsOf<M extends "session" | "account">(
+  ctx: MutationCtx,
+  model: M,
+  users: UserDoc[],
+) {
+  if (users.length === 0) return [];
+  const where = [{ field: "userId", operator: "in", value: users.map((user) => user.authId) }];
+  return await findAuthDocs(ctx, model, where as AuthWhere<M>);
+}
+
+function liveOwners(sessions: AuthDoc<"session">[], now: number): Set<string> {
+  return new Set(sessions.filter((s) => s.expiresAt > now).map((s) => s.userId));
+}
+
+async function purgeUnprovenClaims(
+  ctx: MutationCtx,
+  users: UserDoc[],
+  authUsers: AuthDoc<"user">[],
+  now: number,
+): Promise<number> {
+  const unverified = new Set(authUsers.filter((u) => !u.emailVerified).map((u) => u._id));
+  const claims = users.filter(
+    (user) =>
+      user.awaitingVerification &&
+      user.guestSince === undefined &&
+      user.deletedAt === undefined &&
+      unverified.has(user.authId),
+  );
+  const [accounts, sessions] = await Promise.all([
+    docsOf(ctx, "account", claims),
+    docsOf(ctx, "session", claims),
+  ]);
+  const proven = liveOwners(sessions, now);
+  for (const account of accounts)
+    if (account.providerId !== "credential") proven.add(account.userId);
+  const unproven = claims.filter((user) => !proven.has(user.authId));
+  await purgeUsers(ctx, unproven, { authUsers, accounts, sessions });
+  return unproven.length;
 }
 
 const HARD_DELETE_BATCH = 50;
@@ -299,7 +332,7 @@ export const hardDeleteExpired = internalMutation({
       .withIndex("by_deletedAt", (q) => q.gt("deletedAt", undefined).lt("deletedAt", cutoff))
       .take(HARD_DELETE_BATCH);
 
-    for (const user of expired) await purgeUser(ctx, user.authId);
+    await purgeUsers(ctx, expired);
 
     if (expired.length === HARD_DELETE_BATCH) {
       await ctx.scheduler.runAfter(0, internal.users.hardDeleteExpired, {});
@@ -309,34 +342,39 @@ export const hardDeleteExpired = internalMutation({
   },
 });
 
-async function purgeUser(ctx: MutationCtx, authUserId: string): Promise<void> {
-  const authUser = await findAuthDoc(ctx, "user", [{ field: "_id", value: authUserId }]);
+const OTP_TYPES = ["sign-in", "email-verification", "forget-password"];
 
-  const appleAccounts = await findAuthDocs(ctx, "account", [
-    { field: "userId", value: authUserId },
-    { field: "providerId", value: "apple", connector: "AND" },
+async function purgeUsers(ctx: MutationCtx, users: UserDoc[], known: Known = {}): Promise<void> {
+  if (users.length === 0) return;
+  const ids = users.map((user) => user.authId);
+  const doomed = new Set(ids);
+  const [authUsers, allAccounts] = await Promise.all([
+    known.authUsers ?? authUsersOf(ctx, users),
+    known.accounts ?? docsOf(ctx, "account", users),
   ]);
-  for (const account of appleAccounts) {
-    const token = account.refreshToken;
-    if (typeof token === "string" && token.length > 0) {
-      await ctx.scheduler.runAfter(0, internal.apple.revokeRefreshToken, {
-        refreshToken: token,
-      });
+  const accounts = allAccounts.filter((account) => doomed.has(account.userId));
+
+  for (const { providerId, refreshToken } of accounts) {
+    if (providerId === "apple" && refreshToken) {
+      await ctx.scheduler.runAfter(0, internal.apple.revokeRefreshToken, { refreshToken });
     }
   }
 
-  for (const model of ["session", "account"] as const) {
-    await deleteAuthDocs(ctx, model, [{ field: "userId", value: authUserId }]);
+  if (known.sessions?.some((session) => doomed.has(session.userId)) ?? true) {
+    await deleteAuthDocs(ctx, "session", [{ field: "userId", operator: "in", value: ids }]);
   }
-  if (authUser?.email) {
-    for (const type of ["sign-in", "email-verification", "forget-password"]) {
-      await deleteAuthDocs(ctx, "verification", [
-        { field: "identifier", value: `${type}-otp-${authUser.email}` },
-      ]);
-    }
+  if (accounts.length > 0) {
+    await deleteAuthDocs(ctx, "account", [{ field: "userId", operator: "in", value: ids }]);
   }
+  const codes = authUsers
+    .filter((authUser) => doomed.has(authUser._id) && authUser.email)
+    .flatMap(({ email }) => OTP_TYPES.map((type) => `${type}-otp-${email}`));
+  if (codes.length > 0) {
+    await deleteAuthDocs(ctx, "verification", [
+      { field: "identifier", operator: "in", value: codes },
+    ]);
+  }
+  await deleteAuthDocs(ctx, "user", [{ field: "_id", operator: "in", value: ids }]);
 
-  await deleteAuthDoc(ctx, "user", [{ field: "_id", value: authUserId }]);
-
-  await purgeAppUser(ctx, authUserId);
+  for (const user of users) await deleteAppUser(ctx, user);
 }

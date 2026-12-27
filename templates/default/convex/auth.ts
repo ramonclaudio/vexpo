@@ -53,7 +53,10 @@ export async function getUserByAuthId(
 
 export async function purgeAppUser(ctx: MutationCtx, authId: string): Promise<void> {
   const user = await getUserByAuthId(ctx, authId);
-  if (!user) return;
+  if (user) await deleteAppUser(ctx, user);
+}
+
+export async function deleteAppUser(ctx: MutationCtx, user: Doc<"users">): Promise<void> {
   if (user.avatar) await ctx.storage.delete(user.avatar);
   await ctx.db.delete("users", user._id);
 }
