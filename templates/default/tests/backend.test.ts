@@ -15,6 +15,9 @@ const DAY = 24 * HOUR;
 const auth = components.betterAuth.adapter;
 const PASSWORD = "long-enough-1";
 const codes = new Map<string, string>();
+const BREACHED = "password12345";
+const BREACHED_SHA1 = "AE9030C665364EB2651D450E8321AE62DD51A726";
+let breachService: "up" | "down" = "up";
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_800_000_000_000 });
@@ -23,6 +26,14 @@ beforeEach(() => {
     if (code) codes.set(`${code[1]} ${code[2]}`, code[3]!);
   });
   vi.spyOn(console, "warn").mockImplementation(() => {});
+  breachService = "up";
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const { host, pathname } = new URL(input instanceof Request ? input.url : input);
+    if (host !== "api.pwnedpasswords.com") throw new Error(`unexpected request to ${host}`);
+    if (breachService === "down") return new Response("", { status: 503 });
+    const found = pathname === `/range/${BREACHED_SHA1.slice(0, 5)}`;
+    return new Response(found ? `${BREACHED_SHA1.slice(5)}:42` : "");
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -442,6 +453,27 @@ async function signedIn(t: Backend, email: string) {
     .map((c) => c.split(";")[0])
     .join("; ");
 }
+test("breached passwords: sign-up and password changes reject them", async () => {
+  const t = backend();
+  const signUp = (password: string) =>
+    post(t, "/sign-up/email", { email: "new@example.com", password, name: "New", username: "new_1" });
+  expect(await (await signUp(BREACHED)).json()).toMatchObject({ code: "PASSWORD_COMPROMISED" });
+  expect(await rows(t, "user")).toEqual([]);
+
+  const cookie = await signedIn(t, "new@example.com");
+  const change = (newPassword: string) =>
+    post(t, "/change-password", { currentPassword: PASSWORD, newPassword }, { cookie });
+  const before = await rows(t, "account");
+  expect(await (await change(BREACHED)).json()).toMatchObject({ code: "PASSWORD_COMPROMISED" });
+  expect(await rows(t, "account")).toEqual(before);
+
+  breachService = "down";
+  expect((await change("another-pass-2")).status).toBe(500);
+  expect(await rows(t, "account")).toEqual(before);
+  breachService = "up";
+  expect((await change("another-pass-2")).status).toBe(200);
+});
+
 const everyRoute = (t: Backend) =>
   t.run(async (ctx) =>
     Object.values(

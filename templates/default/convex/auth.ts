@@ -6,7 +6,7 @@ import { requireRunMutationCtx } from "@convex-dev/better-auth/utils";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
-import { anonymous, emailOTP, username } from "better-auth/plugins";
+import { anonymous, emailOTP, haveIBeenPwned, username } from "better-auth/plugins";
 import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
@@ -281,6 +281,10 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
     },
     plugins: [
       convex({ authConfig }),
+      haveIBeenPwned({
+        customPasswordCompromisedMessage:
+          "This password has appeared in a data breach. Choose a different one.",
+      }),
       emailOTP({
         otpLength: 6,
         expiresIn: OTP_EXPIRY_MINUTES * ONE_MINUTE,
