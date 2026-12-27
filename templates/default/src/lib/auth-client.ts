@@ -1,6 +1,7 @@
 import { expoClient } from "@better-auth/expo/client";
-import { convexClient } from "@convex-dev/better-auth/client/plugins";
+import type { convex } from "@convex-dev/better-auth/plugins";
 import { createAuthClient } from "better-auth/react";
+import type { BetterAuthClientPlugin } from "better-auth/client";
 import { anonymousClient, emailOTPClient, usernameClient } from "better-auth/client/plugins";
 import Constants from "expo-constants";
 import { Image } from "expo-image";
@@ -28,7 +29,7 @@ const authStorage = {
 export const authClient = createAuthClient({
   baseURL: env.convexSiteUrl,
   plugins: [
-    convexClient(),
+    { id: "convex", $InferServerPlugin: {} as ReturnType<typeof convex> } satisfies BetterAuthClientPlugin,
     anonymousClient(),
     usernameClient(),
     emailOTPClient(),
