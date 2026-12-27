@@ -20,12 +20,20 @@ export function AccountActions({
   return (
     <>
       {hasPassword ? (
-        <SecondaryButton
-          label="Change password"
-          onPress={() => {
-            router.push("/profile/change-password");
-          }}
-        />
+        <>
+          <SecondaryButton
+            label="Change password"
+            onPress={() => {
+              router.push("/profile/change-password");
+            }}
+          />
+          <SecondaryButton
+            label="Two-factor authentication"
+            onPress={() => {
+              router.push("/profile/two-factor");
+            }}
+          />
+        </>
       ) : hasPassword === false && canResetPassword ? (
         <HelperText>
           This account has no password. To add one, sign out and choose Forgot password.

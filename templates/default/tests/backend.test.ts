@@ -1,3 +1,5 @@
+import { createOTP } from "@better-auth/utils/otp";
+import { base32 } from "@better-auth/utils/base32";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -41,7 +43,7 @@ afterEach(() => {
 });
 
 type Row = Record<string, unknown> & { _id: string };
-const rows = (t: Backend, model: "user" | "session" | "account" | "verification" | "rateLimit") =>
+const rows = (t: Backend, model: "user" | "session" | "account" | "verification" | "rateLimit" | "twoFactor") =>
   t.run(
     async (ctx) =>
       (
@@ -474,6 +476,126 @@ test("breached passwords: sign-up and password changes reject them", async () =>
   expect((await change("another-pass-2")).status).toBe(200);
 });
 
+const cookiesAfter = (r: Response, before = "") => {
+  const cookies = new Map(before.split("; ").map((c) => [c.split("=")[0], c]));
+  for (const c of r.headers.getSetCookie()) cookies.set(c.split("=")[0], c.split(";")[0]!);
+  return [...cookies.values()].filter((c) => c && !c.endsWith("=")).join("; ");
+};
+
+async function withTwoFactor(t: Backend, email: string) {
+  let cookie = await signedIn(t, email);
+  const enabled = await post(t, "/two-factor/enable", { password: PASSWORD }, { cookie });
+  const { totpURI, backupCodes } = (await enabled.json()) as { totpURI: string; backupCodes: string[] };
+  const key = new URL(totpURI).searchParams.get("secret")!;
+  const code = () => createOTP(new TextDecoder().decode(base32.decode(key))).totp();
+  const verified = await post(t, "/two-factor/verify-totp", { code: await code() }, { cookie });
+  expect(verified.status).toBe(200);
+  cookie = cookiesAfter(verified, cookie);
+  return { cookie, code, backupCodes };
+}
+
+test("two-factor: a password alone doesn't sign in, a code or an unused backup code does", async () => {
+  const t = backend();
+  const { code, backupCodes } = await withTwoFactor(t, "two@example.com");
+  const challenge = async () => {
+    const r = await post(t, "/sign-in/email", { email: "two@example.com", password: PASSWORD });
+    expect(await r.json()).toMatchObject({ twoFactorRedirect: true });
+    return cookiesAfter(r);
+  };
+  const sessions = (await rows(t, "session")).length;
+  const cookie = await challenge();
+  expect(cookie).not.toContain("session_token");
+  expect((await post(t, "/two-factor/verify-totp", { code: "000000" }, { cookie })).status).toBe(401);
+  expect((await rows(t, "session")).length).toBe(sessions);
+  expect((await post(t, "/two-factor/verify-totp", { code: await code() }, { cookie })).status).toBe(200);
+
+  const backup = { code: backupCodes[0] };
+  const use = async () =>
+    (await post(t, "/two-factor/verify-backup-code", backup, { cookie: await challenge() })).status;
+  expect(await use()).toBe(200);
+  expect(await use()).toBe(401);
+});
+
+test("two-factor: a guest stays a guest until the code is right, then their profile comes along", async () => {
+  const t = backend();
+  const { code } = await withTwoFactor(t, "two@example.com");
+  const guest = await post(t, "/sign-in/anonymous", {});
+  let cookie = cookiesAfter(guest);
+  await t.run(async (ctx) => {
+    const row = (await ctx.db.query("users").collect()).find((u) => u.guestSince !== undefined)!;
+    await ctx.db.patch("users", row._id, { bio: "written as a guest" });
+  });
+  const who = async () => {
+    const r = await t.fetch("/api/auth/get-session", { headers: { cookie, origin: SITE } });
+    return ((await r.json()) as { user: { email: string; isAnonymous: boolean } } | null)?.user;
+  };
+  const challenge = await post(
+    t,
+    "/sign-in/email",
+    { email: "two@example.com", password: PASSWORD },
+    { cookie },
+  );
+  cookie = cookiesAfter(challenge, cookie);
+  expect(await who()).toMatchObject({ isAnonymous: true });
+  const wrong = await post(t, "/two-factor/verify-totp", { code: "000000" }, { cookie });
+  cookie = cookiesAfter(wrong, cookie);
+  expect(await who()).toMatchObject({ isAnonymous: true });
+
+  const right = await post(t, "/two-factor/verify-totp", { code: await code() }, { cookie });
+  expect(right.status).toBe(200);
+  cookie = cookiesAfter(right, cookie);
+  expect(await who()).toMatchObject({ email: "two@example.com" });
+  const users = await t.run((ctx) => ctx.db.query("users").collect());
+  expect(users.map((u) => u.bio)).toEqual(["written as a guest"]);
+});
+
+test("two-factor: proving an email removes a stranger's two-factor, but keeps your own", async () => {
+  const email = "victim@example.com";
+  const prove = {
+    "/email-otp/verify-email": { type: "email-verification", body: { password: "owner-pass-2" } },
+    "/sign-in/email-otp": { type: "sign-in", body: {} },
+    "/email-otp/reset-password": { type: "forget-password", body: { password: "owner-pass-2" } },
+    "own password": { type: "email-verification", body: { password: PASSWORD } },
+  };
+  for (const [name, { type, body }] of Object.entries(prove)) {
+    const t = backend();
+    await post(t, "/sign-up/email", { email, password: PASSWORD, name: "V", username: "victim" });
+    const user = (await rows(t, "user"))[0]!;
+    const secret = { userId: user._id, secret: "s", backupCodes: "b", verified: true };
+    await t.mutation(auth.create, { input: { model: "twoFactor", data: secret } });
+    const where = [{ field: "_id" as const, value: user._id }];
+    await t.mutation(auth.updateOne, {
+      input: { model: "user", where, update: { twoFactorEnabled: true } },
+    });
+
+    if (type === "forget-password") await post(t, "/email-otp/request-password-reset", { email });
+    else await post(t, "/email-otp/send-verification-otp", { email, type });
+    const path = name === "own password" ? "/email-otp/verify-email" : name;
+    const proved = await post(t, path, { email, otp: codes.get(`${type} ${email}`), ...body });
+    expect(proved.status, name).toBe(200);
+
+    const kept = name === "own password";
+    expect((await rows(t, "twoFactor")).length, name).toBe(kept ? 1 : 0);
+    expect((await rows(t, "user"))[0], name).toMatchObject({
+      emailVerified: true,
+      twoFactorEnabled: kept,
+    });
+  }
+});
+
+test("two-factor: deleting an account deletes its secret", async () => {
+  const t = backend();
+  await withTwoFactor(t, "two@example.com");
+  expect((await rows(t, "twoFactor")).length).toBe(1);
+  await t.run(async (ctx) => {
+    const user = (await ctx.db.query("users").first())!;
+    await ctx.db.patch("users", user._id, { deletedAt: Date.now() });
+  });
+  vi.setSystemTime(Date.now() + ACCOUNT_DELETION_GRACE_MS + DAY);
+  await nightly(t);
+  expect(await rows(t, "twoFactor")).toEqual([]);
+});
+
 const everyRoute = (t: Backend) =>
   t.run(async (ctx) =>
     Object.values(
@@ -522,7 +644,12 @@ test("pending deletion: no auth route can change the account", async () => {
     const u = (await ctx.db.query("users").first())!;
     await ctx.db.patch("users", u._id, { deletedAt: Date.now() });
   });
-  const before = { user: await rows(t, "user"), account: await rows(t, "account") };
+  const snapshot = async () => ({
+    user: await rows(t, "user"),
+    account: await rows(t, "account"),
+    twoFactor: await rows(t, "twoFactor"),
+  });
+  const before = await snapshot();
   const routes = await everyRoute(t);
   expect(routes.length).toBeGreaterThan(25);
   for (const attack of attacks)
@@ -538,9 +665,7 @@ test("pending deletion: no auth route can change the account", async () => {
         ].includes(p),
     )) {
       await post(t, path, attack, { cookie });
-      expect({ user: await rows(t, "user"), account: await rows(t, "account") }, path).toEqual(
-        before,
-      );
+      expect(await snapshot(), path).toEqual(before);
     }
 }, 60_000);
 

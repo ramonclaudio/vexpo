@@ -47,6 +47,7 @@ import { ProminentButton } from "@/components/ui/capsule-button";
 import { OtpVerification, type OtpFlow } from "@/components/auth/otp-verification";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { GuestOptions } from "@/components/auth/guest-options";
+import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
 import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
@@ -74,13 +75,14 @@ async function emailSignIn(
   email: string,
   password: string,
   wasGuest: boolean,
-): Promise<SignInState & { unverified?: boolean }> {
+): Promise<SignInState & { unverified?: boolean; twoFactor?: boolean }> {
   try {
     const response = await authClient.signIn.email({ email, password });
     if (response.error) {
       if (response.error.code === NOT_VERIFIED) return { unverified: true };
       return fail(response.error.message ?? "Invalid email or password");
     }
+    if ("twoFactorRedirect" in response.data) return { twoFactor: true };
     logSignIn("email", wasGuest);
     succeed("Signed in");
     return {};
@@ -112,7 +114,7 @@ async function usernameSignIn(
   username: string,
   password: string,
   wasGuest: boolean,
-): Promise<SignInState> {
+): Promise<SignInState & { twoFactor?: boolean }> {
   try {
     const response = await authClient.signIn.username({ username, password });
     if (response.error) {
@@ -123,6 +125,7 @@ async function usernameSignIn(
       }
       return fail(response.error.message ?? "Invalid username or password");
     }
+    if (response.data && "twoFactorRedirect" in response.data) return { twoFactor: true };
     logSignIn("username", wasGuest);
     succeed("Signed in");
     return {};
@@ -206,6 +209,7 @@ export default function SignInScreen() {
   const [password, setPassword] = useState("");
   const [otpEmail, setOtpEmail] = useState("");
   const [verification, setVerification] = useState<Verification | null>(null);
+  const [twoFactorFor, setTwoFactorFor] = useState<AuthMethod | null>(null);
   const [lastAction, setLastAction] = useState<SignInAction | null>(null);
   const [lastUsed] = useState(lastSignIn.get);
   const passwordRef = useRef<PasswordFieldRef>(null);
@@ -273,6 +277,7 @@ export default function SignInScreen() {
         holdClaimPassword(parsed.data.email, parsed.data.password);
         return await startEmailVerification(parsed.data.email);
       }
+      if (result.twoFactor) setTwoFactorFor("email");
       return result;
     },
     initialState,
@@ -284,7 +289,9 @@ export default function SignInScreen() {
       if (!parsed.success) {
         return fail(firstError(parsed)!);
       }
-      return usernameSignIn(parsed.data.username, parsed.data.password, isGuest);
+      const result = await usernameSignIn(parsed.data.username, parsed.data.password, isGuest);
+      if (result.twoFactor) setTwoFactorFor("username");
+      return result;
     },
     initialState,
   );
@@ -330,6 +337,18 @@ export default function SignInScreen() {
         onBack={() => {
           setVerification(null);
           releaseClaimPassword();
+          resetForm();
+        }}
+      />
+    );
+  }
+
+  if (twoFactorFor) {
+    return (
+      <TwoFactorChallenge
+        method={twoFactorFor}
+        onBack={() => {
+          setTwoFactorFor(null);
           resetForm();
         }}
       />

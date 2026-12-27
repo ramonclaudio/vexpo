@@ -18,6 +18,7 @@ import type * as crons from "../crons.js";
 import type * as email from "../email.js";
 import type * as env from "../env.js";
 import type * as functions from "../functions.js";
+import type * as guestTwoFactor from "../guestTwoFactor.js";
 import type * as http from "../http.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as users from "../users.js";
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   email: typeof email;
   env: typeof env;
   functions: typeof functions;
+  guestTwoFactor: typeof guestTwoFactor;
   http: typeof http;
   rateLimit: typeof rateLimit;
   users: typeof users;

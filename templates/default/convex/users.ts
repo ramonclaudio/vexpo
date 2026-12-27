@@ -366,6 +366,9 @@ async function purgeUsers(ctx: MutationCtx, users: UserDoc[], known: Known = {})
   if (accounts.length > 0) {
     await deleteAuthDocs(ctx, "account", [{ field: "userId", operator: "in", value: ids }]);
   }
+  if (users.some((user) => user.guestSince === undefined)) {
+    await deleteAuthDocs(ctx, "twoFactor", [{ field: "userId", operator: "in", value: ids }]);
+  }
   const codes = authUsers
     .filter((authUser) => doomed.has(authUser._id) && authUser.email)
     .flatMap(({ email }) => OTP_TYPES.map((type) => `${type}-otp-${email}`));

@@ -2,7 +2,12 @@ import { expoClient } from "@better-auth/expo/client";
 import type { convex } from "@convex-dev/better-auth/plugins";
 import { createAuthClient } from "better-auth/react";
 import type { BetterAuthClientPlugin } from "better-auth/client";
-import { anonymousClient, emailOTPClient, usernameClient } from "better-auth/client/plugins";
+import {
+  anonymousClient,
+  emailOTPClient,
+  twoFactorClient,
+  usernameClient,
+} from "better-auth/client/plugins";
 import Constants from "expo-constants";
 import { Image } from "expo-image";
 import * as Linking from "expo-linking";
@@ -33,6 +38,7 @@ export const authClient = createAuthClient({
     anonymousClient(),
     usernameClient(),
     emailOTPClient(),
+    twoFactorClient(),
     expoClient({ scheme, storagePrefix, storage: authStorage }),
   ],
 });
