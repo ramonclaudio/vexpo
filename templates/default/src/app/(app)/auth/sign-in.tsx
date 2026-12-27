@@ -43,29 +43,32 @@ import {
   signInUsernameSchema,
 } from "@/lib/schemas";
 import BrandIcon from "@/components/ui/brand-icon";
-import { ProminentButton } from "@/components/ui/capsule-button";
+import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
 import { OtpVerification, type OtpFlow } from "@/components/auth/otp-verification";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { GuestOptions } from "@/components/auth/guest-options";
+import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
 import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 import { ErrorText } from "@/components/ui/status-text";
-import { logSignIn } from "@/lib/events";
+import { lastSignIn, logSignIn, type AuthMethod } from "@/lib/events";
 import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
 import { recordOtpRequest, wasOtpRequested } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useGuestSignIn } from "@/hooks/use-guest-sign-in";
+import { usePasskeySignIn } from "@/hooks/use-passkey-sign-in";
 import { AppleButton } from "@/components/auth/apple-button";
+import { HelperText } from "@/components/ui/helper-text";
 import { LabeledField } from "@/components/ui/labeled-field";
 
 type SignInState = { error?: string };
 const initialState: SignInState = {};
 
 type SignInMethod = "email" | "username" | "otp";
-type SignInAction = SignInMethod | "apple" | "guest";
+type SignInAction = SignInMethod | "apple" | "guest" | "passkey";
 
 const NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
 
@@ -73,13 +76,14 @@ async function emailSignIn(
   email: string,
   password: string,
   wasGuest: boolean,
-): Promise<SignInState & { unverified?: boolean }> {
+): Promise<SignInState & { unverified?: boolean; twoFactor?: boolean }> {
   try {
     const response = await authClient.signIn.email({ email, password });
     if (response.error) {
       if (response.error.code === NOT_VERIFIED) return { unverified: true };
       return fail(response.error.message ?? "Invalid email or password");
     }
+    if ("twoFactorRedirect" in response.data) return { twoFactor: true };
     logSignIn("email", wasGuest);
     succeed("Signed in");
     return {};
@@ -111,7 +115,7 @@ async function usernameSignIn(
   username: string,
   password: string,
   wasGuest: boolean,
-): Promise<SignInState> {
+): Promise<SignInState & { twoFactor?: boolean }> {
   try {
     const response = await authClient.signIn.username({ username, password });
     if (response.error) {
@@ -122,6 +126,7 @@ async function usernameSignIn(
       }
       return fail(response.error.message ?? "Invalid username or password");
     }
+    if (response.data && "twoFactorRedirect" in response.data) return { twoFactor: true };
     logSignIn("username", wasGuest);
     succeed("Signed in");
     return {};
@@ -143,6 +148,14 @@ async function sendSignInCode(email: string): Promise<SignInState> {
     return fail(UNEXPECTED_ERROR);
   }
 }
+
+const LAST_USED: Record<AuthMethod, string> = {
+  email: "You last signed in with your email.",
+  username: "You last signed in with your username.",
+  otp: "You last signed in with an email code.",
+  apple: "You last signed in with Apple.",
+  passkey: "You last signed in with a passkey.",
+};
 
 type MethodOption = { value: SignInMethod; label: string };
 
@@ -198,7 +211,9 @@ export default function SignInScreen() {
   const [password, setPassword] = useState("");
   const [otpEmail, setOtpEmail] = useState("");
   const [verification, setVerification] = useState<Verification | null>(null);
+  const [twoFactorFor, setTwoFactorFor] = useState<AuthMethod | null>(null);
   const [lastAction, setLastAction] = useState<SignInAction | null>(null);
+  const [lastUsed] = useState(lastSignIn.get);
   const passwordRef = useRef<PasswordFieldRef>(null);
   const scrollTarget = useNativeState<string | null>(null);
   useEffect(() => {
@@ -239,6 +254,7 @@ export default function SignInScreen() {
   const isOtp = signInMethod === "otp";
   const { isGuest, hasAccount } = useAuthStatus();
   const guest = useGuestSignIn();
+  const passkey = usePasskeySignIn();
   const showGuest = providers?.guest === true && !isGuest;
   const subtitle = isGuest
     ? "Sign in and everything you did as a guest comes with you."
@@ -264,6 +280,7 @@ export default function SignInScreen() {
         holdClaimPassword(parsed.data.email, parsed.data.password);
         return await startEmailVerification(parsed.data.email);
       }
+      if (result.twoFactor) setTwoFactorFor("email");
       return result;
     },
     initialState,
@@ -275,7 +292,9 @@ export default function SignInScreen() {
       if (!parsed.success) {
         return fail(firstError(parsed)!);
       }
-      return usernameSignIn(parsed.data.username, parsed.data.password, isGuest);
+      const result = await usernameSignIn(parsed.data.username, parsed.data.password, isGuest);
+      if (result.twoFactor) setTwoFactorFor("username");
+      return result;
     },
     initialState,
   );
@@ -300,6 +319,7 @@ export default function SignInScreen() {
     otp: otpRequestState.error,
     apple: apple.error,
     guest: guest.error,
+    passkey: passkey.error,
   };
   const error = lastAction ? errors[lastAction] : undefined;
   const isLoading = [
@@ -307,6 +327,7 @@ export default function SignInScreen() {
     isUsernamePending,
     isSendingOtp,
     apple.isPending,
+    passkey.isPending,
     guest.isPending,
     hasAccount,
   ].some(Boolean);
@@ -321,6 +342,18 @@ export default function SignInScreen() {
         onBack={() => {
           setVerification(null);
           releaseClaimPassword();
+          resetForm();
+        }}
+      />
+    );
+  }
+
+  if (twoFactorFor) {
+    return (
+      <TwoFactorChallenge
+        method={twoFactorFor}
+        onBack={() => {
+          setTwoFactorFor(null);
           resetForm();
         }}
       />
@@ -389,6 +422,8 @@ export default function SignInScreen() {
               resetForm();
             }}
           />
+
+          {lastUsed && <HelperText>{LAST_USED[lastUsed]}</HelperText>}
 
           {error && <ErrorText>{error}</ErrorText>}
 
@@ -487,6 +522,15 @@ export default function SignInScreen() {
             onPress={onSubmit}
             disabled={isLoading}
           />
+
+          {!isOtp && providers?.passkeys === true && (
+            <SecondaryButton
+              label={passkey.isPending ? "Waiting for your passkey..." : "Sign in with a passkey"}
+              onPress={() => start("passkey", passkey.signIn)}
+              disabled={isLoading}
+              inputLabels={["Sign in with a passkey", "Passkey"]}
+            />
+          )}
 
           {!isOtp && showApple && (
             <AppleButton

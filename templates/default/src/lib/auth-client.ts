@@ -2,12 +2,19 @@ import { expoClient } from "@better-auth/expo/client";
 import type { convex } from "@convex-dev/better-auth/plugins";
 import { createAuthClient } from "better-auth/react";
 import type { BetterAuthClientPlugin } from "better-auth/client";
-import { anonymousClient, emailOTPClient, usernameClient } from "better-auth/client/plugins";
+import {
+  anonymousClient,
+  emailOTPClient,
+  twoFactorClient,
+  usernameClient,
+} from "better-auth/client/plugins";
 import Constants from "expo-constants";
 import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
+import { expoPasskeyClient } from "expo-better-auth-passkey";
 
+import { attestedFetch } from "./app-attest";
 import { env } from "./env";
 import { haptics } from "./haptics";
 
@@ -28,11 +35,14 @@ const authStorage = {
 
 export const authClient = createAuthClient({
   baseURL: env.convexSiteUrl,
+  fetchOptions: { customFetchImpl: attestedFetch },
   plugins: [
     { id: "convex", $InferServerPlugin: {} as ReturnType<typeof convex> } satisfies BetterAuthClientPlugin,
     anonymousClient(),
     usernameClient(),
     emailOTPClient(),
+    twoFactorClient(),
+    expoPasskeyClient(),
     expoClient({ scheme, storagePrefix, storage: authStorage }),
   ],
 });

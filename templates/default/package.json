@@ -20,10 +20,13 @@
   },
   "dependencies": {
     "@better-auth/expo": "1.7.32",
+    "@better-auth/passkey": "1.7.32",
     "@convex-dev/better-auth": "0.13.1",
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/resend": "^0.2.10",
+    "@expo/app-integrity": "~58.0.2",
     "@expo/ui": "~58.2.1",
+    "@simplewebauthn/server": "^13.3.3",
     "better-auth": "1.7.32",
     "convex": "~1.52.0",
     "convex-helpers": "0.1.140",
@@ -31,6 +34,7 @@
     "expo-apple-authentication": "~58.0.3",
     "expo-application": "~58.1.2",
     "expo-asset": "~58.0.21",
+    "expo-better-auth-passkey": "1.7.0",
     "expo-blur": "~58.0.7",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
@@ -66,6 +70,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@peculiar/x509": "^1.14.3",
     "@types/react": "~19.3.4",
     "convex-test": "^0.0.76",
     "eslint": "^9.0.0",

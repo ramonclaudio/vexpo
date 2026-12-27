@@ -9,6 +9,8 @@
  */
 
 import type * as admin from "../admin.js";
+import type * as appAttest from "../appAttest.js";
+import type * as appAttestRoot from "../appAttestRoot.js";
 import type * as apple from "../apple.js";
 import type * as auth from "../auth.js";
 import type * as authAdapter from "../authAdapter.js";
@@ -18,6 +20,7 @@ import type * as crons from "../crons.js";
 import type * as email from "../email.js";
 import type * as env from "../env.js";
 import type * as functions from "../functions.js";
+import type * as guestTwoFactor from "../guestTwoFactor.js";
 import type * as http from "../http.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as users from "../users.js";
@@ -30,6 +33,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
+  appAttest: typeof appAttest;
+  appAttestRoot: typeof appAttestRoot;
   apple: typeof apple;
   auth: typeof auth;
   authAdapter: typeof authAdapter;
@@ -39,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   email: typeof email;
   env: typeof env;
   functions: typeof functions;
+  guestTwoFactor: typeof guestTwoFactor;
   http: typeof http;
   rateLimit: typeof rateLimit;
   users: typeof users;
@@ -71,7 +77,7 @@ export declare const internal: FilterApi<
 >;
 
 export declare const components: {
-  betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
+  betterAuth: import("../betterAuth/_generated/component.js").ComponentApi<"betterAuth">;
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
 };

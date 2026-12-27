@@ -31,6 +31,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 - `npm test` covers the account lifecycle, the sign-in limits, and what guests and accounts pending deletion can't change, with random inputs against the real Convex functions and Better Auth in memory. It adds `fast-check` and `convex-test` as dev dependencies.
 - The nightly cleanups delete accounts a batch at a time instead of one by one, with 6 Better Auth calls for 50 accounts instead of 400 to 600. On a local Convex backend, 50 unverified accounts took 8.1 seconds and now take 0.18.
 - The app signs in to Convex with the token Better Auth already saved on the phone while that is still valid, so a launch asks the server for one token at most. It asked for two or three. `ConvexReactClient` has `initialAuthTokenReuse` on, which skips the extra refresh right after.
+- Sign-up, change password and reset password refuse a password found in a data breach, using Better Auth's Have I Been Pwned plugin. It sends the first 5 characters of the password's hash. When the service is down, those three stop until it's back.
+- The sign-in screen says how you signed in last time on this phone.
+- Two-factor sign-in for accounts with a password, with an authenticator app and backup codes, under Profile. A guest who signs in to one keeps their guest session until the code is right, and their bio and photo come along.
+- Passkeys: sign in with one, and add or remove them under Profile. The Better Auth component moved into `convex/betterAuth` to add their table, under the same name, so existing accounts stay. This adds a native module, so make a new build.
+- App Attest, off by default. With `APP_ATTEST` set on the backend, sign-in, sign-up and email code requests must come from your app on a real Apple device. This adds a native module, so make a new build.
+- When someone proves they own an email that another person signed up with, that person's two-factor and passkeys are removed along with their password.
 
 ## [0.8.0] - 2026-12-13
 

@@ -8,10 +8,12 @@ import { haptics } from "@/lib/haptics";
 
 export function AccountActions({
   hasPassword,
+  hasPasskeys,
   canResetPassword,
   onSignOut,
 }: {
   hasPassword: boolean | undefined;
+  hasPasskeys: boolean;
   canResetPassword: boolean;
   onSignOut: () => void;
 }) {
@@ -20,17 +22,33 @@ export function AccountActions({
   return (
     <>
       {hasPassword ? (
-        <SecondaryButton
-          label="Change password"
-          onPress={() => {
-            router.push("/profile/change-password");
-          }}
-        />
+        <>
+          <SecondaryButton
+            label="Change password"
+            onPress={() => {
+              router.push("/profile/change-password");
+            }}
+          />
+          <SecondaryButton
+            label="Two-factor authentication"
+            onPress={() => {
+              router.push("/profile/two-factor");
+            }}
+          />
+        </>
       ) : hasPassword === false && canResetPassword ? (
         <HelperText>
           This account has no password. To add one, sign out and choose Forgot password.
         </HelperText>
       ) : null}
+      {hasPasskeys && (
+        <SecondaryButton
+          label="Passkeys"
+          onPress={() => {
+            router.push("/profile/passkeys");
+          }}
+        />
+      )}
 
       <ConfirmationDialog
         title="Sign out?"

@@ -109,6 +109,24 @@ export default function AppLayout() {
             <Stack.Screen.BackButton>Profile</Stack.Screen.BackButton>
           </Stack.Screen>
 
+          <Stack.Screen
+            name="profile/two-factor"
+            options={{ headerShown: true, presentation: "modal" }}
+          >
+            <Stack.Header transparent />
+            <Stack.Title style={titleStyle}>Two-factor</Stack.Title>
+            <Stack.Screen.BackButton>Profile</Stack.Screen.BackButton>
+          </Stack.Screen>
+
+          <Stack.Screen
+            name="profile/passkeys"
+            options={{ headerShown: true, presentation: "modal" }}
+          >
+            <Stack.Header transparent />
+            <Stack.Title style={titleStyle}>Passkeys</Stack.Title>
+            <Stack.Screen.BackButton>Profile</Stack.Screen.BackButton>
+          </Stack.Screen>
+
           <Stack.Screen name="sessions" options={{ headerShown: true }}>
             <Stack.Header transparent />
             <Stack.Title style={titleStyle}>Sessions</Stack.Title>

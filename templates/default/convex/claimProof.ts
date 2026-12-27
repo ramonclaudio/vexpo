@@ -1,5 +1,6 @@
 import type { createAuthMiddleware } from "better-auth/api";
 
+import { deleteAuthDocs, updateAuthDoc } from "./authAdapter";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./constants";
 
 type HookCtx = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
@@ -23,15 +24,27 @@ export function claimProof(hookCtx: HookCtx): ClaimProof | undefined {
 export async function settleUnprovenPassword(
   { context, password }: ClaimProof,
   user: { id: string; emailVerified: boolean },
-): Promise<void> {
-  if (user.emailVerified) return;
+): Promise<{ knewPassword: boolean }> {
+  if (user.emailVerified) return { knewPassword: false };
   const account = await context.internalAdapter.findCredentialAccount(user.id);
-  if (!account?.password) return;
-  if (password && (await context.password.verify({ hash: account.password, password }))) return;
+  if (!account?.password) return { knewPassword: false };
+  if (password && (await context.password.verify({ hash: account.password, password }))) {
+    return { knewPassword: true };
+  }
   if (password && isAcceptablePassword(password)) {
     await context.internalAdapter.updatePassword(user.id, await context.password.hash(password));
   } else {
     await context.internalAdapter.deleteAccount(account.id);
   }
   await context.internalAdapter.deleteUserSessions(user.id);
+  return { knewPassword: false };
+}
+
+export async function removeUnprovenSignInMethods(
+  ctx: Parameters<typeof deleteAuthDocs>[0],
+  userId: string,
+): Promise<void> {
+  await deleteAuthDocs(ctx, "twoFactor", [{ field: "userId", value: userId }]);
+  await deleteAuthDocs(ctx, "passkey", [{ field: "userId", value: userId }]);
+  await updateAuthDoc(ctx, "user", [{ field: "_id", value: userId }], { twoFactorEnabled: false });
 }
