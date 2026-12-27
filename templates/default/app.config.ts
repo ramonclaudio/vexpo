@@ -1,6 +1,8 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const IS_DEV = process.env.APP_VARIANT === "development";
+const CONVEX_SITE_HOST =
+  process.env.EXPO_PUBLIC_CONVEX_SITE_URL?.replace(/^https?:\/\//, "") ?? "example.convex.site";
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const APP_NAME = config.name ?? "";
@@ -53,7 +55,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         LSApplicationQueriesSchemes: ["mailto"],
       },
       associatedDomains: [
-        `applinks:${process.env.EXPO_PUBLIC_CONVEX_SITE_URL?.replace(/^https?:\/\//, "") ?? "example.convex.site"}`,
+        `applinks:${CONVEX_SITE_HOST}`,
+        `webcredentials:${CONVEX_SITE_HOST}${IS_DEV ? "?mode=developer" : ""}`,
       ],
       privacyManifests: {
         NSPrivacyTracking: false,

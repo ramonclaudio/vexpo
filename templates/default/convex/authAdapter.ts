@@ -5,7 +5,7 @@ import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
 
 const adapter = components.betterAuth.adapter;
 
-type Model = "user" | "session" | "account" | "verification";
+type Model = "user" | "session" | "account" | "verification" | "twoFactor" | "passkey";
 
 type CreateInput = FunctionArgs<typeof adapter.create>["input"];
 type DeleteManyInput = FunctionArgs<typeof adapter.deleteMany>["input"];

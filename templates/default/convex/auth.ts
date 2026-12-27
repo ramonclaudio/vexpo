@@ -1,3 +1,4 @@
+import { passkey } from "@better-auth/passkey";
 import { expo } from "@better-auth/expo";
 import { createClient } from "@convex-dev/better-auth";
 import type { AuthFunctions, GenericCtx } from "@convex-dev/better-auth";
@@ -6,7 +7,7 @@ import { requireRunMutationCtx } from "@convex-dev/better-auth/utils";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
-import { anonymous, emailOTP, username } from "better-auth/plugins";
+import { anonymous, emailOTP, haveIBeenPwned, twoFactor, username } from "better-auth/plugins";
 import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
@@ -15,7 +16,13 @@ import { internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import authConfig from "./auth.config";
 import { findAuthDoc } from "./authAdapter";
-import { claimProof, isAcceptablePassword, settleUnprovenPassword } from "./claimProof";
+import authSchema from "./betterAuth/schema";
+import {
+  claimProof,
+  isAcceptablePassword,
+  removeUnprovenSignInMethods,
+  settleUnprovenPassword,
+} from "./claimProof";
 import type { ClaimProof } from "./claimProof";
 import {
   CLIENT_IP_HEADER,
@@ -31,6 +38,7 @@ import {
 } from "./constants";
 import { sendAuthOTP, sendExistingAccountNotice } from "./email";
 import { env } from "./env";
+import { keepGuestDuringTwoFactor } from "./guestTwoFactor";
 
 const ONE_MINUTE = 60;
 const ONE_HOUR = 60 * ONE_MINUTE;
@@ -84,6 +92,14 @@ const ACCOUNT_CHANGE_PATHS = new Set([
   "/email-otp/change-email",
   "/link-social",
   "/unlink-account",
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/get-totp-uri",
+  "/two-factor/generate-backup-codes",
+  "/passkey/generate-register-options",
+  "/passkey/verify-registration",
+  "/passkey/update-passkey",
+  "/passkey/delete-passkey",
 ]);
 
 const IDENTITY_FIELDS = ["email", "username", "displayUsername"];
@@ -164,7 +180,8 @@ export type AuthUser = Doc<"users"> & {
   hasUploadedAvatar: boolean;
 };
 
-export const authComponent = createClient<DataModel>(components.betterAuth, {
+export const authComponent = createClient<DataModel, typeof authSchema>(components.betterAuth, {
+  local: { schema: authSchema },
   authFunctions,
   triggers: {
     user: {
@@ -191,6 +208,14 @@ export const { onCreate, onDelete } = authComponent.triggersApi();
 
 export const createAuth = (ctx: GenericCtx<DataModel>) => {
   let proof: ClaimProof | undefined;
+  let knewPassword = false;
+  let provesEmail = false;
+  const linkGuest = async (guestAuthId: string, authId: string) => {
+    await requireRunMutationCtx(ctx).runMutation(internal.users.mergeGuestData, {
+      guestAuthId,
+      authId,
+    });
+  };
   return betterAuth({
     baseURL: env.convexSiteUrl,
     secret: env.authSecret,
@@ -242,7 +267,20 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
     emailVerification: {
       autoSignInAfterVerification: true,
       beforeEmailVerification: async (user) => {
-        if (proof) await settleUnprovenPassword(proof, user);
+        if (proof) ({ knewPassword } = await settleUnprovenPassword(proof, user));
+      },
+    },
+    databaseHooks: {
+      user: {
+        update: {
+          before: async (data) => {
+            provesEmail =
+              data.emailVerified === true && (proof ? !knewPassword : data.email === undefined);
+          },
+          after: async (user) => {
+            if (provesEmail) await removeUnprovenSignInMethods(requireRunMutationCtx(ctx), user.id);
+          },
+        },
       },
     },
     socialProviders:
@@ -281,6 +319,10 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
     },
     plugins: [
       convex({ authConfig }),
+      haveIBeenPwned({
+        customPasswordCompromisedMessage:
+          "This password has appeared in a data breach. Choose a different one.",
+      }),
       emailOTP({
         otpLength: 6,
         expiresIn: OTP_EXPIRY_MINUTES * ONE_MINUTE,
@@ -302,17 +344,16 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
         },
         displayUsernameValidator: (displayUsername) => isValidUsernameFormat(displayUsername.toLowerCase()) && !isReservedUsername(displayUsername),
       }),
+      twoFactor({ issuer: env.appName }),
+      passkey({ rpName: env.appName }),
       ...(env.guestMode
         ? [
             anonymous({
               generateName: () => GUEST_NAME,
-              onLinkAccount: async ({ anonymousUser, newUser }) => {
-                await requireRunMutationCtx(ctx).runMutation(internal.users.mergeGuestData, {
-                  guestAuthId: anonymousUser.user.id,
-                  authId: newUser.user.id,
-                });
-              },
+              onLinkAccount: ({ anonymousUser, newUser }) =>
+                linkGuest(anonymousUser.user.id, newUser.user.id),
             }),
+            keepGuestDuringTwoFactor(linkGuest),
           ]
         : []),
       expo(),
@@ -394,10 +435,19 @@ export const hasPassword = query({
 
 export const getEnabledProviders = query({
   args: {},
-  returns: v.object({ apple: v.boolean(), emailFeatures: v.boolean(), guest: v.boolean() }),
+  returns: v.object({
+    apple: v.boolean(),
+    emailFeatures: v.boolean(),
+    guest: v.boolean(),
+    passkeys: v.boolean(),
+  }),
   handler: async () => {
     const apple = !!process.env.APPLE_CLIENT_ID && !!process.env.APPLE_CLIENT_SECRET;
     const emailFeatures = env.requireEmailVerification;
-    return { apple, emailFeatures, guest: env.guestMode };
+    const passkeys =
+      env.convexSiteUrl.startsWith("https://") &&
+      !!process.env.APPLE_TEAM_ID &&
+      !!process.env.APP_BUNDLE_ID;
+    return { apple, emailFeatures, guest: env.guestMode, passkeys };
   },
 });

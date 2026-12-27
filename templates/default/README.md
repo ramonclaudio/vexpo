@@ -271,6 +271,25 @@ Connect the App Store Connect app with `npx eas-cli@latest integrations:asc:conn
 
 To have a coding agent test each pull request, reproduce bug reports or work on issues, see Expo's [agentic workflows](https://docs.expo.dev/agentic-workflows/introduction/) and [Agent Sessions](https://docs.expo.dev/preview/agent-sessions/introduction/) (private beta; ask Expo support for access). They build on `pr-preview.yml`, `testflight-feedback.yml` and `observe-new-error.yml`.
 
+## Account security
+
+Four of these work as soon as the app runs. App Attest is off until you turn it on.
+
+- **Breached passwords.** Sign-up, change password and reset password refuse a password found in a data breach. The check sends the first 5 characters of the password's SHA-1 hash to [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords), never the password. When that service is down, those three stop until it's back. Remove `haveIBeenPwned` from `convex/auth.ts` to turn it off.
+- **Last sign-in.** The sign-in screen says how you signed in last time on this phone.
+- **Two-factor.** Accounts with a password can turn it on from Profile, with an authenticator app and backup codes. It applies to password sign-in. Email codes, Apple and passkeys sign in without a second step.
+- **Passkeys.** The backend offers them when its URL is `https` and `APPLE_TEAM_ID` and `APP_BUNDLE_ID` are set. A passkey belongs to your Convex site's domain, so pick a custom domain before you launch: passkeys made on the old one stop working when it changes. On an iPhone with a development build, turn on Settings, Developer, Associated Domains Development.
+
+### App Attest
+
+[App Attest](https://docs.expo.dev/versions/v58.0.0/sdk/app-integrity/) lets the backend refuse sign-in, sign-up and email code requests that don't come from your app on a real Apple device:
+
+```bash
+npx convex env set APP_ATTEST production --prod
+```
+
+TestFlight and App Store builds use `production`. For a development build on an iPhone, set `development` on your dev deployment. The simulator doesn't support App Attest, so it can't sign in while this is on. Versions of your app from before you added it can't sign in either, so turn it on after people have updated.
+
 ## App Store
 
 `app-store/README.md` lists the App Store Connect settings to make once.

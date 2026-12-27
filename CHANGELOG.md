@@ -6,14 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [0.8.1] - 2026-12-27
 
-New apps install again, and the app no longer closes after launch when you're signed in. Nothing here is breaking.
+New apps install again, and the app no longer closes after launch when you're signed in. Accounts get two-factor, passkeys and a check for leaked passwords. Nothing here is breaking.
 
 ### Updating from 0.8.0
 
-1. Set the packages you have to the versions in the template's `package.json`, then run `npm install`.
-2. Bring these over together: `convex/auth.ts`, `convex/authAdapter.ts`, `convex/constants.ts`, `convex/env.ts`, `convex/http.ts`, `convex/schema.ts`, `convex/users.ts`, `src/lib/auth-client.ts`, `src/lib/convex-auth.tsx`, `src/lib/otp-requests.ts`, `src/app/_layout.tsx` and `src/app/(app)/profile/index.tsx`.
+1. Set the packages you have to the versions in the template's `package.json`. Add `@better-auth/passkey`, `@expo/app-integrity`, `@simplewebauthn/server` and `expo-better-auth-passkey`, then run `npm install`.
+2. Bring these over together, keeping your own changes:
+   - the whole `convex` folder, `app.config.ts` and `eslint.config.js`
+   - in `src/app`: `_layout.tsx`, `(app)/_layout.tsx`, `(app)/auth/sign-in.tsx`, `(app)/auth/sign-up.tsx`, and `index.tsx`, `passkeys.tsx` and `two-factor.tsx` in `(app)/profile`
+   - in `src/lib`: `app-attest.ts`, `auth-client.ts`, `convex-auth.tsx`, `events.ts`, `otp-requests.ts`, `passkeys.ts` and `two-factor.ts`
+   - `src/hooks/use-passkey-sign-in.ts`, `src/components/auth/two-factor-challenge.tsx` and `src/components/profile/account-actions.tsx`
 3. Make sure every deployment has a `BETTER_AUTH_SECRET`. Auth stops without one now (see Security).
-4. Ship a new build before you publish updates. The Expo packages' native code changed, so the runtime version did too.
+4. Ship a new build before you publish updates. Passkeys and App Attest add native modules, so the runtime version changed.
 
 ### Security
 
@@ -33,9 +37,15 @@ New apps install again, and the app no longer closes after launch when you're si
 
 ### Added
 
+- Two-factor sign-in for accounts with a password, with an authenticator app and backup codes, under Profile. Email codes, Apple and passkeys sign in without a second step. A guest who signs in to one of these accounts stays a guest until the code is right, and their bio and photo come along.
+- Passkeys. Sign in with one, and add or remove them under Profile. The backend offers them when `APPLE_TEAM_ID` and `APP_BUNDLE_ID` are set. A passkey belongs to your Convex site's domain, so pick a custom domain before you launch. The Better Auth component moved into `convex/betterAuth` to add their table, and existing accounts stay.
+- Sign-up, change password and reset password refuse a password found in a data breach, using Better Auth's Have I Been Pwned plugin. It sends the first 5 characters of the password's hash, never the password. When the service is down, those three stop until it's back.
+- The sign-in screen says how you signed in last time on this phone.
+- App Attest, off by default. With `APP_ATTEST` set on the backend, sign-in, sign-up and email code requests must come from your app on a real Apple device. The simulator can't sign in while it's on.
+- Verifying an email removes any two-factor and passkeys added by someone who signed up with it first, along with their password.
 - `npm run check` typechecks the app and the Convex functions, lints the whole project and runs the tests. `checks.yml` runs it too.
 - `npm run drive` lets you or an agent see a change on the booted simulator. `seed` creates a test account on your dev deployment, `sign-in` signs it in, and `open /settings --shot settings.png` opens a screen and saves a screenshot. It needs [Maestro](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli).
-- `npm test` covers the account lifecycle, the sign-in limits, and what guests and accounts pending deletion can't change. It runs the real Convex functions and Better Auth in memory with random inputs, using `convex-test` and `fast-check`.
+- `npm test` covers the account lifecycle, two-factor, passkeys, App Attest, the sign-in limits, and what guests and accounts pending deletion can't change. It runs the real Convex functions and Better Auth in memory with random inputs, using `convex-test` and `fast-check`.
 
 ### Changed
 
