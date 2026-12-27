@@ -24,7 +24,9 @@
     "@convex-dev/better-auth": "0.13.1",
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/resend": "^0.2.10",
+    "@expo/app-integrity": "~58.0.2",
     "@expo/ui": "~58.2.1",
+    "@simplewebauthn/server": "^13.3.3",
     "better-auth": "1.7.32",
     "convex": "~1.52.0",
     "convex-helpers": "0.1.140",
@@ -68,6 +70,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@peculiar/x509": "^1.14.3",
     "@types/react": "~19.3.4",
     "convex-test": "^0.0.76",
     "eslint": "^9.0.0",

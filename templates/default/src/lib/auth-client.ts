@@ -14,6 +14,7 @@ import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
 import { expoPasskeyClient } from "expo-better-auth-passkey";
 
+import { attestedFetch } from "./app-attest";
 import { env } from "./env";
 import { haptics } from "./haptics";
 
@@ -34,6 +35,7 @@ const authStorage = {
 
 export const authClient = createAuthClient({
   baseURL: env.convexSiteUrl,
+  fetchOptions: { customFetchImpl: attestedFetch },
   plugins: [
     { id: "convex", $InferServerPlugin: {} as ReturnType<typeof convex> } satisfies BetterAuthClientPlugin,
     anonymousClient(),

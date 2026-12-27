@@ -9,6 +9,8 @@
  */
 
 import type * as admin from "../admin.js";
+import type * as appAttest from "../appAttest.js";
+import type * as appAttestRoot from "../appAttestRoot.js";
 import type * as apple from "../apple.js";
 import type * as auth from "../auth.js";
 import type * as authAdapter from "../authAdapter.js";
@@ -31,6 +33,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
+  appAttest: typeof appAttest;
+  appAttestRoot: typeof appAttestRoot;
   apple: typeof apple;
   auth: typeof auth;
   authAdapter: typeof authAdapter;

@@ -16,4 +16,9 @@ export default defineSchema({
     .index("by_deletedAt", ["deletedAt"])
     .index("by_guestSince", ["guestSince"])
     .index("by_awaitingVerification", ["awaitingVerification"]),
+  appAttestKeys: defineTable({
+    keyId: v.string(),
+    publicKey: v.bytes(),
+    counter: v.number(),
+  }).index("by_keyId", ["keyId"]),
 });
