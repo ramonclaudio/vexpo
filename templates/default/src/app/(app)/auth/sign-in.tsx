@@ -51,7 +51,7 @@ import { PasswordField, type PasswordFieldRef } from "@/components/auth/password
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
 import { ErrorText } from "@/components/ui/status-text";
-import { logSignIn } from "@/lib/events";
+import { lastSignIn, logSignIn, type AuthMethod } from "@/lib/events";
 import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
 import { recordOtpRequest, wasOtpRequested } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
@@ -59,6 +59,7 @@ import { useAppleAuth } from "@/hooks/use-apple-auth";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useGuestSignIn } from "@/hooks/use-guest-sign-in";
 import { AppleButton } from "@/components/auth/apple-button";
+import { HelperText } from "@/components/ui/helper-text";
 import { LabeledField } from "@/components/ui/labeled-field";
 
 type SignInState = { error?: string };
@@ -144,6 +145,13 @@ async function sendSignInCode(email: string): Promise<SignInState> {
   }
 }
 
+const LAST_USED: Record<AuthMethod, string> = {
+  email: "You last signed in with your email.",
+  username: "You last signed in with your username.",
+  otp: "You last signed in with an email code.",
+  apple: "You last signed in with Apple.",
+};
+
 type MethodOption = { value: SignInMethod; label: string };
 
 function methodOptions(emailFeatures: boolean): MethodOption[] {
@@ -199,6 +207,7 @@ export default function SignInScreen() {
   const [otpEmail, setOtpEmail] = useState("");
   const [verification, setVerification] = useState<Verification | null>(null);
   const [lastAction, setLastAction] = useState<SignInAction | null>(null);
+  const [lastUsed] = useState(lastSignIn.get);
   const passwordRef = useRef<PasswordFieldRef>(null);
   const scrollTarget = useNativeState<string | null>(null);
   useEffect(() => {
@@ -389,6 +398,8 @@ export default function SignInScreen() {
               resetForm();
             }}
           />
+
+          {lastUsed && <HelperText>{LAST_USED[lastUsed]}</HelperText>}
 
           {error && <ErrorText>{error}</ErrorText>}
 
