@@ -28,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 - The nightly cleanup of accounts that never verified catches up after a gap. It only looked at sign-ups from the last 8 days, so if it didn't run for that long, older ones were never deleted and kept their usernames. It finds them through a new `by_awaitingVerification` index now.
 - A code request counts as pending for 5 minutes, as long as the code works. It was 10, so an email link could open the code screen with an expired code filled in.
 - `npm test` covers the account lifecycle, the sign-in limits, and what guests and accounts pending deletion can't change, with random inputs against the real Convex functions and Better Auth in memory. It adds `fast-check` and `convex-test` as dev dependencies.
+- The nightly cleanups delete accounts a batch at a time instead of one by one, with 6 Better Auth calls for 50 accounts instead of 400 to 600. On a local Convex backend, 50 unverified accounts took 8.1 seconds and now take 0.18.
+- The app signs in to Convex with the token Better Auth already saved on the phone while that is still valid, so a launch asks the server for one token at most. It asked for two or three. `ConvexReactClient` has `initialAuthTokenReuse` on, which skips the extra refresh right after.
 
 ## [0.8.0] - 2026-12-13
 

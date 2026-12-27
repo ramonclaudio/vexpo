@@ -365,6 +365,29 @@ test("a missed cleanup is caught up later", async () => {
   expect((await rows(t, "user")).map((u) => u.email)).toEqual(["u2@example.com"]);
 });
 
+test("cleanup keeps an unverified account that has Apple sign-in", async () => {
+  const t = backend();
+  const account = await create(t, "unverified", 1);
+  const now = Date.now();
+  await t.run((ctx) =>
+    ctx.runMutation(auth.create, {
+      input: {
+        model: "account",
+        data: {
+          userId: account.id,
+          accountId: "apple-1",
+          providerId: "apple",
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+    }),
+  );
+  vi.setSystemTime(now + 2 * DAY);
+  await nightly(t);
+  await check(t, [account]);
+});
+
 let ip = 0;
 const post = (t: Backend, path: string, body: unknown, headers: Record<string, string> = {}) =>
   t.fetch(`/api/auth${path}`, {

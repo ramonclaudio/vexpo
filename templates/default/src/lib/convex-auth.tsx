@@ -59,6 +59,21 @@ async function fetchConvexToken(): Promise<string | null> {
   return null;
 }
 
+const STORED_TOKEN = /(?:^|; )(?:__Secure-)?better-auth\.convex_jwt=([^;]+)/;
+const MIN_TOKEN_LIFE_MS = 60_000;
+
+async function storedToken(userId: string | null): Promise<string | null> {
+  try {
+    const token = STORED_TOKEN.exec(await authClient.getCookie())?.[1];
+    const payload = token?.split(".")[1];
+    if (!token || !payload) return null;
+    const { sub, exp } = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
+    return sub === userId && exp * 1000 - Date.now() > MIN_TOKEN_LIFE_MS ? token : null;
+  } catch {
+    return null;
+  }
+}
+
 function sharedToken(key: string, forceRefreshToken: boolean): Promise<string | null> {
   if (!forceRefreshToken && inflight?.key === key) return inflight.promise;
   const promise = fetchConvexToken().finally(() => {
@@ -70,8 +85,12 @@ function sharedToken(key: string, forceRefreshToken: boolean): Promise<string | 
 
 function tokenFetcher(userId: string | null, epoch: number) {
   const key = `${userId}:${epoch}`;
-  return ({ forceRefreshToken = false }: { forceRefreshToken?: boolean } = {}) =>
-    sharedToken(key, forceRefreshToken);
+  return async ({ forceRefreshToken = false }: { forceRefreshToken?: boolean } = {}) => {
+    const stored = forceRefreshToken ? null : await storedToken(userId);
+    if (!stored) return sharedToken(key, forceRefreshToken);
+    tokenUnreachable = false;
+    return stored;
+  };
 }
 
 function retryIfUnreachable() {
