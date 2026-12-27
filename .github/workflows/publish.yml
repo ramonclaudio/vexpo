@@ -35,4 +35,4 @@ jobs:
 
       - name: Publish
         working-directory: templates/default
-        run: npm publish --access public
+        run: npm stage publish --access public
