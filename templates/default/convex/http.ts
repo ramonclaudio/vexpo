@@ -1,14 +1,26 @@
 import { httpRouter } from "convex/server";
 
 import { internal } from "./_generated/api";
-import { httpAction } from "./_generated/server";
+import { httpAction, type ActionCtx } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
-import { APP_LINK_PATHS, AVATAR_CONTENT_TYPES, MAX_AVATAR_BYTES } from "./constants";
+import { APP_LINK_PATHS, AVATAR_CONTENT_TYPES, CLIENT_IP_HEADER, MAX_AVATAR_BYTES } from "./constants";
 import { resend } from "./email";
 
 const http = httpRouter();
 
-authComponent.registerRoutesLazy(http, createAuth);
+authComponent.registerRoutesLazy(http, (ctx) => {
+  const auth = createAuth(ctx);
+  return {
+    ...auth,
+    handler: async (req: Request) => {
+      const { ip } = await (ctx as unknown as ActionCtx).meta.getRequestMetadata();
+      const headers = new Headers(req.headers);
+      headers.delete(CLIENT_IP_HEADER);
+      if (ip) headers.set(CLIENT_IP_HEADER, ip);
+      return auth.handler(new Request(req, { headers }));
+    },
+  };
+});
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
