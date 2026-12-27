@@ -1,3 +1,4 @@
+import { passkey } from "@better-auth/passkey";
 import { expo } from "@better-auth/expo";
 import { createClient } from "@convex-dev/better-auth";
 import type { AuthFunctions, GenericCtx } from "@convex-dev/better-auth";
@@ -15,6 +16,7 @@ import { internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import authConfig from "./auth.config";
 import { findAuthDoc } from "./authAdapter";
+import authSchema from "./betterAuth/schema";
 import {
   claimProof,
   isAcceptablePassword,
@@ -94,6 +96,10 @@ const ACCOUNT_CHANGE_PATHS = new Set([
   "/two-factor/disable",
   "/two-factor/get-totp-uri",
   "/two-factor/generate-backup-codes",
+  "/passkey/generate-register-options",
+  "/passkey/verify-registration",
+  "/passkey/update-passkey",
+  "/passkey/delete-passkey",
 ]);
 
 const IDENTITY_FIELDS = ["email", "username", "displayUsername"];
@@ -174,7 +180,8 @@ export type AuthUser = Doc<"users"> & {
   hasUploadedAvatar: boolean;
 };
 
-export const authComponent = createClient<DataModel>(components.betterAuth, {
+export const authComponent = createClient<DataModel, typeof authSchema>(components.betterAuth, {
+  local: { schema: authSchema },
   authFunctions,
   triggers: {
     user: {
@@ -338,6 +345,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
         displayUsernameValidator: (displayUsername) => isValidUsernameFormat(displayUsername.toLowerCase()) && !isReservedUsername(displayUsername),
       }),
       twoFactor({ issuer: env.appName }),
+      passkey({ rpName: env.appName }),
       ...(env.guestMode
         ? [
             anonymous({
@@ -427,10 +435,19 @@ export const hasPassword = query({
 
 export const getEnabledProviders = query({
   args: {},
-  returns: v.object({ apple: v.boolean(), emailFeatures: v.boolean(), guest: v.boolean() }),
+  returns: v.object({
+    apple: v.boolean(),
+    emailFeatures: v.boolean(),
+    guest: v.boolean(),
+    passkeys: v.boolean(),
+  }),
   handler: async () => {
     const apple = !!process.env.APPLE_CLIENT_ID && !!process.env.APPLE_CLIENT_SECRET;
     const emailFeatures = env.requireEmailVerification;
-    return { apple, emailFeatures, guest: env.guestMode };
+    const passkeys =
+      env.convexSiteUrl.startsWith("https://") &&
+      !!process.env.APPLE_TEAM_ID &&
+      !!process.env.APP_BUNDLE_ID;
+    return { apple, emailFeatures, guest: env.guestMode, passkeys };
   },
 });

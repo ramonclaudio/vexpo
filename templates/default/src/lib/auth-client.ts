@@ -12,6 +12,7 @@ import Constants from "expo-constants";
 import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
+import { expoPasskeyClient } from "expo-better-auth-passkey";
 
 import { env } from "./env";
 import { haptics } from "./haptics";
@@ -39,6 +40,7 @@ export const authClient = createAuthClient({
     usernameClient(),
     emailOTPClient(),
     twoFactorClient(),
+    expoPasskeyClient(),
     expoClient({ scheme, storagePrefix, storage: authStorage }),
   ],
 });

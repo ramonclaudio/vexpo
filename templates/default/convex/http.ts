@@ -78,7 +78,10 @@ http.route({
       );
     }
     return new Response(
-      JSON.stringify({ applinks: { details: [{ appID: `${teamId}.${bundleId}`, paths: APP_LINK_PATHS }] } }),
+      JSON.stringify({
+        applinks: { details: [{ appID: `${teamId}.${bundleId}`, paths: APP_LINK_PATHS }] },
+        webcredentials: { apps: [`${teamId}.${bundleId}`] },
+      }),
       {
         status: 200,
         headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },

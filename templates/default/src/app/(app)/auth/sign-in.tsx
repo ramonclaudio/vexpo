@@ -43,7 +43,7 @@ import {
   signInUsernameSchema,
 } from "@/lib/schemas";
 import BrandIcon from "@/components/ui/brand-icon";
-import { ProminentButton } from "@/components/ui/capsule-button";
+import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
 import { OtpVerification, type OtpFlow } from "@/components/auth/otp-verification";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { GuestOptions } from "@/components/auth/guest-options";
@@ -59,6 +59,7 @@ import { Colors } from "@/constants/theme";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useGuestSignIn } from "@/hooks/use-guest-sign-in";
+import { usePasskeySignIn } from "@/hooks/use-passkey-sign-in";
 import { AppleButton } from "@/components/auth/apple-button";
 import { HelperText } from "@/components/ui/helper-text";
 import { LabeledField } from "@/components/ui/labeled-field";
@@ -67,7 +68,7 @@ type SignInState = { error?: string };
 const initialState: SignInState = {};
 
 type SignInMethod = "email" | "username" | "otp";
-type SignInAction = SignInMethod | "apple" | "guest";
+type SignInAction = SignInMethod | "apple" | "guest" | "passkey";
 
 const NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
 
@@ -153,6 +154,7 @@ const LAST_USED: Record<AuthMethod, string> = {
   username: "You last signed in with your username.",
   otp: "You last signed in with an email code.",
   apple: "You last signed in with Apple.",
+  passkey: "You last signed in with a passkey.",
 };
 
 type MethodOption = { value: SignInMethod; label: string };
@@ -252,6 +254,7 @@ export default function SignInScreen() {
   const isOtp = signInMethod === "otp";
   const { isGuest, hasAccount } = useAuthStatus();
   const guest = useGuestSignIn();
+  const passkey = usePasskeySignIn();
   const showGuest = providers?.guest === true && !isGuest;
   const subtitle = isGuest
     ? "Sign in and everything you did as a guest comes with you."
@@ -316,6 +319,7 @@ export default function SignInScreen() {
     otp: otpRequestState.error,
     apple: apple.error,
     guest: guest.error,
+    passkey: passkey.error,
   };
   const error = lastAction ? errors[lastAction] : undefined;
   const isLoading = [
@@ -323,6 +327,7 @@ export default function SignInScreen() {
     isUsernamePending,
     isSendingOtp,
     apple.isPending,
+    passkey.isPending,
     guest.isPending,
     hasAccount,
   ].some(Boolean);
@@ -517,6 +522,15 @@ export default function SignInScreen() {
             onPress={onSubmit}
             disabled={isLoading}
           />
+
+          {!isOtp && providers?.passkeys === true && (
+            <SecondaryButton
+              label={passkey.isPending ? "Waiting for your passkey..." : "Sign in with a passkey"}
+              onPress={() => start("passkey", passkey.signIn)}
+              disabled={isLoading}
+              inputLabels={["Sign in with a passkey", "Passkey"]}
+            />
+          )}
 
           {!isOtp && showApple && (
             <AppleButton

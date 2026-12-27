@@ -45,5 +45,6 @@ export async function removeUnprovenSignInMethods(
   userId: string,
 ): Promise<void> {
   await deleteAuthDocs(ctx, "twoFactor", [{ field: "userId", value: userId }]);
+  await deleteAuthDocs(ctx, "passkey", [{ field: "userId", value: userId }]);
   await updateAuthDoc(ctx, "user", [{ field: "_id", value: userId }], { twoFactorEnabled: false });
 }

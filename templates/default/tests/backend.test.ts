@@ -11,6 +11,7 @@ import {
   UNVERIFIED_CLAIM_HOLD_MS,
 } from "@/convex/constants";
 import { SITE, backend, type Backend } from "./backend";
+import { softwarePasskey } from "./passkey";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -43,7 +44,7 @@ afterEach(() => {
 });
 
 type Row = Record<string, unknown> & { _id: string };
-const rows = (t: Backend, model: "user" | "session" | "account" | "verification" | "rateLimit" | "twoFactor") =>
+const rows = (t: Backend, model: "user" | "session" | "account" | "verification" | "rateLimit" | "twoFactor" | "passkey") =>
   t.run(
     async (ctx) =>
       (
@@ -549,7 +550,7 @@ test("two-factor: a guest stays a guest until the code is right, then their prof
   expect(users.map((u) => u.bio)).toEqual(["written as a guest"]);
 });
 
-test("two-factor: proving an email removes a stranger's two-factor, but keeps your own", async () => {
+test("proving an email removes a stranger's two-factor and passkeys, but keeps your own", async () => {
   const email = "victim@example.com";
   const prove = {
     "/email-otp/verify-email": { type: "email-verification", body: { password: "owner-pass-2" } },
@@ -563,6 +564,8 @@ test("two-factor: proving an email removes a stranger's two-factor, but keeps yo
     const user = (await rows(t, "user"))[0]!;
     const secret = { userId: user._id, secret: "s", backupCodes: "b", verified: true };
     await t.mutation(auth.create, { input: { model: "twoFactor", data: secret } });
+    const key = { publicKey: "k", credentialID: "c", counter: 0, deviceType: "d", backedUp: true };
+    await t.mutation(auth.create, { input: { model: "passkey", data: { userId: user._id, ...key } } });
     const where = [{ field: "_id" as const, value: user._id }];
     await t.mutation(auth.updateOne, {
       input: { model: "user", where, update: { twoFactorEnabled: true } },
@@ -576,6 +579,7 @@ test("two-factor: proving an email removes a stranger's two-factor, but keeps yo
 
     const kept = name === "own password";
     expect((await rows(t, "twoFactor")).length, name).toBe(kept ? 1 : 0);
+    expect((await rows(t, "passkey")).length, name).toBe(kept ? 1 : 0);
     expect((await rows(t, "user"))[0], name).toMatchObject({
       emailVerified: true,
       twoFactorEnabled: kept,
@@ -583,10 +587,42 @@ test("two-factor: proving an email removes a stranger's two-factor, but keeps yo
   }
 });
 
-test("two-factor: deleting an account deletes its secret", async () => {
+const getJson = async (t: Backend, path: string, cookie: string) => {
+  const r = await t.fetch(`/api/auth${path}`, { headers: { cookie, origin: SITE } });
+  return { body: (await r.json()) as { challenge: string }, cookie: cookiesAfter(r, cookie) };
+};
+
+async function addPasskey(t: Backend, cookie: string) {
+  const device = softwarePasskey(SITE);
+  const options = await getJson(t, "/passkey/generate-register-options", cookie);
+  const response = device.register(options.body.challenge);
+  const saved = await post(t, "/passkey/verify-registration", { response }, { cookie: options.cookie });
+  expect(saved.status).toBe(200);
+  return { device, id: ((await saved.json()) as { id: string }).id };
+}
+
+test("passkeys: one signs in on its own, and a guest's profile comes along", async () => {
   const t = backend();
-  await withTwoFactor(t, "two@example.com");
+  const { device } = await addPasskey(t, await signedIn(t, "key@example.com"));
+  const guest = cookiesAfter(await post(t, "/sign-in/anonymous", {}));
+  await t.run(async (ctx) => {
+    const row = (await ctx.db.query("users").collect()).find((u) => u.guestSince !== undefined)!;
+    await ctx.db.patch("users", row._id, { bio: "written as a guest" });
+  });
+  const options = await getJson(t, "/passkey/generate-authenticate-options", guest);
+  const response = device.signIn(options.body.challenge);
+  const signedInWith = await post(t, "/passkey/verify-authentication", { response }, { cookie: options.cookie });
+  expect(await signedInWith.json()).toMatchObject({ user: { email: "key@example.com" } });
+  const users = await t.run((ctx) => ctx.db.query("users").collect());
+  expect(users.map((u) => u.bio)).toEqual(["written as a guest"]);
+});
+
+test("deleting an account deletes its two-factor secret and passkeys", async () => {
+  const t = backend();
+  const { cookie } = await withTwoFactor(t, "two@example.com");
+  await addPasskey(t, cookie);
   expect((await rows(t, "twoFactor")).length).toBe(1);
+  expect((await rows(t, "passkey")).length).toBe(1);
   await t.run(async (ctx) => {
     const user = (await ctx.db.query("users").first())!;
     await ctx.db.patch("users", user._id, { deletedAt: Date.now() });
@@ -594,6 +630,7 @@ test("two-factor: deleting an account deletes its secret", async () => {
   vi.setSystemTime(Date.now() + ACCOUNT_DELETION_GRACE_MS + DAY);
   await nightly(t);
   expect(await rows(t, "twoFactor")).toEqual([]);
+  expect(await rows(t, "passkey")).toEqual([]);
 });
 
 const everyRoute = (t: Backend) =>
@@ -640,6 +677,7 @@ const attacks = [
 test("pending deletion: no auth route can change the account", async () => {
   const t = backend();
   const cookie = await signedIn(t, "pending@example.com");
+  const passkey = await addPasskey(t, cookie);
   await t.run(async (ctx) => {
     const u = (await ctx.db.query("users").first())!;
     await ctx.db.patch("users", u._id, { deletedAt: Date.now() });
@@ -648,11 +686,12 @@ test("pending deletion: no auth route can change the account", async () => {
     user: await rows(t, "user"),
     account: await rows(t, "account"),
     twoFactor: await rows(t, "twoFactor"),
+    passkey: await rows(t, "passkey"),
   });
   const before = await snapshot();
   const routes = await everyRoute(t);
   expect(routes.length).toBeGreaterThan(25);
-  for (const attack of attacks)
+  for (const attack of [...attacks, { id: passkey.id, name: "Changed" }])
     for (const path of routes.filter(
       (p) =>
         ![

@@ -529,6 +529,7 @@ export default function ProfileScreen() {
                 ) : (
                   <AccountActions
                     hasPassword={hasPasswordResult}
+                    hasPasskeys={providers?.passkeys === true}
                     canResetPassword={emailFeatures}
                     onSignOut={submitSignOut}
                   />
