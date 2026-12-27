@@ -121,7 +121,7 @@ function useBetterAuthForConvex() {
 
   return useMemo(
     () => ({
-      isLoading: isPending,
+      isLoading: isPending && !isAuthenticated,
       isAuthenticated,
       fetchAccessToken,
     }),
