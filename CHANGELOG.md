@@ -24,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 - The App Store checklist has Apple's January 12, 2027 deadline for the new age rating questions, the current screenshot sizes with the iPhone Duo ones needed from April 2027, trader status as a required step, and the Help screen's feedback in the privacy answers.
 - The theme's colors are typed as `ColorValue`. 0.7.0 said so, but a cast to `string` was left.
 - `package.json` lists `esbuild` and `fsevents` under `allowScripts` as not allowed to run install scripts, so npm 12 installs without a warning. Neither needs them.
+- The nightly cleanup of accounts that never verified catches up after a gap. It only looked at sign-ups from the last 8 days, so if it didn't run for that long, older ones were never deleted and kept their usernames. It finds them through a new `by_awaitingVerification` index now.
+- A code request counts as pending for 5 minutes, as long as the code works. It was 10, so an email link could open the code screen with an expired code filled in.
+- `npm test` covers the account lifecycle, the sign-in limits, and what guests and accounts pending deletion can't change, with random inputs against the real Convex functions and Better Auth in memory. It adds `fast-check` and `convex-test` as dev dependencies.
 
 ## [0.8.0] - 2026-12-13
 
