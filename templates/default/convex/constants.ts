@@ -66,3 +66,5 @@ export function isValidUsernameFormat(username: string): boolean {
     USERNAME_FORMAT_REGEX.test(username)
   );
 }
+
+export const CLIENT_IP_HEADER = "x-vexpo-client-ip";

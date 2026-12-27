@@ -18,6 +18,7 @@ import { findAuthDoc } from "./authAdapter";
 import { claimProof, isAcceptablePassword, settleUnprovenPassword } from "./claimProof";
 import type { ClaimProof } from "./claimProof";
 import {
+  CLIENT_IP_HEADER,
   GUEST_NAME,
   OTP_EXPIRY_MINUTES,
   PASSWORD_MAX_LENGTH,
@@ -259,6 +260,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
       updateAge: ONE_DAY,
       freshAge: TEN_MINUTES,
     },
+    advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
     rateLimit: {
       enabled: true,
       storage: "database",

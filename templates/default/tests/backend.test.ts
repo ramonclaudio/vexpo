@@ -545,3 +545,18 @@ test("guests: no auth route can give a guest an email, username or password", as
       expect(await rows(t, "account"), path).toEqual([]);
     }
 }, 60_000);
+
+test("sign-in limits: one phone using up its tries doesn't block another", async () => {
+  const t = backend();
+  const tryFrom = async (ip: string) =>
+    (
+      await t.withRequestMetadata({ ip }).fetch("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: SITE },
+        body: "{}",
+      })
+    ).status;
+  for (let i = 0; i < 5; i++) expect(await tryFrom("203.0.113.7")).not.toBe(429);
+  expect(await tryFrom("203.0.113.7")).toBe(429);
+  expect(await tryFrom("198.51.100.4")).not.toBe(429);
+});
