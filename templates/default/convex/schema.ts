@@ -14,5 +14,6 @@ export default defineSchema({
   })
     .index("by_authId", ["authId"])
     .index("by_deletedAt", ["deletedAt"])
-    .index("by_guestSince", ["guestSince"]),
+    .index("by_guestSince", ["guestSince"])
+    .index("by_awaitingVerification", ["awaitingVerification"]),
 });

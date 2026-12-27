@@ -17,7 +17,6 @@ import {
   BIO_MAX_LENGTH,
   UNVERIFIED_ACCOUNT_TTL_MS,
   UNVERIFIED_CLAIM_HOLD_MS,
-  UNVERIFIED_SWEEP_WINDOW_MS,
 } from "./constants";
 import { env } from "./env";
 import { authMutation, authMutationIncludingDeleted, optionalAuthQuery } from "./functions";
@@ -196,13 +195,16 @@ export const purgeUnverifiedAccounts = internalMutation({
     const cutoff = args.cutoff ?? now - UNVERIFIED_ACCOUNT_TTL_MS;
     const page = await ctx.db
       .query("users")
-      .withIndex("by_creation_time", (q) =>
-        q.gt("_creationTime", cutoff - UNVERIFIED_SWEEP_WINDOW_MS).lt("_creationTime", cutoff),
+      .withIndex("by_awaitingVerification", (q) =>
+        q.eq("awaitingVerification", true).lt("_creationTime", cutoff),
       )
       .paginate({ numItems: HARD_DELETE_BATCH, cursor: args.cursor ?? null });
 
     let purged = 0;
     for (const user of page.page) {
+      const authUser = await findAuthDoc(ctx, "user", [{ field: "_id", value: user.authId }]);
+      if (authUser?.emailVerified)
+        await ctx.db.patch("users", user._id, { awaitingVerification: undefined });
       if (!(await isUnprovenClaim(ctx, user.authId, now))) continue;
       await purgeUser(ctx, user.authId);
       purged++;

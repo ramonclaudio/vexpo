@@ -1,8 +1,10 @@
+import { OTP_EXPIRY_MINUTES } from "@/convex/constants";
+
 import { createStorage } from "./storage";
 
 export type OtpRequestType = "sign-in" | "email-verification" | "forget-password";
 
-const TTL_MS = 10 * 60 * 1000;
+const TTL_MS = OTP_EXPIRY_MINUTES * 60 * 1000;
 
 function isRequestRecord(value: unknown): value is Record<string, number> {
   return (

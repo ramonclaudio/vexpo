@@ -9,7 +9,6 @@ export const BIO_MAX_LENGTH = 500;
 export const ACCOUNT_DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 export const UNVERIFIED_ACCOUNT_TTL_MS = 24 * 60 * 60 * 1000;
 export const UNVERIFIED_CLAIM_HOLD_MS = 5 * 60 * 1000;
-export const UNVERIFIED_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 export const AVATAR_CONTENT_TYPES: readonly string[] = [
   "image/jpeg",
