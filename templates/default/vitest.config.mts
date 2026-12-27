@@ -10,5 +10,15 @@ export default defineConfig({
       { find: /^@\//, replacement: at("./src/") },
     ],
   },
-  test: { environment: "node", include: ["tests/**/*.test.ts"] },
+  test: {
+    environment: "node",
+    include: ["tests/**/*.test.ts"],
+    server: { deps: { inline: [/convex/] } },
+    env: {
+      CONVEX_SITE_URL: "https://example.convex.site",
+      BETTER_AUTH_SECRET: "nQ8vX2mK7pL4wZ9cR5tY1uB6hJ3fD0sA",
+      EMAIL_FROM: "hi@example.com",
+      REQUIRE_EMAIL_VERIFICATION: "true",
+    },
+  },
 });
