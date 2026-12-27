@@ -314,7 +314,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
         "/email-otp/request-email-change": { window: ONE_MINUTE, max: 3 },
         "/email-otp/change-email": { window: ONE_MINUTE, max: 3 },
         "/list-sessions": { window: ONE_MINUTE, max: 30 },
-        "/get-session": { window: ONE_MINUTE, max: 60 },
+        "/get-session": false,
       },
     },
     plugins: [

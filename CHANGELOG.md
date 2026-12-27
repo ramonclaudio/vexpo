@@ -4,39 +4,61 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
-### Changes
+## [0.8.1] - 2026-12-27
 
-- `npm run check` typechecks the app and the Convex functions, lints and runs the tests in one command. The optional `checks.yml` workflow and this repo's template check run it instead of the four separate steps.
-- Lint rejects direct `localStorage` calls outside `src/lib/storage.ts`, because they leave its in-memory cache stale. Use `createStorage` and `useStore`, or `clearStorage()`.
-- The Convex functions read and write Better Auth's tables through typed helpers in `convex/authAdapter.ts`, so documents come back with their real fields and a misspelled field in a `where` clause fails the typecheck. The raw adapter returns `any`, and each caller had cast it to a guessed shape. Lint rejects `components.betterAuth.adapter` outside that file.
-- `npm run lint` and `npm run check` lint the whole project. `expo lint` on its own only covers `src/`, `app/` and `components/`, so `convex/`, `tests/` and `scripts/` were never linted.
-- `AGENTS.md` no longer contradicts itself. Expo's generic section at the top listed `npx expo start`, `npx expo lint` and `npx tsc --noEmit`, and asked for cross-platform and Android support. It now says the app is iOS only and points to `npm start`, `npm run ios` and `npm run check`, like the vexpo section below it.
-- `npm run drive` drives the development build on the booted simulator, so you or an agent can see a change on screen. `seed` creates or resets a test account on the dev deployment with a generated password kept in `.expo/drive.json`, `sign-in` signs it in with a Maestro flow, and `open /route --shot file.png` opens a deep link and saves a screenshot. It needs Maestro installed.
-- `npm run drive -- sign-in` works on a fresh install of the development build. It connects to the dev server from the dev client's launcher and dismisses the developer menu's intro, and it fails when it ends on the launcher. Before, the launcher's own Home tab made it pass without signing in.
-- Changing your email a second time on the profile screen starts with an empty code field. It kept the code from the previous request, after a cancel or a successful change, and new digits were dropped until you deleted the old ones.
-- New apps install again. `expo-router` 58.1.2 needs `@expo/ui` 58.2.1 and the template only allowed 58.1, so `npm install` stopped with `ERESOLVE` while `create-expo-app` still said the project was ready. The Expo packages are on their current SDK 58 versions, with `expo` on 58.1.5.
-- **Security:** auth stops with "Missing required env var: BETTER_AUTH_SECRET" when a deployment has no secret. Better Auth fell back to its published default without a warning, so anyone could sign a verification link and get into an unverified account. If a deployment ran without one, set it with `npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"`, and again with `--prod`.
-- Bump `convex` to 1.52.0, `convex-helpers` to 0.1.140, `@convex-dev/rate-limiter` to 0.5.0 and `@types/react` to 19.3.4.
-- Bump `better-auth` and `@better-auth/expo` to 1.7.32. `src/lib/auth-client.ts` declares the Convex plugin itself, because importing it from `@convex-dev/better-auth/client/plugins` pulls `node:async_hooks` into the app from 1.7.31 on, and the production bundle fails with "Invalid expression encountered". The bundle is also 6% smaller.
-- Sign-in limits count each address separately, using the one Convex reports for the request. When Better Auth couldn't tell where requests came from, everyone shared one limit, so one person could use up the tries for all.
-- Convex session IDs come from `expo-crypto` instead of `Math.random()`, which Convex falls back to because React Native has no `crypto.getRandomValues`.
-- The app no longer closes a second or two after launch when you are signed in. It signed in to Convex twice while the saved session was being checked, and if the connection opened before the token arrived, the server answered "Base version 1 passed up doesn't match the current version 0" and a Release build closed. A saved session counts as loaded now, so it signs in once. The cause is a bug in Convex's client, [convex-js#197](https://github.com/convex/convex-js/issues/197).
-- `development-builds.yml` takes its fingerprint with `APP_VARIANT=development`, like the builds it looks for. It hashed the store variant before, so it never found an existing build. `pr-preview.yml` sets the Observe environment on its repack job too, because a build profile's `env` only applies to build jobs.
-- `AGENTS.md` follows Expo's current file: agents search the docs with `npx @expo/agent-cli docs:search` first, and the services go by their new names.
-- The App Store checklist has Apple's January 12, 2027 deadline for the new age rating questions, the current screenshot sizes with the iPhone Duo ones needed from April 2027, trader status as a required step, and the Help screen's feedback in the privacy answers.
-- The theme's colors are typed as `ColorValue`. 0.7.0 said so, but a cast to `string` was left.
-- `package.json` lists `esbuild` and `fsevents` under `allowScripts` as not allowed to run install scripts, so npm 12 installs without a warning. Neither needs them.
-- The nightly cleanup of accounts that never verified catches up after a gap. It only looked at sign-ups from the last 8 days, so if it didn't run for that long, older ones were never deleted and kept their usernames. It finds them through a new `by_awaitingVerification` index now.
-- A code request counts as pending for 5 minutes, as long as the code works. It was 10, so an email link could open the code screen with an expired code filled in.
-- `npm test` covers the account lifecycle, the sign-in limits, and what guests and accounts pending deletion can't change, with random inputs against the real Convex functions and Better Auth in memory. It adds `fast-check` and `convex-test` as dev dependencies.
-- The nightly cleanups delete accounts a batch at a time instead of one by one, with 6 Better Auth calls for 50 accounts instead of 400 to 600. On a local Convex backend, 50 unverified accounts took 8.1 seconds and now take 0.18.
-- The app signs in to Convex with the token Better Auth already saved on the phone while that is still valid, so a launch asks the server for one token at most. It asked for two or three. `ConvexReactClient` has `initialAuthTokenReuse` on, which skips the extra refresh right after.
-- Sign-up, change password and reset password refuse a password found in a data breach, using Better Auth's Have I Been Pwned plugin. It sends the first 5 characters of the password's hash. When the service is down, those three stop until it's back.
+New apps install again, and the app no longer closes after launch when you're signed in. Accounts get two-factor, passkeys and a check for leaked passwords. Nothing here is breaking.
+
+### Updating from 0.8.0
+
+1. Set the packages you have to the versions in the template's `package.json`. Add `@better-auth/passkey`, `@expo/app-integrity`, `@simplewebauthn/server` and `expo-better-auth-passkey`, then run `npm install`.
+2. Bring these over together, keeping your own changes:
+   - the whole `convex` folder, `app.config.ts` and `eslint.config.js`
+   - in `src/app`: `_layout.tsx`, `(app)/_layout.tsx`, `(app)/auth/sign-in.tsx`, `(app)/auth/sign-up.tsx`, and `index.tsx`, `passkeys.tsx` and `two-factor.tsx` in `(app)/profile`
+   - in `src/lib`: `app-attest.ts`, `auth-client.ts`, `convex-auth.tsx`, `events.ts`, `otp-requests.ts`, `passkeys.ts` and `two-factor.ts`
+   - `src/hooks/use-passkey-sign-in.ts`, `src/components/auth/two-factor-challenge.tsx` and `src/components/profile/account-actions.tsx`
+3. Make sure every deployment has a `BETTER_AUTH_SECRET`. Auth stops without one now (see Security).
+4. Ship a new build before you publish updates. Passkeys and App Attest add native modules, so the runtime version changed.
+
+### Security
+
+- Auth stops with "Missing required env var: BETTER_AUTH_SECRET" when a deployment has no secret. Better Auth fell back to its published default without a warning, so anyone could sign a verification link and get into an unverified account. If a deployment ran without one, set it with `npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"`, and again with `--prod`. This signs everyone out of that deployment.
+- Convex session IDs come from `expo-crypto`. Convex fell back to `Math.random()`, because React Native has no `crypto.getRandomValues`.
+
+### Fixed
+
+- New apps install again. `expo-router` 58.1.2 needs `@expo/ui` 58.2.1 and the template only allowed 58.1, so `npm install` stopped with `ERESOLVE` while `create-expo-app` still said the project was ready.
+- The app no longer closes a second or two after launch when you're signed in. It signed in to Convex twice while the saved session was being checked, and a Release build closed if the connection opened before the token arrived. The cause is a bug in Convex's client, [convex-js#197](https://github.com/convex/convex-js/issues/197).
+- Sign-in limits count each network address separately. When Better Auth couldn't tell where requests came from, everyone shared one limit, so one person could use up the tries for all.
+- Signing in works on a busy network. Session checks were capped at 60, and the count only started over after a minute without any. Once they ran out, a correct password was accepted but the app stayed on the sign-in screen. Session checks have no limit now.
+- Changing your email a second time starts with an empty code field. It kept the previous code, and new digits were dropped until you deleted it.
+- An email link no longer opens the code screen with an expired code filled in. The app treated a code as pending for 10 minutes, but codes last 5.
+- The nightly cleanup of accounts that never verified catches up after a gap. It only looked at the last 8 days of sign-ups, so older ones could stay forever and keep their usernames.
+- `development-builds.yml` finds existing builds. It took its fingerprint from the store variant, so it never matched one. `pr-preview.yml` tags repacked builds with the preview Observe environment.
+
+### Added
+
+- Two-factor sign-in for accounts with a password, with an authenticator app and backup codes, under Profile. Email codes, Apple and passkeys sign in without a second step. A guest who signs in to one of these accounts stays a guest until the code is right, and their bio and photo come along.
+- Passkeys. Sign in with one, and add or remove them under Profile. The backend offers them when `APPLE_TEAM_ID` and `APP_BUNDLE_ID` are set. A passkey belongs to your Convex site's domain, so pick a custom domain before you launch. The Better Auth component moved into `convex/betterAuth` to add their table, and existing accounts stay.
+- Sign-up, change password and reset password refuse a password found in a data breach, using Better Auth's Have I Been Pwned plugin. It sends the first 5 characters of the password's hash, never the password. When the service is down, those three stop until it's back.
 - The sign-in screen says how you signed in last time on this phone.
-- Two-factor sign-in for accounts with a password, with an authenticator app and backup codes, under Profile. A guest who signs in to one keeps their guest session until the code is right, and their bio and photo come along.
-- Passkeys: sign in with one, and add or remove them under Profile. The Better Auth component moved into `convex/betterAuth` to add their table, under the same name, so existing accounts stay. This adds a native module, so make a new build.
-- App Attest, off by default. With `APP_ATTEST` set on the backend, sign-in, sign-up and email code requests must come from your app on a real Apple device. This adds a native module, so make a new build.
-- When someone proves they own an email that another person signed up with, that person's two-factor and passkeys are removed along with their password.
+- App Attest, off by default. With `APP_ATTEST` set on the backend, sign-in, sign-up and email code requests must come from your app on a real Apple device. The simulator can't sign in while it's on.
+- Verifying an email removes any two-factor and passkeys added by someone who signed up with it first, along with their password.
+- `npm run check` typechecks the app and the Convex functions, lints the whole project and runs the tests. `checks.yml` runs it too.
+- `npm run drive` lets you or an agent see a change on the booted simulator. `seed` creates a test account on your dev deployment, `sign-in` signs it in, and `open /settings --shot settings.png` opens a screen and saves a screenshot. It needs [Maestro](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli).
+- `npm test` covers the account lifecycle, two-factor, passkeys, App Attest, the sign-in limits, and what guests and accounts pending deletion can't change. It runs the real Convex functions and Better Auth in memory with random inputs, using `convex-test` and `fast-check`.
+
+### Changed
+
+- A launch asks the server for one Convex token at most, down from two or three. The app uses the one Better Auth already saved on the phone while it's still valid.
+- The nightly cleanups delete accounts in batches. On a local Convex backend, 50 unverified accounts take 0.18 seconds instead of 8.1.
+- The Convex functions use Better Auth's tables through typed helpers in `convex/authAdapter.ts`, so a misspelled field fails the typecheck.
+- Lint covers `convex/`, `tests/` and `scripts/` too. It rejects `components.betterAuth.adapter` outside `convex/authAdapter.ts`, and `localStorage` outside `src/lib/storage.ts`.
+- `better-auth` and `@better-auth/expo` are on 1.7.32. `src/lib/auth-client.ts` declares the Convex plugin itself, because importing it breaks the production bundle from 1.7.31 on. The bundle is 6% smaller.
+- `expo` is on 58.1.5 with the current SDK 58 packages, `convex` on 1.52.0, `convex-helpers` on 0.1.140 and `@convex-dev/rate-limiter` on 0.5.0.
+- `AGENTS.md` follows Expo's current file and no longer contradicts itself about commands and platforms.
+- The App Store checklist has Apple's January 12, 2027 deadline for the new age rating questions, the current screenshot sizes, and trader status as a required step.
+- The theme's colors are typed as `ColorValue`. 0.7.0 said so, but a cast to `string` was left.
+- `package.json` blocks the install scripts of `esbuild` and `fsevents` through `allowScripts`, so npm 12 doesn't warn about them. Neither needs them.
 
 ## [0.8.0] - 2026-12-13
 
@@ -729,7 +751,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/ramonclaudio/vexpo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ramonclaudio/vexpo/releases/tag/v0.6.0

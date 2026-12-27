@@ -756,3 +756,11 @@ test("sign-in limits: one phone using up its tries doesn't block another", async
   expect(await tryFrom("203.0.113.7")).toBe(429);
   expect(await tryFrom("198.51.100.4")).not.toBe(429);
 });
+
+test("sign-in limits: many phones on one network can all check their session", async () => {
+  const t = backend().withRequestMetadata({ ip: "203.0.113.7" });
+  for (let i = 0; i < 150; i++) {
+    const { status } = await t.fetch("/api/auth/get-session", { headers: { origin: SITE } });
+    expect(status, `check ${i + 1}`).toBe(200);
+  }
+});

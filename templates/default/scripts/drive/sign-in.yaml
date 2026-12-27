@@ -43,13 +43,11 @@ name: Sign in the drive account
     commands:
       - tapOn: 'Email address'
       - inputText: ${DRIVE_EMAIL}
-      - tapOn:
-          text: 'Password'
-          index: 1
+      - pressKey: Enter
       - inputText: ${DRIVE_PASSWORD}
       - pressKey: Enter
       - extendedWaitUntil:
-          visible: 'Skip|Home'
+          visible: 'Skip|Home|Not Now'
           timeout: 30000
       - extendedWaitUntil:
           visible: 'Not Now'
