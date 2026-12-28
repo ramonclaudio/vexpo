@@ -2,35 +2,17 @@ import { startTransition, useActionState, useEffect, useRef, useState } from "re
 import type { ColorValue } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useQuery } from "convex/react";
+import { HStack, Text, Image, useNativeState, type TextFieldRef } from "@expo/ui/swift-ui";
 import {
-  Host,
-  ScrollView,
-  VStack,
-  HStack,
-  Text,
-  Image,
-  useNativeState,
-  type TextFieldRef,
-} from "@expo/ui/swift-ui";
-import {
-  autocorrectionDisabled,
   foregroundStyle,
-  defaultScrollAnchorForRole,
   disabled,
-  keyboardType,
   submitLabel,
   textContentType,
   textInputAutocapitalization,
-  padding,
-  scrollDismissesKeyboard,
-  accessibilityAddTraits,
   accessibilityHidden,
   accessibilityLabel,
   accessibilityHint,
   id,
-  scrollPosition,
-  scrollTargetLayout,
-  lineLimit,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
@@ -41,11 +23,9 @@ import {
   isReservedUsername,
   isValidUsernameFormat,
 } from "@/convex/constants";
-import { scheduleOnRN } from "react-native-worklets";
 
 import { authClient } from "@/lib/auth-client";
 import { holdClaimPassword, releaseClaimPassword } from "@/lib/claim-password";
-import { maskUsername } from "@/lib/masks";
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { OtpVerification } from "@/components/auth/otp-verification";
@@ -68,6 +48,8 @@ import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useGuestSignIn } from "@/hooks/use-guest-sign-in";
 import { AppleButton } from "@/components/auth/apple-button";
 import { LabeledField } from "@/components/ui/labeled-field";
+import { Page, PageTitle } from "@/components/ui/page";
+import { EmailField, UsernameField } from "@/components/auth/fields";
 
 type SignUpState = { error?: string };
 const initialState: SignUpState = {};
@@ -168,7 +150,6 @@ function UsernameStatusRow({ status }: { status: UsernameStatus | null }) {
 }
 
 export default function SignUpScreen() {
-  const dfont = useDynamicFont();
   const nameFieldState = useNativeState("");
   const [name, setName] = useState("");
   const [prefilledName, setPrefilledName] = useState("");
@@ -310,161 +291,108 @@ export default function SignUpScreen() {
   }
 
   return (
-    <Host
+    <Page
       alignment="center"
-      seedColor={Colors.primary}
-      style={{ flex: 1, backgroundColor: Colors.background }}
+      scrollTo={[activeField, { anchor: "top" }]}
+      footer={
+        <DiscardChangesDialog
+          message="You have unsaved input that will be lost."
+          pendingNavAction={pendingNavAction}
+          onDiscard={discard}
+          onDismiss={dismiss}
+        />
+      }
     >
-      <ScrollView
-        modifiers={[
-          scrollDismissesKeyboard("interactively"),
-          scrollPosition(activeField, { anchor: "top" }),
-          defaultScrollAnchorForRole("center", "sizeChanges"),
-        ]}
-      >
-        <VStack
-          spacing={20}
-          alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 }), scrollTargetLayout()]}
-        >
-          <BrandIcon />
+      <BrandIcon />
+      <PageTitle subtitle={subtitle} reserveLines>
+        Create your account
+      </PageTitle>
 
-          <VStack spacing={6} alignment="leading">
-            <Text
-              modifiers={[
-                dfont({ size: 28, weight: "bold" }),
-                accessibilityAddTraits(["isHeader"]),
-              ]}
-            >
-              Create your account
-            </Text>
-            <Text
-              modifiers={[
-                dfont({ size: 16 }),
-                foregroundStyle(Colors.mutedForeground),
-                lineLimit({ min: 2, max: 10 }),
-              ]}
-            >
-              {subtitle}
-            </Text>
-          </VStack>
+      <AuthModeToggle key={dismissals} current="sign-up" />
 
-          <AuthModeToggle key={dismissals} current="sign-up" />
+      {error && <ErrorText>{error}</ErrorText>}
 
-          {error && <ErrorText>{error}</ErrorText>}
+      <LabeledField label="Name" modifiers={[id("field-name")]}>
+        <CapsuleTextField
+          text={nameFieldState}
+          placeholder="Your name"
+          onTextChange={setName}
+          onSubmit={() => usernameRef.current?.focus()}
+          modifiers={[
+            textInputAutocapitalization("words"),
+            textContentType("name"),
+            disabled(isLoading),
+            submitLabel("next"),
+            accessibilityLabel("Full name"),
+            accessibilityHint("Enter the display name for your account"),
+          ]}
+        />
+      </LabeledField>
 
-          <LabeledField label="Name" modifiers={[id("field-name")]}>
-            <CapsuleTextField
-              text={nameFieldState}
-              placeholder="Your name"
-              onTextChange={setName}
-              onSubmit={() => usernameRef.current?.focus()}
-              modifiers={[
-                textInputAutocapitalization("words"),
-                textContentType("name"),
-                disabled(isLoading),
-                submitLabel("next"),
-                accessibilityLabel("Full name"),
-                accessibilityHint("Enter the display name for your account"),
-              ]}
-            />
-          </LabeledField>
+      <LabeledField label="Username (optional)" modifiers={[id("field-username")]}>
+        <UsernameField
+          ref={usernameRef}
+          text={usernameState}
+          onChange={setUsername}
+          onSubmit={() => emailRef.current?.focus()}
+          hint="Choose a unique handle, 3 to 30 characters"
+          disabled={isLoading}
+        />
+        <UsernameStatusRow status={usernameStatus} />
+      </LabeledField>
 
-          <LabeledField label="Username (optional)" modifiers={[id("field-username")]}>
-            <CapsuleTextField
-              ref={usernameRef}
-              text={usernameState}
-              placeholder="johndoe"
-              onTextChange={(text) => {
-                "worklet";
-                const next = maskUsername(text);
-                usernameState.set(next);
-                scheduleOnRN(setUsername, next);
-              }}
-              onSubmit={() => emailRef.current?.focus()}
-              modifiers={[
-                keyboardType("ascii-capable"),
-                autocorrectionDisabled(),
-                textInputAutocapitalization("never"),
-                textContentType("username"),
-                disabled(isLoading),
-                submitLabel("next"),
-                accessibilityLabel("Username"),
-                accessibilityHint("Choose a unique handle, 3 to 30 characters"),
-              ]}
-            />
-            <UsernameStatusRow status={usernameStatus} />
-          </LabeledField>
+      <LabeledField label="Email" modifiers={[id("field-email")]}>
+        <EmailField
+          ref={emailRef}
+          text={emailFieldState}
+          onTextChange={setEmail}
+          onSubmit={() => passwordRef.current?.focus()}
+          contentType="emailAddress"
+          hint="Enter the email address you want to use for your account"
+          disabled={isLoading}
+        />
+      </LabeledField>
 
-          <LabeledField label="Email" modifiers={[id("field-email")]}>
-            <CapsuleTextField
-              ref={emailRef}
-              text={emailFieldState}
-              placeholder="you@example.com"
-              onTextChange={setEmail}
-              onSubmit={() => passwordRef.current?.focus()}
-              modifiers={[
-                keyboardType("email-address"),
-                autocorrectionDisabled(),
-                textInputAutocapitalization("never"),
-                textContentType("emailAddress"),
-                disabled(isLoading),
-                submitLabel("next"),
-                accessibilityLabel("Email address"),
-                accessibilityHint("Enter the email address you want to use for your account"),
-              ]}
-            />
-          </LabeledField>
+      <LabeledField label="Password" modifiers={[id("field-password")]}>
+        <PasswordField
+          ref={passwordRef}
+          onTextChange={setPassword}
+          onSubmit={() => start("sign-up", signUp)}
+          contentType="newPassword"
+          disabled={isLoading}
+          accessibilityLabel="Password"
+          accessibilityHint={`Choose a password with at least ${PASSWORD_MIN_LENGTH} characters`}
+        />
+        <HelperText>{`At least ${PASSWORD_MIN_LENGTH} characters.`}</HelperText>
+      </LabeledField>
 
-          <LabeledField label="Password" modifiers={[id("field-password")]}>
-            <PasswordField
-              ref={passwordRef}
-              onTextChange={setPassword}
-              onSubmit={() => start("sign-up", signUp)}
-              contentType="newPassword"
-              disabled={isLoading}
-              accessibilityLabel="Password"
-              accessibilityHint={`Choose a password with at least ${PASSWORD_MIN_LENGTH} characters`}
-            />
-            <HelperText>{`At least ${PASSWORD_MIN_LENGTH} characters.`}</HelperText>
-          </LabeledField>
-
-          <ProminentButton
-            label={isPending ? "Creating account..." : "Create account"}
-            onPress={() => start("sign-up", signUp)}
-            disabled={isLoading}
-          />
-
-          {showApple && (
-            <AppleButton
-              type={AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP}
-              onPress={() => start("apple", apple.signIn)}
-              disabled={isLoading}
-            />
-          )}
-
-          <GuestOptions
-            screen="sign-up"
-            showGuest={showGuest}
-            isGuest={isGuest}
-            isLoading={isLoading}
-            guest={{
-              ...guest,
-              signIn: () => {
-                setLastAction("guest");
-                guest.signIn();
-              },
-            }}
-          />
-        </VStack>
-      </ScrollView>
-
-      <DiscardChangesDialog
-        message="You have unsaved input that will be lost."
-        pendingNavAction={pendingNavAction}
-        onDiscard={discard}
-        onDismiss={dismiss}
+      <ProminentButton
+        label={isPending ? "Creating account..." : "Create account"}
+        onPress={() => start("sign-up", signUp)}
+        disabled={isLoading}
       />
-    </Host>
+
+      {showApple && (
+        <AppleButton
+          type={AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP}
+          onPress={() => start("apple", apple.signIn)}
+          disabled={isLoading}
+        />
+      )}
+
+      <GuestOptions
+        screen="sign-up"
+        showGuest={showGuest}
+        isGuest={isGuest}
+        isLoading={isLoading}
+        guest={{
+          ...guest,
+          signIn: () => {
+            setLastAction("guest");
+            guest.signIn();
+          },
+        }}
+      />
+    </Page>
   );
 }

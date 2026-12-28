@@ -1,45 +1,20 @@
-import { startTransition, useActionState, useEffect, useState } from "react";
-import { useQuery } from "convex/react";
+import { startTransition, useActionState, useState } from "react";
 import { useNavigation, useRouter } from "expo-router";
-
-import { api } from "@/convex/_generated/api";
-import { Host, ScrollView, VStack, Text } from "@expo/ui/swift-ui";
-import {
-  autocorrectionDisabled,
-  foregroundStyle,
-  disabled,
-  keyboardType,
-  onSubmit,
-  submitLabel,
-  textContentType,
-  textInputAutocapitalization,
-  padding,
-  frame,
-  scrollDismissesKeyboard,
-  accessibilityAddTraits,
-  accessibilityLabel,
-  accessibilityHint,
-} from "@expo/ui/swift-ui/modifiers";
-import { useDynamicFont } from "@/lib/dynamic-font";
 
 import { authClient } from "@/lib/auth-client";
 import { firstError, forgotPasswordSchema } from "@/lib/schemas";
 import BrandIcon from "@/components/ui/brand-icon";
-import { CapsuleTextField } from "@/components/ui/capsule-text-field";
-import { PlainButton, ProminentButton } from "@/components/ui/capsule-button";
+import { CenteredPlainButton, ProminentButton } from "@/components/ui/capsule-button";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { ErrorText } from "@/components/ui/status-text";
-import { announce } from "@/lib/a11y";
 import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
 import { recordOtpRequest } from "@/lib/otp-requests";
-import { Colors } from "@/constants/theme";
+import { Page, PageTitle } from "@/components/ui/page";
+import { EmailField } from "@/components/auth/fields";
+import { useRequireEmailFeatures } from "@/hooks/use-require-email-features";
 
 type ForgotState = { error?: string };
 const initialState: ForgotState = {};
-
-const RESET_UNAVAILABLE = __DEV__
-  ? "Password reset is unavailable until email verification is set up. See the Resend setup in the README."
-  : "Password reset isn't available.";
 
 async function sendResetCode(email: string): Promise<ForgotState> {
   try {
@@ -59,16 +34,8 @@ async function sendResetCode(email: string): Promise<ForgotState> {
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const dfont = useDynamicFont();
   const [email, setEmail] = useState("");
-  const providers = useQuery(api.auth.getEnabledProviders);
-
-  useEffect(() => {
-    if (providers !== undefined && providers.emailFeatures === false) {
-      announce(RESET_UNAVAILABLE);
-      router.replace("/auth/sign-in");
-    }
-  }, [providers, router]);
+  useRequireEmailFeatures();
 
   const [state, submit, isPending] = useActionState<ForgotState, void>(async () => {
     const parsed = forgotPasswordSchema.safeParse({ email });
@@ -84,64 +51,34 @@ export default function ForgotPasswordScreen() {
   }, initialState);
 
   return (
-    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView modifiers={[scrollDismissesKeyboard("interactively")]}>
-        <VStack
-          spacing={20}
-          alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 })]}
-        >
-          <BrandIcon />
+    <Page anchored={false}>
+      <BrandIcon />
+      <PageTitle subtitle="Enter your email and we'll send you a 6‑digit code.">
+        Reset your password
+      </PageTitle>
 
-          <VStack spacing={6} alignment="leading">
-            <Text
-              modifiers={[
-                dfont({ size: 28, weight: "bold" }),
-                accessibilityAddTraits(["isHeader"]),
-              ]}
-            >
-              Reset your password
-            </Text>
-            <Text modifiers={[dfont({ size: 16 }), foregroundStyle(Colors.mutedForeground)]}>
-              Enter your email and we&apos;ll send you a 6‑digit code.
-            </Text>
-          </VStack>
+      {state.error && <ErrorText>{state.error}</ErrorText>}
 
-          {state.error && <ErrorText>{state.error}</ErrorText>}
+      <LabeledField label="Email">
+        <EmailField
+          onTextChange={setEmail}
+          onSubmit={() => startTransition(() => submit())}
+          submit="send"
+          disabled={isPending}
+        />
+      </LabeledField>
 
-          <LabeledField label="Email">
-            <CapsuleTextField
-              placeholder="you@example.com"
-              onTextChange={setEmail}
-              modifiers={[
-                keyboardType("email-address"),
-                autocorrectionDisabled(),
-                textInputAutocapitalization("never"),
-                textContentType("username"),
-                onSubmit(() => startTransition(() => submit())),
-                disabled(isPending),
-                submitLabel("send"),
-                accessibilityLabel("Email address"),
-                accessibilityHint("Enter the email address for your account"),
-              ]}
-            />
-          </LabeledField>
+      <ProminentButton
+        label={isPending ? "Sending..." : "Send reset code"}
+        onPress={() => startTransition(() => submit())}
+        disabled={isPending}
+      />
 
-          <ProminentButton
-            label={isPending ? "Sending..." : "Send reset code"}
-            onPress={() => startTransition(() => submit())}
-            disabled={isPending}
-          />
-
-          <VStack alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
-            <PlainButton
-              label="Back to sign in"
-              onPress={() => router.back()}
-              disabled={isPending}
-            />
-          </VStack>
-        </VStack>
-      </ScrollView>
-    </Host>
+      <CenteredPlainButton
+        label="Back to sign in"
+        onPress={() => router.back()}
+        disabled={isPending}
+      />
+    </Page>
   );
 }

@@ -1,4 +1,5 @@
-import { Button, Text } from "@expo/ui/swift-ui";
+import { type ComponentProps } from "react";
+import { Button, Text, VStack } from "@expo/ui/swift-ui";
 import {
   accessibilityInputLabels,
   background,
@@ -110,3 +111,9 @@ export function PlainButton({
     />
   );
 }
+
+export const CenteredPlainButton = (props: ComponentProps<typeof PlainButton>) => (
+  <VStack alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
+    <PlainButton {...props} />
+  </VStack>
+);
