@@ -2,13 +2,10 @@ import { Appearance, useColorScheme as useRNColorScheme } from "react-native";
 
 import { createStorage, isOneOf, useStore } from "@/lib/storage";
 
-type ThemeMode = "light" | "dark" | "system";
+const THEME_MODES = ["light", "dark", "system"] as const;
+type ThemeMode = (typeof THEME_MODES)[number];
 
-const store = createStorage<ThemeMode>(
-  "pref.theme.mode",
-  "system",
-  isOneOf("light", "dark", "system"),
-);
+const store = createStorage<ThemeMode>("pref.theme.mode", "system", isOneOf(...THEME_MODES));
 
 function applyToWindow(mode: ThemeMode) {
   Appearance.setColorScheme(mode === "system" ? "auto" : mode);

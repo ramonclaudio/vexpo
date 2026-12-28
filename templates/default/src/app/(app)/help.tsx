@@ -31,7 +31,7 @@ import { useDynamicFont } from "@/lib/dynamic-font";
 import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { HelperText } from "@/components/ui/helper-text";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { SegmentedToggle, type SegmentedOption } from "@/components/ui/segmented-toggle";
 import { SectionLabel } from "@/components/ui/section-label";
 import { TouchTarget } from "@/constants/layout";
 
@@ -89,7 +89,7 @@ const FAQ_ITEMS = [
 
 type Rating = "none" | "1" | "2" | "3" | "4" | "5";
 
-const RATING_OPTIONS: { value: Rating; label: string }[] = [
+const RATING_OPTIONS: SegmentedOption<Rating>[] = [
   { value: "none", label: "None" },
   { value: "1", label: "1" },
   { value: "2", label: "2" },

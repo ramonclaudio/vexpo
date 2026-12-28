@@ -20,7 +20,7 @@ import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { authClient } from "@/lib/auth-client";
 import { refreshConvexAuth } from "@/lib/convex-auth";
 import { useDynamicFont } from "@/lib/dynamic-font";
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { setupKey, twoFactorError } from "@/lib/two-factor";
 
 type Step =
@@ -29,7 +29,6 @@ type Step =
   | { kind: "codes"; backupCodes: string[] };
 
 type Action = "enable" | "verify" | "newCodes" | "disable";
-type FormState = { error?: string };
 
 export default function TwoFactorScreen() {
   const router = useRouter();

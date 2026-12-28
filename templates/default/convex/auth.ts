@@ -8,6 +8,7 @@ import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { anonymous, emailOTP, haveIBeenPwned, twoFactor, username } from "better-auth/plugins";
+import { doc } from "convex-helpers/validators";
 import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
@@ -23,7 +24,7 @@ import {
   removeUnprovenSignInMethods,
   settleUnprovenPassword,
 } from "./claimProof";
-import type { ClaimProof } from "./claimProof";
+import type { ClaimProof, HookCtx } from "./claimProof";
 import {
   CLIENT_IP_HEADER,
   GUEST_NAME,
@@ -39,6 +40,7 @@ import {
 import { sendAuthOTP, sendExistingAccountNotice } from "./email";
 import { env } from "./env";
 import { keepGuestDuringTwoFactor } from "./guestTwoFactor";
+import schema from "./schema";
 
 const ONE_MINUTE = 60;
 const ONE_HOUR = 60 * ONE_MINUTE;
@@ -114,8 +116,6 @@ async function flagsFor(ctx: GenericCtx<DataModel>, authId: string): Promise<Acc
   return await ctx.runQuery(internal.auth.accountFlags, { authId });
 }
 
-type HookCtx = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
-
 function bearerSessionToken(hookCtx: HookCtx): string | undefined {
   const header = hookCtx.headers?.get("authorization");
   if (!header || header.slice(0, 7).toLowerCase() !== "bearer ") return undefined;
@@ -167,19 +167,6 @@ function requestsPasswordResetCode(path: string, body: unknown): boolean {
   );
 }
 
-export type AuthUser = Doc<"users"> & {
-  authUserId: string;
-  isAnonymous: boolean;
-  email: string;
-  name: string;
-  emailVerified: boolean;
-  image: string | null;
-  username: string | null;
-  displayUsername: string | null;
-  avatarUrl: string | null;
-  hasUploadedAvatar: boolean;
-};
-
 export const authComponent = createClient<DataModel, typeof authSchema>(components.betterAuth, {
   local: { schema: authSchema },
   authFunctions,
@@ -187,7 +174,7 @@ export const authComponent = createClient<DataModel, typeof authSchema>(componen
     user: {
       onCreate: async (ctx, authUser) => {
         const now = Date.now();
-        const isAnonymous = !!(authUser as { isAnonymous?: boolean | null }).isAnonymous;
+        const isAnonymous = !!authUser.isAnonymous;
         await ctx.db.insert("users", {
           authId: authUser._id,
           createdAt: now,
@@ -378,13 +365,13 @@ export async function safeGetAuthenticatedUser(
   return {
     ...user,
     authUserId: authUser._id,
-    isAnonymous: !!(authUser as { isAnonymous?: boolean | null }).isAnonymous,
+    isAnonymous: !!authUser.isAnonymous,
     email: authUser.email,
     name: authUser.name,
     emailVerified: authUser.emailVerified,
     image: authUser.image ?? null,
-    username: (authUser as { username?: string | null }).username ?? null,
-    displayUsername: (authUser as { displayUsername?: string | null }).displayUsername ?? null,
+    username: authUser.username ?? null,
+    displayUsername: authUser.displayUsername ?? null,
     avatarUrl,
     hasUploadedAvatar,
   };
@@ -396,17 +383,7 @@ export async function requireAuthenticatedUser(ctx: QueryCtx | MutationCtx): Pro
   return user;
 }
 
-export const authUserValidator = v.object({
-  _id: v.id("users"),
-  _creationTime: v.number(),
-  authId: v.string(),
-  bio: v.optional(v.string()),
-  avatar: v.optional(v.id("_storage")),
-  createdAt: v.number(),
-  updatedAt: v.number(),
-  deletedAt: v.optional(v.number()),
-  guestSince: v.optional(v.number()),
-  awaitingVerification: v.optional(v.boolean()),
+export const authUserValidator = doc(schema, "users").extend({
   authUserId: v.string(),
   isAnonymous: v.boolean(),
   email: v.string(),
@@ -418,6 +395,7 @@ export const authUserValidator = v.object({
   avatarUrl: v.union(v.string(), v.null()),
   hasUploadedAvatar: v.boolean(),
 });
+export type AuthUser = typeof authUserValidator.type;
 
 export const hasPassword = query({
   args: {},

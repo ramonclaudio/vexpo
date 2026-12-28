@@ -13,12 +13,12 @@ import { LoadingScreen } from "@/components/ui/loading-screen";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { changePasswordSchema, firstError } from "@/lib/schemas";
 import { Page, PageTitle } from "@/components/ui/page";
 import { AccountField, NewPasswordFields } from "@/components/auth/fields";
 
-type ChangePasswordState = { error?: string; ok?: boolean };
+type ChangePasswordState = FormState & { ok?: boolean };
 const initialState: ChangePasswordState = {};
 
 async function changePassword(current: string, next: string): Promise<ChangePasswordState> {

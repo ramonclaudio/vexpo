@@ -20,7 +20,7 @@ import { maskOtp, maskUsername } from "@/lib/masks";
 import { otpErrorInfo } from "@/lib/otp-errors";
 import { recordOtpRequest, wasOtpRequested } from "@/lib/otp-requests";
 import { signUpSchema } from "@/lib/schemas";
-import { clearStorage, createStorage } from "@/lib/storage";
+import { clearStorage, createStorage, isBoolean } from "@/lib/storage";
 
 const links = vi.hoisted(() => ({
   parse(url: string) {
@@ -94,13 +94,12 @@ test("storage: the cache always equals the database", async () => {
     value: fc.boolean(),
     junk: text,
   });
-  const isBool = (v: unknown): v is boolean => typeof v === "boolean";
   await fc.assert(
     fc.property(fc.array(stored, { maxLength: 30 }), (ops) => {
       clearStorage();
       const open = () => ({
-        a: createStorage("a", false, isBool),
-        b: createStorage("b", false, isBool),
+        a: createStorage("a", false, isBoolean),
+        b: createStorage("b", false, isBoolean),
       });
       let stores = open();
       const model: Record<string, boolean> = { a: false, b: false };

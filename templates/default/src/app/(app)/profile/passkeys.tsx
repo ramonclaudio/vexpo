@@ -22,11 +22,9 @@ import { Colors } from "@/constants/theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { authClient } from "@/lib/auth-client";
 import { useDynamicFont } from "@/lib/dynamic-font";
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { haptics } from "@/lib/haptics";
 import { passkeyError } from "@/lib/passkeys";
-
-type FormState = { error?: string };
 
 async function changePasskeys(removeId: string | null): Promise<FormState> {
   try {

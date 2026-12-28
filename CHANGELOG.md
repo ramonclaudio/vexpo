@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+### Fixed
+
+- Adding a field to the `users` table no longer breaks the profile query. The query's return type now comes from the table, so you only add the field once.
+
 ## [0.8.1] - 2026-12-27
 
 New apps install again, and the app no longer closes after launch when you're signed in. Accounts get two-factor, passkeys and a check for leaked passwords. Nothing here is breaking.

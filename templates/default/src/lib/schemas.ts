@@ -69,6 +69,7 @@ export const signUpSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
 });
+export type SignUpInput = z.infer<typeof signUpSchema>;
 
 export const forgotPasswordSchema = z.object({
   email: emailSchema,
@@ -103,26 +104,18 @@ export const profileUpdateSchema = z.object({
   email: emailSchema,
 });
 
-export const profileUpdateOptionalUsernameSchema = z.object({
-  name: nameSchema,
+export const profileUpdateOptionalUsernameSchema = profileUpdateSchema.extend({
   username: optionalUsernameSchema,
-  email: emailSchema,
 });
 
-export const guestProfileSchema = z.object({
-  name: nameSchema,
-});
+export const guestProfileSchema = profileUpdateSchema.pick({ name: true });
 
-export function firstError(
-  result: { success: false; error: z.ZodError } | { success: true; data: unknown },
-): string | null {
+export function firstError(result: z.ZodSafeParseResult<unknown>): string | null {
   if (result.success) return null;
   return result.error.issues[0]?.message ?? "Invalid input";
 }
 
-export function firstErrorField(
-  result: { success: false; error: z.ZodError } | { success: true; data: unknown },
-): string | null {
+export function firstErrorField(result: z.ZodSafeParseResult<unknown>): string | null {
   if (result.success) return null;
   const first = result.error.issues[0]?.path[0];
   return typeof first === "string" ? first : null;

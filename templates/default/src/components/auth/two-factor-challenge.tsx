@@ -28,18 +28,17 @@ import { useAuthStatus } from "@/hooks/use-auth-status";
 import { authClient } from "@/lib/auth-client";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { logSignIn, type AuthMethod } from "@/lib/events";
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { twoFactorError } from "@/lib/two-factor";
 
-type ChallengeState = { error?: string };
-const initialState: ChallengeState = {};
+const initialState: FormState = {};
 
 async function verify(
   code: string,
   isBackup: boolean,
   method: AuthMethod,
   wasGuest: boolean,
-): Promise<ChallengeState> {
+): Promise<FormState> {
   try {
     const response = isBackup
       ? await authClient.twoFactor.verifyBackupCode({ code })
@@ -63,7 +62,7 @@ export function TwoFactorChallenge({ method, onBack }: { method: AuthMethod; onB
   const code = isBackup ? backupCode.trim() : totp;
   const isComplete = isBackup ? code.length > 0 : code.length === 6;
 
-  const [state, submit, isPending] = useActionState<ChallengeState, void>(
+  const [state, submit, isPending] = useActionState<FormState, void>(
     () => verify(code, isBackup, method, isGuest),
     initialState,
   );

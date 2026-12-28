@@ -16,6 +16,7 @@ import type { AuthDoc, AuthWhere } from "./authAdapter";
 import {
   ACCOUNT_DELETION_GRACE_MS,
   BIO_MAX_LENGTH,
+  OTP_REQUEST_TYPES,
   UNVERIFIED_ACCOUNT_TTL_MS,
   UNVERIFIED_CLAIM_HOLD_MS,
 } from "./constants";
@@ -137,8 +138,8 @@ async function mergeProfile(
   guest: UserDoc,
   target: UserDoc,
   now: number,
-): Promise<{ bio?: string; avatar?: Id<"_storage">; updatedAt: number }> {
-  const patch: { bio?: string; avatar?: Id<"_storage">; updatedAt: number } = { updatedAt: now };
+) {
+  const patch: Pick<UserDoc, "bio" | "avatar" | "updatedAt"> = { updatedAt: now };
   if (guest.bio !== undefined && target.bio === undefined) patch.bio = guest.bio;
   if (guest.avatar !== undefined && target.avatar === undefined) {
     patch.avatar = guest.avatar;
@@ -342,8 +343,6 @@ export const hardDeleteExpired = internalMutation({
   },
 });
 
-const OTP_TYPES = ["sign-in", "email-verification", "forget-password"];
-
 async function purgeUsers(ctx: MutationCtx, users: UserDoc[], known: Known = {}): Promise<void> {
   if (users.length === 0) return;
   const ids = users.map((user) => user.authId);
@@ -372,7 +371,7 @@ async function purgeUsers(ctx: MutationCtx, users: UserDoc[], known: Known = {})
   }
   const codes = authUsers
     .filter((authUser) => doomed.has(authUser._id) && authUser.email)
-    .flatMap(({ email }) => OTP_TYPES.map((type) => `${type}-otp-${email}`));
+    .flatMap(({ email }) => OTP_REQUEST_TYPES.map((type) => `${type}-otp-${email}`));
   if (codes.length > 0) {
     await deleteAuthDocs(ctx, "verification", [
       { field: "identifier", operator: "in", value: codes },

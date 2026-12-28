@@ -1,5 +1,6 @@
 import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
+import type { FunctionArgs } from "convex/server";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -44,7 +45,7 @@ afterEach(() => {
 });
 
 type Row = Record<string, unknown> & { _id: string };
-const rows = (t: Backend, model: "user" | "session" | "account" | "verification" | "rateLimit" | "twoFactor" | "passkey") =>
+const rows = (t: Backend, model: FunctionArgs<typeof auth.findMany>["model"]) =>
   t.run(
     async (ctx) =>
       (

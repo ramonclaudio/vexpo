@@ -33,6 +33,7 @@ import {
   tabViewStyle,
   dynamicTypeSize,
 } from "@expo/ui/swift-ui/modifiers";
+import type { SFSymbol } from "sf-symbols-typescript";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { ButtonTokens, TouchTarget } from "@/constants/layout";
 import { DynamicType, Duration, toSeconds } from "@/constants/ui";
@@ -45,14 +46,10 @@ import { Colors } from "@/constants/theme";
 import { useOnboarding } from "@/hooks/use-onboarding";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
-type WelcomeStep =
-  | { id: string; brand: true; title: string; subtitle: string }
-  | {
-      id: string;
-      icon: "hammer.fill" | "checkmark.circle.fill";
-      title: string;
-      subtitle: string;
-    };
+type WelcomeStep = { id: string; title: string; subtitle: string } & (
+  | { brand: true }
+  | { icon: SFSymbol }
+);
 
 const STEPS: readonly WelcomeStep[] = [
   { id: "welcome", brand: true, title: "Welcome", subtitle: "Your new app starts here." },
@@ -68,7 +65,7 @@ const STEPS: readonly WelcomeStep[] = [
     title: "Ready to go",
     subtitle: "The rest is yours to build.",
   },
-] as const;
+];
 
 export default function WelcomeScreen() {
   const router = useRouter();

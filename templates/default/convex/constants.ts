@@ -32,6 +32,9 @@ export const APP_LINK_PATHS = [
 
 export type AppLinkPath = (typeof APP_LINK_PATHS)[number];
 
+export const OTP_REQUEST_TYPES = ["sign-in", "email-verification", "forget-password"] as const;
+export type OtpRequestType = (typeof OTP_REQUEST_TYPES)[number];
+
 export const USERNAME_FORMAT_REGEX = /^[a-zA-Z0-9_.]+$/;
 
 const RESERVED_USERNAMES = [

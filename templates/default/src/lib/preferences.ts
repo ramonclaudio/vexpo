@@ -1,12 +1,13 @@
 import { createStorage, isBoolean, isOneOf, useStore } from "@/lib/storage";
 
-type ReduceMotionPref = "system" | "always" | "never";
+const REDUCE_MOTION_PREFS = ["system", "always", "never"] as const;
+type ReduceMotionPref = (typeof REDUCE_MOTION_PREFS)[number];
 
 export const hapticsStore = createStorage("pref.hapticsEnabled", true, isBoolean);
 const reduceMotionStore = createStorage<ReduceMotionPref>(
   "pref.reduceMotion",
   "system",
-  isOneOf("system", "always", "never"),
+  isOneOf(...REDUCE_MOTION_PREFS),
 );
 
 export function useHapticsEnabled(): [boolean, (v: boolean) => void] {

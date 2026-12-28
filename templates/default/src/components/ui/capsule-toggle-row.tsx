@@ -1,4 +1,3 @@
-import { type ComponentProps } from "react";
 import { HStack, Image, Text, Toggle } from "@expo/ui/swift-ui";
 import {
   accessibilityHidden,
@@ -9,12 +8,11 @@ import {
   shapes,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
+import type { SFSymbol } from "sf-symbols-typescript";
 
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { ButtonTokens } from "@/constants/layout";
 import { Colors } from "@/constants/theme";
-
-type SFSymbol = NonNullable<ComponentProps<typeof Image>["systemName"]>;
 
 export function CapsuleToggleRow({
   systemImage,

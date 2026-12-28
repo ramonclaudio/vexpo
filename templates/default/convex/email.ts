@@ -7,7 +7,7 @@ import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { OTP_EXPIRY_MINUTES } from "./constants";
-import type { AppLinkPath } from "./constants";
+import type { AppLinkPath, OtpRequestType } from "./constants";
 import { env } from "./env";
 
 const testMode = process.env.RESEND_TEST_MODE !== "false";
@@ -38,7 +38,7 @@ export const handleEmailEvent = internalMutation({
   },
 });
 
-type OTPType = "sign-in" | "email-verification" | "forget-password" | "change-email";
+type OTPType = OtpRequestType | "change-email";
 
 const OPEN_IN_APP: Record<OTPType, { path: AppLinkPath; flow?: string } | null> = {
   "sign-in": { path: "/sign-in" },

@@ -3,9 +3,6 @@ import { ConvexError } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
 import { requireAuthenticatedUser, safeGetAuthenticatedUser } from "./auth";
-import type { AuthUser } from "./auth";
-
-export type { AuthUser };
 
 export const optionalAuthQuery = customQuery(
   query,

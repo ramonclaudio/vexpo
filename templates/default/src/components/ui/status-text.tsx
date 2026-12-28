@@ -1,4 +1,3 @@
-import { type ComponentProps } from "react";
 import { HStack, Image, Text } from "@expo/ui/swift-ui";
 import {
   accessibilityElement,
@@ -6,13 +5,14 @@ import {
   accessibilityLabel,
   foregroundStyle,
 } from "@expo/ui/swift-ui/modifiers";
+import type { SFSymbol } from "sf-symbols-typescript";
 
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { Colors } from "@/constants/theme";
 
 type Props = { children: string };
 type Tone = {
-  icon: ComponentProps<typeof Image>["systemName"];
+  icon: SFSymbol;
   color: "destructive" | "success";
   a11yPrefix?: string;
 };

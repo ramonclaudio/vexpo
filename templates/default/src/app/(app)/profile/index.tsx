@@ -10,10 +10,11 @@ import { Image as ExpoImage } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { openSettings } from "expo-linking";
 import { useRouter, Stack } from "expo-router";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery, type ReactMutation } from "convex/react";
 import { Host, useNativeState } from "@expo/ui/swift-ui";
 
 import { api } from "@/convex/_generated/api";
+import type { AuthUser } from "@/convex/auth";
 import { BIO_MAX_LENGTH } from "@/convex/constants";
 import { authClient, signOut } from "@/lib/auth-client";
 import { uploadAvatar } from "@/lib/avatar-upload";
@@ -30,27 +31,25 @@ import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { ErrorText, SuccessText } from "@/components/ui/status-text";
 import { formatError } from "@/lib/convex-error";
 import { SkeletonProfile } from "@/components/ui/skeleton";
-import { AvatarPickerRow } from "@/components/profile/avatar-picker-row";
+import { AvatarPickerRow, type AvatarSource } from "@/components/profile/avatar-picker-row";
 import { AccountActions } from "@/components/profile/account-actions";
 import { EmailOtpVerify } from "@/components/profile/email-otp-verify";
 import { ProfileFields } from "@/components/profile/profile-fields";
 import { SecondaryButton } from "@/components/ui/capsule-button";
-import { fail, succeed } from "@/lib/form-result";
+import { fail, succeed, type FormState } from "@/lib/form-result";
 import { otpErrorInfo } from "@/lib/otp-errors";
 import { Page } from "@/components/ui/page";
 
-type SaveState = { error?: string; success?: string; pendingEmail?: string };
-type OtpState = { error?: string; success?: string; email?: string };
+type SaveState = FormState & { success?: string; pendingEmail?: string };
+type OtpState = FormState & { success?: string; email?: string };
 type ProfileAction = "save" | "otp" | "avatar" | "signout";
-type AvatarSource = "library" | "camera";
-type TaskResult = { error?: string };
 
 type AvatarState =
   | { status: "idle" }
   | { status: "updating" }
   | { status: "failed"; message: string; offerSettings: boolean };
 
-async function settle(task: () => Promise<unknown>): Promise<TaskResult> {
+async function settle(task: () => Promise<unknown>): Promise<FormState> {
   try {
     await task();
     return {};
@@ -90,14 +89,10 @@ async function tryOpenSettings(): Promise<boolean> {
   }
 }
 
-type EditableProfile = {
-  name: string;
-  username?: string | null;
-  email: string;
-  bio?: string | null;
-};
-
-type FieldValues = { name: string; username: string; email: string; bio: string };
+const FIELD_KEYS = ["name", "username", "email", "bio"] as const;
+type FieldKey = (typeof FIELD_KEYS)[number];
+type EditableProfile = Pick<AuthUser, FieldKey>;
+type FieldValues = Record<FieldKey, string>;
 
 function fieldValues(me: EditableProfile | null | undefined): FieldValues {
   return {
@@ -122,11 +117,7 @@ function useField(initial: string) {
   };
 }
 
-const FIELD_KEYS = ["name", "username", "email", "bio"] as const;
-
-function useProfileFields(
-  me: (EditableProfile & { _id: string; updatedAt: number }) | null | undefined,
-) {
+function useProfileFields(me: EditableProfile | null | undefined) {
   const initial = fieldValues(me);
   const fields = {
     name: useField(initial.name),
@@ -174,7 +165,7 @@ function hasProfileChanges(
   );
 }
 
-type UpdateProfile = (args: { bio?: string }) => Promise<unknown>;
+type UpdateProfile = ReactMutation<typeof api.users.updateProfile>;
 
 async function saveGuest(
   current: EditableProfile,
@@ -224,7 +215,7 @@ async function saveAccount(
   const trimmedBio = checked.bio;
 
   const { name: nextName, username: nextUsername, email: nextEmail } = parsed.data;
-  const identity: Record<string, string> = {};
+  const identity: Partial<Pick<FieldValues, "name" | "username">> = {};
   if (nextName !== current.name) identity.name = nextName;
   if (nextUsername !== (current.username ?? "")) identity.username = nextUsername;
   const bioChanged = trimmedBio !== (current.bio ?? "");
@@ -336,7 +327,7 @@ export default function ProfileScreen() {
     if (!(await tryOpenSettings())) raiseAvatarError("Couldn't open Settings.");
   };
 
-  const runAvatarTask = async (task: () => Promise<TaskResult>) => {
+  const runAvatarTask = async (task: () => Promise<FormState>) => {
     setLastAction("avatar");
     setAvatar({ status: "updating" });
     const result = await task();

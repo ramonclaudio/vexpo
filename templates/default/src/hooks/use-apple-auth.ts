@@ -8,10 +8,9 @@ import { api } from "@/convex/_generated/api";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { authClient, guestCookieHeaders } from "@/lib/auth-client";
 import { logSignIn } from "@/lib/events";
-import { fail, succeed } from "@/lib/form-result";
+import { fail, succeed, type FormState } from "@/lib/form-result";
 
-type AppleState = { error?: string };
-const initialState: AppleState = {};
+const initialState: FormState = {};
 
 const APPLE_CODE_WAIT_MS = 60_000;
 
@@ -67,7 +66,7 @@ async function appleSignIn(
   convex: ConvexReactClient,
   successMessage: string,
   wasGuest: boolean,
-): Promise<AppleState> {
+): Promise<FormState> {
   try {
     const nonce = Crypto.randomUUID();
     const credential = await AppleAuthentication.signInAsync({
@@ -136,7 +135,7 @@ export function useAppleAuth({ successMessage }: { successMessage: string }) {
     AppleAuthentication.isAvailableAsync().then(setAvailable);
   }, []);
 
-  const [state, signIn, isPending] = useActionState<AppleState, void>(
+  const [state, signIn, isPending] = useActionState<FormState, void>(
     () => appleSignIn(convex, successMessage, isGuest),
     initialState,
   );

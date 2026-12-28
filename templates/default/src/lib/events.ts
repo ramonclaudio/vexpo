@@ -2,12 +2,13 @@ import { Observe } from "expo-observe";
 
 import { createStorage, isOneOf } from "@/lib/storage";
 
-export type AuthMethod = "email" | "username" | "otp" | "apple" | "passkey";
+const AUTH_METHODS = ["email", "username", "otp", "apple", "passkey"] as const;
+export type AuthMethod = (typeof AUTH_METHODS)[number];
 
 export const lastSignIn = createStorage<AuthMethod | null>(
   "auth.lastSignIn",
   null,
-  isOneOf("email", "username", "otp", "apple", "passkey"),
+  isOneOf(...AUTH_METHODS),
 );
 
 export function logSignIn(method: AuthMethod, wasGuest: boolean): void {

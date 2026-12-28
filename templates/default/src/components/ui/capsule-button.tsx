@@ -90,11 +90,7 @@ export function PlainButton({
   label,
   onPress,
   disabled,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
+}: Pick<CapsuleButtonProps, "label" | "onPress" | "disabled">) {
   const dfont = useDynamicFont();
   return (
     <Button

@@ -36,11 +36,11 @@ import { HelperText } from "@/components/ui/helper-text";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
-import { firstError, firstErrorField, signUpSchema } from "@/lib/schemas";
+import { firstError, firstErrorField, signUpSchema, type SignUpInput } from "@/lib/schemas";
 import { ErrorText } from "@/components/ui/status-text";
 import { announce } from "@/lib/a11y";
 import { logSignUp } from "@/lib/events";
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { recordOtpRequest } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
@@ -51,16 +51,14 @@ import { LabeledField } from "@/components/ui/labeled-field";
 import { Page, PageTitle } from "@/components/ui/page";
 import { EmailField, UsernameField } from "@/components/auth/fields";
 
-type SignUpState = { error?: string };
-const initialState: SignUpState = {};
+const initialState: FormState = {};
 
 type SignUpAction = "sign-up" | "apple" | "guest";
 
 const USERNAME_TAKEN = "USERNAME_IS_ALREADY_TAKEN";
 const PASSWORD_LEAKED = "PASSWORD_COMPROMISED";
 
-type SignUpInput = { name: string; username: string; email: string; password: string };
-type SignUpResult = SignUpState & { verify?: boolean; usernameTaken?: boolean };
+type SignUpResult = FormState & { verify?: boolean; usernameTaken?: boolean };
 
 async function createAccount(
   input: SignUpInput,
@@ -225,7 +223,7 @@ export default function SignUpScreen() {
     name !== prefilledName || username.length > 0 || email.length > 0 || password.length > 0;
   const { pendingNavAction, discard, dismiss, dismissals } = useUnsavedChanges(hasInput && !showVerification);
 
-  const [state, signUp, isPending] = useActionState<SignUpState, void>(async () => {
+  const [state, signUp, isPending] = useActionState<FormState, void>(async () => {
     const parsed = signUpSchema.safeParse({ name, username, email, password });
     if (!parsed.success) {
       const field = firstErrorField(parsed);

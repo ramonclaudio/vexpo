@@ -37,7 +37,7 @@ import { ProminentButton } from "@/components/ui/capsule-button";
 import { ErrorText } from "@/components/ui/status-text";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { logSignIn } from "@/lib/events";
-import { fail, succeed } from "@/lib/form-result";
+import { fail, succeed, type FormState } from "@/lib/form-result";
 import { otpErrorInfo } from "@/lib/otp-errors";
 import { recordOtpRequest } from "@/lib/otp-requests";
 
@@ -50,7 +50,7 @@ type OtpVerificationProps = {
   initialOtp?: string;
 };
 
-type OtpState = { error?: string; ok?: boolean; badCode?: boolean };
+type OtpState = FormState & { ok?: boolean; badCode?: boolean };
 const initialState: OtpState = {};
 
 async function verifyCode(

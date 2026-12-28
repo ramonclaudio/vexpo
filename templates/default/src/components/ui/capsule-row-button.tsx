@@ -1,4 +1,3 @@
-import { type ComponentProps } from "react";
 import { Button, HStack, Image, Text } from "@expo/ui/swift-ui";
 import {
   accessibilityHidden,
@@ -15,13 +14,12 @@ import {
   padding,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
+import type { SFSymbol } from "sf-symbols-typescript";
 
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { ButtonTokens } from "@/constants/layout";
 import { DynamicType } from "@/constants/ui";
 import { Colors } from "@/constants/theme";
-
-type SFSymbol = NonNullable<ComponentProps<typeof Image>["systemName"]>;
 
 export function CapsuleRowButton({
   label,
