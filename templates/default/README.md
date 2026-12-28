@@ -125,7 +125,8 @@ Use the package scripts (`npm start`, `npm run ios`, `npm run prebuild`) for any
 - `npx eas-cli@latest env:pull` writes to `.env.local` by default and replaces it, so pass `--path` with another file name if you use it.
 - The emails carry a link that opens the app on the right screen. Try one on the simulator with `npx uri-scheme open "my-appdev://settings" --ios`. The dev build's scheme is your `slug` plus `dev`, or your `scheme` plus `dev` if you set one in `app.json`.
 - `npm run drive` drives the development build on the booted simulator with [Maestro](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli): `npm run drive -- seed` creates a test account on your dev deployment, `npm run drive -- sign-in` signs it in, and `npm run drive -- open /settings --shot settings.png` opens a screen and saves a screenshot. The account's generated password stays in `.expo/drive.json`.
-- `.claude/settings.json` turns on Expo's Claude Code plugin, which brings Expo Skills and the [Expo MCP Server](https://docs.expo.dev/mcp/). For other agents, see [Expo for AI agents](https://docs.expo.dev/agents/).
+- For Claude Code, `claude plugin install expo@claude-plugins-official --scope project` adds Expo Skills and the [Expo MCP Server](https://docs.expo.dev/mcp/). For other agents, see [Expo for AI agents](https://docs.expo.dev/agents/).
+- The Maestro flows in `.maestro/` cover the signed-out screens. Run them on a Release build (`npx expo run:ios --configuration Release`) with `maestro test -e MAESTRO_APP_ID=<bundle id> .maestro`, because a development build can miss the first tap after launch.
 
 ## Email with Resend
 
@@ -286,7 +287,7 @@ Store text, review details and age rating live in `store.config.json`. Copy it f
 
 ## Notes
 
-- The template ships its own `AGENTS.md` and `.claude/settings.json`, and `create-expo-app` keeps them instead of generating its own. The `vexpo` section of `AGENTS.md` tells coding agents how this app differs from a default Expo app.
+- The template ships its own `AGENTS.md` and `.claude/settings.json`, and `create-expo-app` keeps them instead of generating its own. `AGENTS.md` is short on purpose: lint, the typecheck and the tests enforce the app's rules, and their messages explain them.
 - Store builds upload their debug symbols to Expo Observe (`ios.uploadDebugSymbols` in `eas.json`), so native crashes show function names, files and lines. The dSYM zip also stays a build artifact you can download.
 - Expo Observe includes 100,000 events a month on the Free plan and 500,000 on paid plans, then bills by usage ([pricing](https://expo.dev/pricing)).
 - The runtime version is a fingerprint of the native project. When a build and an update don't line up, `npx eas-cli@latest fingerprint:compare` shows which part of the project changed.

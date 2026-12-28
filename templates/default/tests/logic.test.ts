@@ -280,3 +280,28 @@ test("time limits agree with each other", () => {
   expect(UNVERIFIED_CLAIM_HOLD_MS).toBeGreaterThanOrEqual(OTP_EXPIRY_MINUTES * MINUTE);
   expect(UNVERIFIED_ACCOUNT_TTL_MS).toBeGreaterThan(UNVERIFIED_CLAIM_HOLD_MS);
 });
+
+test("Maestro flows stay signed out and send nothing to the backend", () => {
+  const flows = import.meta.glob<string>("../.maestro/*.yaml", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  expect(Object.keys(flows)).not.toHaveLength(0);
+  for (const [name, flow] of Object.entries(flows))
+    expect(flow, name).not.toMatch(/inputText|Continue as guest/);
+});
+
+test("Search lists every screen people can open", async () => {
+  const files = import.meta.glob<string>("../src/app/**/*.tsx", {
+    query: "?raw",
+    import: "default",
+  });
+  const search = await files["../src/app/(app)/(tabs)/(search)/index.tsx"]!();
+  const unlisted = ["(tabs)/(search)", "welcome", "restore-account", "profile/change-password", "profile/two-factor", "profile/passkeys"];
+  const missing = Object.keys(files)
+    .filter((f) => f.startsWith("../src/app/(app)/") && !/_layout|\/auth\//.test(f))
+    .map((f) => f.slice("../src/app/(app)/".length).replace(/(\/index)?\.tsx$/, ""))
+    .filter((s) => !unlisted.includes(s) && !search.includes(`href: "/(app)/${s}"`));
+  expect(missing, "add these to DESTINATIONS in the Search screen").toEqual([]);
+});

@@ -1,7 +1,4 @@
 {
-  "enabledPlugins": {
-    "expo@claude-plugins-official": true
-  },
   "permissions": {
     "deny": [
       "Read(./.env)",
@@ -10,7 +7,13 @@
       "Read(./**/*.p8)",
       "Read(./**/*.p12)",
       "Read(./**/*.key)",
-      "Read(./**/*.pem)"
+      "Read(./**/*.pem)",
+      "Edit(./ios/**)",
+      "Bash(npx expo login*)",
+      "Bash(npx eas-cli* login*)"
+    ],
+    "ask": [
+      "Bash(*workflow:run*deploy.yml*)"
     ]
   }
 }
