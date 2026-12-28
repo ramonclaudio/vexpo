@@ -9,7 +9,6 @@ const DeepLinkRoutes = {
   "/settings": "/(app)/(tabs)/settings",
   "/help": "/help",
   "/privacy": "/privacy",
-  "/linked": "/linked",
   "/sign-in": "/auth/sign-in",
   "/sign-up": "/auth/sign-up",
   "/forgot-password": "/auth/forgot-password",

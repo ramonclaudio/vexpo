@@ -24,7 +24,6 @@ export const APP_LINK_PATHS = [
   "/settings",
   "/help",
   "/privacy",
-  "/linked",
   "/sign-in",
   "/sign-up",
   "/forgot-password",

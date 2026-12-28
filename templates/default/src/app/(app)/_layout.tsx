@@ -79,19 +79,6 @@ export default function AppLayout() {
           </Stack.Screen.BackButton>
         </Stack.Screen>
 
-        <Stack.Screen
-          name="linked"
-          options={{
-            headerShown: true,
-            title: "Linked",
-            headerTitleStyle: titleStyle,
-            presentation: "formSheet",
-            sheetAllowedDetents: [0.5, 1],
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 24,
-            sheetLargestUndimmedDetentIndex: 0,
-          }}
-        />
 
         <Stack.Screen name="profile/index" options={{ headerShown: true }}>
           <Stack.Header transparent />
