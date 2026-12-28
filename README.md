@@ -1,6 +1,6 @@
 # vexpo
 
-An opinionated Expo template for iOS. When you start an app with `create-expo-app`, you still have to wire up a backend, auth, email and a way to ship it. vexpo does that part for you.
+vexpo gives you a working iOS app to start from. It has screens, sign-in, a backend and email. When you are ready, it sends your app to TestFlight.
 
 ## Quick start
 
@@ -9,37 +9,39 @@ npx create-expo-app my-app --template @ramonclaudio/vexpo
 cd my-app
 ```
 
-`npm create @ramonclaudio/vexpo my-app` is a shortcut for the same command.
-
-Put your bundle id and Apple team id in `app.json`, run `npx convex dev`, set three Convex values, then `npm run ios`. The app opens on the simulator at the sign-in screen. The [template README](templates/default/README.md#quick-start) has the exact commands.
+Then follow the [quick start](templates/default/README.md#quick-start) from step 2. At the end, the app runs on your simulator.
 
 ## What you get
 
-- Native SwiftUI screens with `@expo/ui`, Expo Router native tabs, Liquid Glass and a Home Screen and Lock Screen widget, on Expo SDK 58.
-- A Convex backend with Better Auth: email codes, passwords, Sign in with Apple, guest mode, sessions and account deletion.
-- Emails through Resend.
-- Expo Observe for startup and screen performance, errors and native crashes.
-- Expo Workflows that ship the app. Push to `main` and Expo deploys Convex, then builds for TestFlight if the native code changed (a new fingerprint), or sends an over-the-air update to the builds you already shipped if it didn't.
-- Seven optional workflows in [`workflows/`](workflows): pull request checks, update previews with a QR code, previews on Expo Simulators with Maestro tests, development builds, TestFlight feedback, App Review emails and new Observe errors.
+- **Screens.** Native SwiftUI screens, tabs, Liquid Glass and a widget, made with Expo SDK 58.
+- **Sign-in.** Password, email code, passkey, Apple or guest account, with [Better Auth](https://better-auth.com).
+- **Backend.** A database and server code, with [Convex](https://convex.dev).
+- **Email.** Sign-in codes and password resets, with [Resend](https://resend.com).
+- **Releases.** Push your code to `main`. [Expo Workflows](https://docs.expo.dev/eas/workflows/introduction/) sends it to TestFlight or to the phones that have your app.
+- **Reports.** Speed, errors and crashes, with [Expo Observe](https://docs.expo.dev/eas/observe/introduction/).
 
-## Your daily loop
+## What you need
 
-`npm start` to develop, `npx expo install` to add packages, `npm run check` and `npx expo-doctor` before you push, and `git push` to ship. The [template README](templates/default/README.md#your-daily-loop) covers each step.
+- A Mac with Xcode 26.4 or newer
+- Node 22 (22.13 or newer), Node 24 (24.3 or newer), or Node 26 or newer
+- An Apple Developer account
+- A Convex account
+- An Expo account, when you send the app to TestFlight
+- A Resend account, when you want to send email
 
-## Free and paid
+vexpo makes iOS apps only.
 
-The Free plan runs the deploy, Apple secret, checks and update preview workflows, within a monthly quota of builds and updates. Paid plans add more of both, plus browser previews on Expo Simulators with Maestro tests, scheduled workflows and more Expo Observe events. See [what each plan covers](templates/default/README.md#what-each-plan-covers) and [Expo pricing](https://expo.dev/pricing).
+## Learn more
 
-## You need
+- [Work on your app](templates/default/README.md#work-on-your-app)
+- [Set up email](templates/default/README.md#email-with-resend)
+- [Set up Sign in with Apple](templates/default/README.md#sign-in-with-apple)
+- [Send the app to TestFlight](templates/default/README.md#ship-it)
+- [Add more workflows](templates/default/README.md#more-workflows)
+- [See what changed](CHANGELOG.md)
 
-A Mac with Xcode 26.4 or newer, Node 22 (22.13 or newer), 24 (24.3 or newer) or 26 and later, an Apple Developer account, a [Convex](https://convex.dev) account, and an [Expo](https://expo.dev) account when you ship. [Resend](https://resend.com) is optional until you want real emails. The app is iOS only.
-
-## Get started
-
-The template lives in [`templates/default`](templates/default). Its [README](templates/default/README.md) walks you through running it locally, setting up email and Sign in with Apple, and shipping with Expo Workflows, one Expo, EAS or Convex command at a time.
-
-vexpo is an independent project. It isn't made, maintained or endorsed by Expo.
+vexpo is an independent project. Expo does not make, maintain or endorse it.
 
 ## License
 
-The repository is MIT. The template package is 0BSD, like Expo's own templates, so apps you create from it start without a license.
+This repository uses the MIT license. The template uses 0BSD, so your app starts without a license.
