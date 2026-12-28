@@ -95,6 +95,7 @@ function RootNavigator() {
           screenOptions={{
             ...motion,
             headerShown: false,
+            statusBarStyle: colorScheme === "dark" ? "light" : "dark",
             contentStyle: { backgroundColor: Colors.background },
           }}
         >
