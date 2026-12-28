@@ -62,6 +62,7 @@ New apps install again, and the app no longer closes after launch when you're si
 - The sign-in, sign-up, password, profile and security screens share one layout (`src/components/ui/page.tsx`) and one set of fields (`src/components/auth/fields.tsx`).
 - The App Store checklist has Apple's January 12, 2027 deadline for the new age rating questions, the current screenshot sizes, and trader status as a required step.
 - The theme's colors are typed as `ColorValue`. 0.7.0 said so, but a cast to `string` was left.
+- `@ramonclaudio/create-vexpo` is 0.8.1 too, so both packages share a version. Its code didn't change.
 - `package.json` blocks the install scripts of `esbuild` and `fsevents` through `allowScripts`, so npm 12 doesn't warn about them. Neither needs them.
 
 ### Removed
