@@ -28,7 +28,6 @@ import {
   textFieldStyle,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
-import { ContentUnavailable } from "@/components/ui/content-unavailable";
 import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { HelperText } from "@/components/ui/helper-text";
@@ -120,15 +119,10 @@ async function sendFeedback(message: string, rating: Rating): Promise<void> {
   succeed("Feedback sent. Thank you");
 }
 
-function useFeedbackDraft() {
+function FeedbackForm() {
   const messageState = useNativeState("");
   const [message, setMessage] = useState("");
   const [rating, setRating] = useState<Rating>("none");
-  return { messageState, message, setMessage, rating, setRating };
-}
-
-function FeedbackForm({ draft }: { draft: ReturnType<typeof useFeedbackDraft> }) {
-  const { messageState, message, setMessage, rating, setRating } = draft;
   const dfont = useDynamicFont();
   const shareDiagnostics = useShareDiagnostics();
   const revokedThisLaunch = useDiagnosticsRevokedThisLaunch();
@@ -206,23 +200,13 @@ function FeedbackForm({ draft }: { draft: ReturnType<typeof useFeedbackDraft> })
 
 export default function HelpScreen() {
   const dfont = useDynamicFont();
-  const [searchText, setSearchText] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [linkError, setLinkError] = useState<string | null>(null);
-  const feedbackDraft = useFeedbackDraft();
   const raiseLinkError = (message: string) => setLinkError(fail(message).error);
   const toggleExpanded = (question: string, next: boolean) => {
     haptics.selection();
     setExpanded((m) => ({ ...m, [question]: next }));
   };
-
-  const filteredFaq = searchText
-    ? FAQ_ITEMS.filter(
-        (item) =>
-          item.question.toLowerCase().includes(searchText.toLowerCase()) ||
-          item.answer.toLowerCase().includes(searchText.toLowerCase()),
-      )
-    : FAQ_ITEMS;
 
   const issuesUrl = support.issuesUrl || support.githubUrl;
 
@@ -243,11 +227,6 @@ export default function HelpScreen() {
 
   return (
     <>
-      <Stack.SearchBar
-        placeholder="Search help..."
-        onChangeText={(e) => setSearchText(e.nativeEvent.text)}
-        hideWhenScrolling
-      />
       {support.email ? (
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.Button
@@ -288,66 +267,58 @@ export default function HelpScreen() {
               </VStack>
             )}
 
-            {filteredFaq.length === 0 ? (
-              <ContentUnavailable
-                title="No results"
-                systemImage="magnifyingglass"
-                description="Try a different search term"
-              />
-            ) : (
-              <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
-                <SectionLabel>FREQUENTLY ASKED</SectionLabel>
-                {filteredFaq.map((item) => (
-                  <VStack
-                    key={item.question}
-                    alignment="leading"
+            <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
+              <SectionLabel>FREQUENTLY ASKED</SectionLabel>
+              {FAQ_ITEMS.map((item) => (
+                <VStack
+                  key={item.question}
+                  alignment="leading"
+                  modifiers={[
+                    frame({ maxWidth: Infinity }),
+                    padding({ horizontal: 20, vertical: 4 }),
+                    background(
+                      Colors.muted,
+                      shapes.roundedRectangle({
+                        cornerRadius: 20,
+                        roundedCornerStyle: "continuous",
+                      }),
+                    ),
+                  ]}
+                >
+                  <DisclosureGroup
+                    isExpanded={!!expanded[item.question]}
+                    onIsExpandedChange={(v) => toggleExpanded(item.question, v)}
                     modifiers={[
-                      frame({ maxWidth: Infinity }),
-                      padding({ horizontal: 20, vertical: 4 }),
-                      background(
-                        Colors.muted,
-                        shapes.roundedRectangle({
-                          cornerRadius: 20,
-                          roundedCornerStyle: "continuous",
-                        }),
-                      ),
+                      frame({ minHeight: TouchTarget.min }),
+                      dfont({ size: 16, weight: "medium" }),
                     ]}
                   >
-                    <DisclosureGroup
-                      isExpanded={!!expanded[item.question]}
-                      onIsExpandedChange={(v) => toggleExpanded(item.question, v)}
-                      modifiers={[
-                        frame({ minHeight: TouchTarget.min }),
-                        dfont({ size: 16, weight: "medium" }),
-                      ]}
-                    >
-                      <DisclosureGroup.Label>
-                        <Text
-                          modifiers={[
-                            multilineTextAlignment("leading"),
-                            frame({ maxWidth: Infinity, alignment: "leading" }),
-                          ]}
-                        >
-                          {item.question}
-                        </Text>
-                      </DisclosureGroup.Label>
+                    <DisclosureGroup.Label>
                       <Text
                         modifiers={[
-                          dfont({ size: 14 }),
-                          foregroundStyle(Colors.mutedForeground),
-                          padding({ vertical: 8 }),
+                          multilineTextAlignment("leading"),
                           frame({ maxWidth: Infinity, alignment: "leading" }),
                         ]}
                       >
-                        {item.answer}
+                        {item.question}
                       </Text>
-                    </DisclosureGroup>
-                  </VStack>
-                ))}
-              </VStack>
-            )}
+                    </DisclosureGroup.Label>
+                    <Text
+                      modifiers={[
+                        dfont({ size: 14 }),
+                        foregroundStyle(Colors.mutedForeground),
+                        padding({ vertical: 8 }),
+                        frame({ maxWidth: Infinity, alignment: "leading" }),
+                      ]}
+                    >
+                      {item.answer}
+                    </Text>
+                  </DisclosureGroup>
+                </VStack>
+              ))}
+            </VStack>
 
-            {searchText ? null : <FeedbackForm draft={feedbackDraft} />}
+            <FeedbackForm />
           </VStack>
         </ScrollView>
       </Host>
