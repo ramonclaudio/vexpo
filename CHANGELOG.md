@@ -57,6 +57,7 @@ New apps install again, and the app no longer closes after launch when you're si
 - Lint covers `convex/`, `tests/` and `scripts/` too. It rejects `components.betterAuth.adapter` outside `convex/authAdapter.ts`, and `localStorage` outside `src/lib/storage.ts`. In the app it also rejects React Native's own views, `Redirect`, `font` in place of `useDynamicFont`, and icons without an accessibility modifier.
 - `better-auth` and `@better-auth/expo` are on 1.7.32. `src/lib/auth-client.ts` declares the Convex plugin itself, because importing it breaks the production bundle from 1.7.31 on. The bundle is 6% smaller.
 - `expo` is on 58.1.5 with the current SDK 58 packages, `convex` on 1.52.0, `convex-helpers` on 0.1.140 and `@convex-dev/rate-limiter` on 0.5.0.
+- The READMEs use short sentences and plain words. The quick start now says which Convex option to choose, where the bundle ID goes in `app.json` and where to find your team ID.
 - `AGENTS.md` is 8 lines, down from 58. Lint, the tests and the permissions in `.claude/settings.json` cover most of the rules it listed.
 - The sign-in, sign-up, password, profile and security screens share one layout (`src/components/ui/page.tsx`) and one set of fields (`src/components/auth/fields.tsx`).
 - The App Store checklist has Apple's January 12, 2027 deadline for the new age rating questions, the current screenshot sizes, and trader status as a required step.
