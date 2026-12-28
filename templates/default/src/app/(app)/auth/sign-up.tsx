@@ -75,7 +75,7 @@ const initialState: SignUpState = {};
 type SignUpAction = "sign-up" | "apple" | "guest";
 
 const USERNAME_TAKEN = "USERNAME_IS_ALREADY_TAKEN";
-const CLEAR_REASONS = ["PASSWORD_COMPROMISED", "APP_ATTEST_REQUIRED"];
+const PASSWORD_LEAKED = "PASSWORD_COMPROMISED";
 
 type SignUpInput = { name: string; username: string; email: string; password: string };
 type SignUpResult = SignUpState & { verify?: boolean; usernameTaken?: boolean };
@@ -104,7 +104,7 @@ async function createAccount(
           usernameTaken: true,
         };
       }
-      if (CLEAR_REASONS.includes(response.error.code ?? "") && response.error.message) {
+      if (response.error.code === PASSWORD_LEAKED && response.error.message) {
         return fail(response.error.message);
       }
       if (response.error.status >= 500) return fail(UNEXPECTED_ERROR);
