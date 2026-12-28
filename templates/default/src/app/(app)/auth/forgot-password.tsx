@@ -7,16 +7,15 @@ import BrandIcon from "@/components/ui/brand-icon";
 import { CenteredPlainButton, ProminentButton } from "@/components/ui/capsule-button";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { ErrorText } from "@/components/ui/status-text";
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { recordOtpRequest } from "@/lib/otp-requests";
 import { Page, PageTitle } from "@/components/ui/page";
 import { EmailField } from "@/components/auth/fields";
 import { useRequireEmailFeatures } from "@/hooks/use-require-email-features";
 
-type ForgotState = { error?: string };
-const initialState: ForgotState = {};
+const initialState: FormState = {};
 
-async function sendResetCode(email: string): Promise<ForgotState> {
+async function sendResetCode(email: string): Promise<FormState> {
   try {
     const response = await authClient.emailOtp.requestPasswordReset({ email });
 
@@ -37,7 +36,7 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
   useRequireEmailFeatures();
 
-  const [state, submit, isPending] = useActionState<ForgotState, void>(async () => {
+  const [state, submit, isPending] = useActionState<FormState, void>(async () => {
     const parsed = forgotPasswordSchema.safeParse({ email });
     if (!parsed.success) {
       return fail(firstError(parsed)!);

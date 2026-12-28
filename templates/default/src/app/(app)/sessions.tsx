@@ -38,13 +38,7 @@ import { Colors } from "@/constants/theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
-type SessionRow = {
-  id: string;
-  token: string;
-  ipAddress?: string | null;
-  userAgent?: string | null;
-  createdAt: Date;
-};
+type SessionRow = (typeof authClient.$Infer.Session)["session"];
 
 const DEVICES: [RegExp, string][] = [
   [/CFNetwork|Darwin|iPhone/i, "iPhone"],

@@ -31,10 +31,10 @@ import { GuestOptions } from "@/components/auth/guest-options";
 import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
 import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
-import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { SegmentedToggle, type SegmentedOption } from "@/components/ui/segmented-toggle";
 import { ErrorText } from "@/components/ui/status-text";
 import { lastSignIn, logSignIn, type AuthMethod } from "@/lib/events";
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { recordOtpRequest, wasOtpRequested } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
@@ -47,11 +47,10 @@ import { LabeledField } from "@/components/ui/labeled-field";
 import { Page, PageTitle } from "@/components/ui/page";
 import { EmailField, UsernameField } from "@/components/auth/fields";
 
-type SignInState = { error?: string };
-const initialState: SignInState = {};
+const initialState: FormState = {};
 
 type SignInMethod = "email" | "username" | "otp";
-type SignInAction = SignInMethod | "apple" | "guest" | "passkey";
+type SignInAction = AuthMethod | "guest";
 
 const NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
 
@@ -59,7 +58,7 @@ async function emailSignIn(
   email: string,
   password: string,
   wasGuest: boolean,
-): Promise<SignInState & { unverified?: boolean; twoFactor?: boolean }> {
+): Promise<FormState & { unverified?: boolean; twoFactor?: boolean }> {
   try {
     const response = await authClient.signIn.email({ email, password });
     if (response.error) {
@@ -75,7 +74,7 @@ async function emailSignIn(
   }
 }
 
-async function sendEmailVerification(email: string): Promise<SignInState> {
+async function sendEmailVerification(email: string): Promise<FormState> {
   try {
     const sent = await authClient.emailOtp.sendVerificationOtp({
       email,
@@ -98,7 +97,7 @@ async function usernameSignIn(
   username: string,
   password: string,
   wasGuest: boolean,
-): Promise<SignInState & { twoFactor?: boolean }> {
+): Promise<FormState & { twoFactor?: boolean }> {
   try {
     const response = await authClient.signIn.username({ username, password });
     if (response.error) {
@@ -118,7 +117,7 @@ async function usernameSignIn(
   }
 }
 
-async function sendSignInCode(email: string): Promise<SignInState> {
+async function sendSignInCode(email: string): Promise<FormState> {
   try {
     const response = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
     if (response.error) {
@@ -140,10 +139,8 @@ const LAST_USED: Record<AuthMethod, string> = {
   passkey: "You last signed in with a passkey.",
 };
 
-type MethodOption = { value: SignInMethod; label: string };
-
-function methodOptions(emailFeatures: boolean): MethodOption[] {
-  const base: MethodOption[] = [
+function methodOptions(emailFeatures: boolean): SegmentedOption<SignInMethod>[] {
+  const base: SegmentedOption<SignInMethod>[] = [
     { value: "email", label: "Email" },
     { value: "username", label: "Username" },
   ];
@@ -244,14 +241,14 @@ export default function SignInScreen() {
       ? "We'll email you a 6‑digit code. No password needed."
       : "Enter your credentials to access your account.";
 
-  const startEmailVerification = async (email: string): Promise<SignInState> => {
+  const startEmailVerification = async (email: string): Promise<FormState> => {
     const sent = await sendEmailVerification(email);
     if (sent.error) return sent;
     setVerification({ email, flow: "verify-email", code: "" });
     return {};
   };
 
-  const [emailState, signInWithEmail, isEmailPending] = useActionState<SignInState, void>(
+  const [emailState, signInWithEmail, isEmailPending] = useActionState<FormState, void>(
     async () => {
       const parsed = signInEmailSchema.safeParse({ email: emailValue, password });
       if (!parsed.success) {
@@ -268,7 +265,7 @@ export default function SignInScreen() {
     initialState,
   );
 
-  const [usernameState, signInWithUsername, isUsernamePending] = useActionState<SignInState, void>(
+  const [usernameState, signInWithUsername, isUsernamePending] = useActionState<FormState, void>(
     async () => {
       const parsed = signInUsernameSchema.safeParse({ username: usernameValue, password });
       if (!parsed.success) {
@@ -281,7 +278,7 @@ export default function SignInScreen() {
     initialState,
   );
 
-  const [otpRequestState, sendSignInOtp, isSendingOtp] = useActionState<SignInState, void>(
+  const [otpRequestState, sendSignInOtp, isSendingOtp] = useActionState<FormState, void>(
     async () => {
       const parsed = forgotPasswordSchema.safeParse({ email: otpEmail });
       if (!parsed.success) {
@@ -371,7 +368,7 @@ export default function SignInScreen() {
         options={methodOptions(emailFeatures)}
         disabled={isLoading}
         onChange={(value) => {
-          setSignInMethod(value as SignInMethod);
+          setSignInMethod(value);
           resetForm();
         }}
       />

@@ -32,11 +32,12 @@ import { Avatar } from "@/components/ui/remote-avatar";
 import { DynamicType } from "@/constants/ui";
 import { TouchTarget } from "@/constants/layout";
 import { Colors } from "@/constants/theme";
+import type { AuthUser } from "@/convex/auth";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
 const AVATAR_SIZE = 96;
 
-type AvatarSource = "library" | "camera";
+export type AvatarSource = "library" | "camera";
 
 export function AvatarPickerRow({
   me,
@@ -47,7 +48,7 @@ export function AvatarPickerRow({
   onPick,
   onRemove,
 }: {
-  me: { name: string; email: string; avatarUrl: string | null; hasUploadedAvatar: boolean };
+  me: Pick<AuthUser, "name" | "email" | "avatarUrl" | "hasUploadedAvatar">;
   isGuest: boolean;
   avatarPicker: boolean;
   setAvatarPicker: (v: boolean) => void;

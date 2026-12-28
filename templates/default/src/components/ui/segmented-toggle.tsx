@@ -13,7 +13,7 @@ import { ButtonTokens } from "@/constants/layout";
 import { DynamicType } from "@/constants/ui";
 import { haptics } from "@/lib/haptics";
 
-type SegmentedOption<T extends string> = {
+export type SegmentedOption<T extends string> = {
   value: T;
   label: string;
 };

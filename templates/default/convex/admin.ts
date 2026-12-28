@@ -16,6 +16,16 @@ export const cancelPendingDeletion = internalMutation({
   },
 });
 
+const reviewAccountValidator = v.object({
+  userId: v.string(),
+  email: v.string(),
+  created: v.boolean(),
+  verified: v.boolean(),
+  passwordReset: v.boolean(),
+  deletionCanceled: v.boolean(),
+  name: v.string(),
+});
+
 export const createReviewAccount = internalAction({
   args: {
     email: v.string(),
@@ -24,27 +34,11 @@ export const createReviewAccount = internalAction({
     username: v.optional(v.string()),
     reset: v.optional(v.boolean()),
   },
-  returns: v.object({
-    userId: v.string(),
-    email: v.string(),
-    created: v.boolean(),
-    verified: v.boolean(),
-    passwordReset: v.boolean(),
-    deletionCanceled: v.boolean(),
-    name: v.string(),
-  }),
+  returns: reviewAccountValidator,
   handler: async (
     ctx,
     { email: rawEmail, password, name, username, reset },
-  ): Promise<{
-    userId: string;
-    email: string;
-    created: boolean;
-    verified: boolean;
-    passwordReset: boolean;
-    deletionCanceled: boolean;
-    name: string;
-  }> => {
+  ): Promise<typeof reviewAccountValidator.type> => {
     const email = rawEmail.trim().toLowerCase();
     const auth = createAuth(ctx);
 

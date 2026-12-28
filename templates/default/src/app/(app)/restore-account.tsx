@@ -21,10 +21,9 @@ import { signOut } from "@/lib/auth-client";
 import { formatError } from "@/lib/convex-error";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { haptics } from "@/lib/haptics";
-import { fail, succeed } from "@/lib/form-result";
+import { fail, succeed, type FormState } from "@/lib/form-result";
 
-type ActionState = { error?: string };
-const initialState: ActionState = {};
+const initialState: FormState = {};
 
 export default function RestoreAccountScreen() {
   const router = useRouter();
@@ -34,7 +33,7 @@ export default function RestoreAccountScreen() {
 
   const [signingOut, setSigningOut] = useState(false);
 
-  const [restoreState, restore, restorePending] = useActionState<ActionState, void>(async () => {
+  const [restoreState, restore, restorePending] = useActionState<FormState, void>(async () => {
     haptics.medium();
     try {
       await restoreMutation();

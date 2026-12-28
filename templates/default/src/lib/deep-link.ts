@@ -15,15 +15,14 @@ const DeepLinkRoutes = {
   "/reset-password": "/auth/reset-password",
 } as const satisfies Record<AppLinkPath, Href>;
 
-type DeepLinkPath = AppLinkPath;
-type DeepLinkHref = (typeof DeepLinkRoutes)[DeepLinkPath];
+type DeepLinkHref = (typeof DeepLinkRoutes)[AppLinkPath];
 
 function normalizePath(raw: string | null | undefined): string {
   const trimmed = "/" + (raw ?? "").replace(/^\//, "").replace(/\/+$/, "");
   return trimmed === "/" ? "/" : trimmed;
 }
 
-function isDeepLinkPath(path: string): path is DeepLinkPath {
+function isDeepLinkPath(path: string): path is AppLinkPath {
   return path in DeepLinkRoutes;
 }
 

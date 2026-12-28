@@ -3,12 +3,10 @@ import { useActionState } from "react";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { authClient } from "@/lib/auth-client";
 import { logSignIn } from "@/lib/events";
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { passkeyError } from "@/lib/passkeys";
 
-type PasskeyState = { error?: string };
-
-async function passkeySignIn(wasGuest: boolean): Promise<PasskeyState> {
+async function passkeySignIn(wasGuest: boolean): Promise<FormState> {
   try {
     const { error } = await authClient.signIn.passkey();
     if (error) {
@@ -25,7 +23,7 @@ async function passkeySignIn(wasGuest: boolean): Promise<PasskeyState> {
 
 export function usePasskeySignIn() {
   const { isGuest } = useAuthStatus();
-  const [state, signIn, isPending] = useActionState<PasskeyState, void>(
+  const [state, signIn, isPending] = useActionState<FormState, void>(
     () => passkeySignIn(isGuest),
     {},
   );

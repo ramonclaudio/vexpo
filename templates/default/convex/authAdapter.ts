@@ -1,13 +1,12 @@
-import type { FunctionArgs } from "convex/server";
+import type { FunctionArgs, PaginationResult } from "convex/server";
 
 import { components } from "./_generated/api";
 import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
 
 const adapter = components.betterAuth.adapter;
 
-type Model = "user" | "session" | "account" | "verification" | "twoFactor" | "passkey";
-
 type CreateInput = FunctionArgs<typeof adapter.create>["input"];
+type Model = CreateInput["model"];
 type DeleteManyInput = FunctionArgs<typeof adapter.deleteMany>["input"];
 type UpdateOneInput = FunctionArgs<typeof adapter.updateOne>["input"];
 
@@ -42,12 +41,11 @@ export async function findAuthDocs<M extends Model>(
   let cursor: string | null = null;
   let isDone = false;
   while (!isDone) {
-    const result: { page: AuthDoc<M>[]; isDone: boolean; continueCursor: string } =
-      await ctx.runQuery(adapter.findMany, {
-        model,
-        where,
-        paginationOpts: { numItems: PAGE_SIZE, cursor },
-      });
+    const result: PaginationResult<AuthDoc<M>> = await ctx.runQuery(adapter.findMany, {
+      model,
+      where,
+      paginationOpts: { numItems: PAGE_SIZE, cursor },
+    });
     docs.push(...result.page);
     isDone = result.isDone;
     cursor = result.continueCursor;

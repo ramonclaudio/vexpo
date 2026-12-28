@@ -27,7 +27,7 @@ import { CenteredPlainButton, ProminentButton } from "@/components/ui/capsule-bu
 import { ErrorText } from "@/components/ui/status-text";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { UNEXPECTED_ERROR, fail, succeed } from "@/lib/form-result";
+import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { otpErrorInfo } from "@/lib/otp-errors";
 import { wasOtpRequested } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
@@ -36,7 +36,7 @@ import { Page, PageTitle } from "@/components/ui/page";
 import { AccountField, NewPasswordFields } from "@/components/auth/fields";
 import { useRequireEmailFeatures } from "@/hooks/use-require-email-features";
 
-type ResetState = { error?: string; ok?: boolean; expired?: boolean; badCode?: boolean };
+type ResetState = FormState & { ok?: boolean; expired?: boolean; badCode?: boolean };
 const initialState: ResetState = {};
 
 function requestedOtp(email: string, otp: string): string {

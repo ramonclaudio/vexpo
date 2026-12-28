@@ -3,10 +3,9 @@ import { type useRouter } from "expo-router";
 
 import { authClient } from "@/lib/auth-client";
 import { haptics } from "@/lib/haptics";
-import { fail, succeed } from "@/lib/form-result";
+import { fail, succeed, type FormState } from "@/lib/form-result";
 
-type GuestState = { error?: string };
-const initialState: GuestState = {};
+const initialState: FormState = {};
 
 function guestSignInError(status?: number): string {
   return status === 429
@@ -23,7 +22,7 @@ export function takeGuestEntry(): boolean {
 }
 
 export function useGuestSignIn() {
-  const [state, signIn, isPending] = useActionState<GuestState, void>(async () => {
+  const [state, signIn, isPending] = useActionState<FormState, void>(async () => {
     try {
       const response = await authClient.signIn.anonymous();
       if (response.error) {
