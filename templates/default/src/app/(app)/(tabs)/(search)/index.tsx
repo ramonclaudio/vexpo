@@ -70,13 +70,6 @@ const DESTINATIONS: readonly Destination[] = [
     accountOnly: true,
   },
   {
-    title: "Linked",
-    subtitle: "What the last deep link carried",
-    icon: "link.circle.fill",
-    href: "/(app)/linked",
-    keywords: "linked deep link universal link params",
-  },
-  {
     title: "Help",
     subtitle: "FAQ and support",
     icon: "questionmark.circle.fill",

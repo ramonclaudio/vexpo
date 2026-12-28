@@ -13,22 +13,37 @@ npx create-expo-app my-app --template @ramonclaudio/vexpo
 cd my-app
 ```
 
-Put your bundle id and Apple team id in `app.json` (`ios.bundleIdentifier` and `ios.appleTeamId`), then:
+1. Set your bundle id and Apple team id in `app.json`:
 
-```bash
-npx convex dev
-```
+   ```json
+   "ios": { "bundleIdentifier": "com.yourcompany.myapp", "appleTeamId": "ABCDE12345" }
+   ```
 
-Leave that running, and in a second terminal:
+   Have Xcode signed in to that team. The app uses Sign in with Apple, so Expo CLI signs it even for the simulator.
 
-```bash
-npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
-npx convex env set APP_BUNDLE_ID com.yourcompany.myapp.dev
-npx convex env set APPLE_TEAM_ID ABCDE12345
-npm run ios
-```
+2. Create your dev deployment. This writes `.env.local` with the Convex URLs, then keeps pushing `convex/` while you work:
 
-The app opens on the simulator at the sign-in screen. [Run it locally](#run-it-locally) explains each step, and [Ship it](#ship-it) takes it to TestFlight.
+   ```bash
+   npx convex dev
+   ```
+
+3. In a second terminal, set the values the backend needs. The dev build's bundle id ends in `.dev`:
+
+   ```bash
+   npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
+   npx convex env set APP_BUNDLE_ID com.yourcompany.myapp.dev
+   npx convex env set APPLE_TEAM_ID ABCDE12345
+   ```
+
+4. Build and run the app on the simulator:
+
+   ```bash
+   npm run ios
+   ```
+
+Until you set up Resend, sign-up verifies on its own and the flows that send email (codes, password reset, email change) are hidden.
+
+The app opens on the simulator at the sign-in screen. [Ship it](#ship-it) takes it to TestFlight.
 
 Every step uses the Expo, EAS and Convex CLIs directly. This README tells you which command to run and when.
 
@@ -76,39 +91,7 @@ The Free plan runs `deploy.yml`, `rotate-apple-secret.yml`, `checks.yml` and `pr
 
 See [Expo pricing](https://expo.dev/pricing) for the current plans.
 
-## Run it locally
-
-1. Set your bundle id and Apple team id in `app.json`:
-
-   ```json
-   "ios": { "bundleIdentifier": "com.yourcompany.myapp", "appleTeamId": "ABCDE12345" }
-   ```
-
-   Have Xcode signed in to that team. The app uses Sign in with Apple, so Expo CLI signs it even for the simulator.
-
-2. Create your dev deployment. This writes `.env.local` with the Convex URLs, then keeps pushing `convex/` while you work:
-
-   ```bash
-   npx convex dev
-   ```
-
-3. In a second terminal, set the values the backend needs. The dev build's bundle id ends in `.dev`:
-
-   ```bash
-   npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
-   npx convex env set APP_BUNDLE_ID com.yourcompany.myapp.dev
-   npx convex env set APPLE_TEAM_ID ABCDE12345
-   ```
-
-4. Build and run the app on the simulator:
-
-   ```bash
-   npm run ios
-   ```
-
-Until you set up Resend, sign-up verifies on its own and the flows that send email (codes, password reset, email change) are hidden.
-
-### Your daily loop
+## Your daily loop
 
 1. `npm start` starts the dev server (`expo start`). Edit a screen and it reloads. Press `j` for [React Native DevTools](https://docs.expo.dev/debugging/tools/), or `Shift+M` and pick Open expo-sqlite to browse the app's local storage ([inspector](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#browse-an-on-device-database)).
 2. `npx expo install <package>` adds a package at the version SDK 58 expects. If it has native code, run `npm run ios` again to rebuild (`expo run:ios`). Add `-- --device` to build onto a plugged-in iPhone with [Developer Mode](https://docs.expo.dev/guides/ios-developer-mode/) on.
@@ -123,9 +106,10 @@ Use the package scripts (`npm start`, `npm run ios`, `npm run prebuild`) for any
 
 - Expo CLI loads `.env.local` in development and production alike, so a local Release build still talks to your dev deployment. Store builds get their Convex URLs from Expo environment variables instead (see [Ship it](#ship-it) and the [environment variables guide](https://docs.expo.dev/guides/environment-variables/)).
 - `npx eas-cli@latest env:pull` writes to `.env.local` by default and replaces it, so pass `--path` with another file name if you use it.
-- The emails carry a link that opens the app on the right screen. Try one on the simulator with `npx uri-scheme open "my-appdev://linked?from=cli" --ios`. The dev build's scheme is your `slug` plus `dev`, or your `scheme` plus `dev` if you set one in `app.json`.
+- The emails carry a link that opens the app on the right screen. Try one on the simulator with `npx uri-scheme open "my-appdev://settings" --ios`. The dev build's scheme is your `slug` plus `dev`, or your `scheme` plus `dev` if you set one in `app.json`.
 - `npm run drive` drives the development build on the booted simulator with [Maestro](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli): `npm run drive -- seed` creates a test account on your dev deployment, `npm run drive -- sign-in` signs it in, and `npm run drive -- open /settings --shot settings.png` opens a screen and saves a screenshot. The account's generated password stays in `.expo/drive.json`.
-- `.claude/settings.json` turns on Expo's Claude Code plugin, which brings Expo Skills and the [Expo MCP Server](https://docs.expo.dev/mcp/). For other agents, see [Expo for AI agents](https://docs.expo.dev/agents/).
+- For Claude Code, `claude plugin install expo@claude-plugins-official --scope project` adds Expo Skills and the [Expo MCP Server](https://docs.expo.dev/mcp/). For other agents, see [Expo for AI agents](https://docs.expo.dev/agents/).
+- The Maestro flows in `.maestro/` cover the signed-out screens. Run them on a Release build (`npx expo run:ios --configuration Release`) with `maestro test -e MAESTRO_APP_ID=<bundle id> .maestro`, because a development build can miss the first tap after launch.
 
 ## Email with Resend
 
@@ -200,7 +184,7 @@ The client secret lasts 180 days, so run it again before then. On a paid plan, a
 
    The app needs a record in App Store Connect first. After your first store build, `npx eas-cli@latest submit -p ios --latest` creates it when you sign in with your Apple ID. Or create it in [App Store Connect](https://appstoreconnect.apple.com/apps) (Apps, the plus button, New App) with your store bundle id. The Apple ID is listed under App Information.
 
-5. Create the production Convex deployment, and set the values from [Run it locally](#run-it-locally) and [Email with Resend](#email-with-resend) on it with `--prod`. Use the store bundle id, without `.dev`:
+5. Create the production Convex deployment, and set the values from [Quick start](#quick-start) and [Email with Resend](#email-with-resend) on it with `--prod`. Use the store bundle id, without `.dev`:
 
    ```bash
    npx convex deploy
@@ -273,22 +257,10 @@ To have a coding agent test each pull request, reproduce bug reports or work on 
 
 ## Account security
 
-Four of these work as soon as the app runs. App Attest is off until you turn it on.
-
 - **Breached passwords.** Sign-up, change password and reset password refuse a password found in a data breach. The check sends the first 5 characters of the password's SHA-1 hash to [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords), never the password. When that service is down, those three stop until it's back. Remove `haveIBeenPwned` from `convex/auth.ts` to turn it off.
 - **Last sign-in.** The sign-in screen says how you signed in last time on this phone.
 - **Two-factor.** Accounts with a password can turn it on from Profile, with an authenticator app and backup codes. It applies to password sign-in. Email codes, Apple and passkeys sign in without a second step.
 - **Passkeys.** The backend offers them when its URL is `https` and `APPLE_TEAM_ID` and `APP_BUNDLE_ID` are set. A passkey belongs to your Convex site's domain, so pick a custom domain before you launch: passkeys made on the old one stop working when it changes. On an iPhone with a development build, turn on Settings, Developer, Associated Domains Development.
-
-### App Attest
-
-[App Attest](https://docs.expo.dev/versions/v58.0.0/sdk/app-integrity/) lets the backend refuse sign-in, sign-up and email code requests that don't come from your app on a real Apple device:
-
-```bash
-npx convex env set APP_ATTEST production --prod
-```
-
-TestFlight and App Store builds use `production`. For a development build on an iPhone, set `development` on your dev deployment. The simulator doesn't support App Attest, so it can't sign in while this is on. Versions of your app from before you added it can't sign in either, so turn it on after people have updated.
 
 ## App Store
 
@@ -298,7 +270,7 @@ Store text, review details and age rating live in `store.config.json`. Copy it f
 
 ## Notes
 
-- The template ships its own `AGENTS.md` and `.claude/settings.json`, and `create-expo-app` keeps them instead of generating its own. The `vexpo` section of `AGENTS.md` tells coding agents how this app differs from a default Expo app.
+- The template ships its own `AGENTS.md` and `.claude/settings.json`, and `create-expo-app` keeps them instead of generating its own. `AGENTS.md` is short on purpose: lint, the typecheck and the tests enforce the app's rules, and their messages explain them.
 - Store builds upload their debug symbols to Expo Observe (`ios.uploadDebugSymbols` in `eas.json`), so native crashes show function names, files and lines. The dSYM zip also stays a build artifact you can download.
 - Expo Observe includes 100,000 events a month on the Free plan and 500,000 on paid plans, then bills by usage ([pricing](https://expo.dev/pricing)).
 - The runtime version is a fingerprint of the native project. When a build and an update don't line up, `npx eas-cli@latest fingerprint:compare` shows which part of the project changed.

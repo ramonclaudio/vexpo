@@ -32,12 +32,4 @@ export const env = {
   },
   requireEmailVerification: bool("REQUIRE_EMAIL_VERIFICATION", false),
   guestMode: bool("GUEST_MODE", true),
-  get appAttest() {
-    const environment = process.env.APP_ATTEST;
-    if (!environment) return null;
-    if (environment !== "production" && environment !== "development") {
-      throw new Error("APP_ATTEST must be production or development");
-    }
-    return { environment, appId: `${required("APPLE_TEAM_ID")}.${required("APP_BUNDLE_ID")}` } as const;
-  },
 } as const;

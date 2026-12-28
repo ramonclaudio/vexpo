@@ -1,11 +1,8 @@
-import { VStack } from "@expo/ui/swift-ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
-
 import type { TextFieldState } from "@/components/ui/capsule-text-field";
 import { HelperText } from "@/components/ui/helper-text";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { OtpField } from "@/components/ui/otp-field";
-import { PlainButton, ProminentButton } from "@/components/ui/capsule-button";
+import { CenteredPlainButton, ProminentButton } from "@/components/ui/capsule-button";
 
 export function EmailOtpVerify({
   pendingEmail,
@@ -46,9 +43,7 @@ export function EmailOtpVerify({
         disabled={isVerifying || code.length !== 6}
       />
 
-      <VStack alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
-        <PlainButton label="Cancel" onPress={onCancel} disabled={isVerifying} />
-      </VStack>
+      <CenteredPlainButton label="Cancel" onPress={onCancel} disabled={isVerifying} />
     </>
   );
 }

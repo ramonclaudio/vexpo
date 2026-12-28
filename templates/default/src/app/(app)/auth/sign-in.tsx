@@ -1,33 +1,16 @@
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { Fragment, startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { Keyboard } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useQuery } from "convex/react";
-import { Host, ScrollView, VStack, Button, Text, useNativeState } from "@expo/ui/swift-ui";
-import { scheduleOnRN } from "react-native-worklets";
+import { Button, useNativeState } from "@expo/ui/swift-ui";
 import {
-  autocorrectionDisabled,
   foregroundStyle,
   buttonStyle,
-  defaultScrollAnchorForRole,
-  disabled,
-  keyboardType,
-  onSubmit as onSubmitModifier,
-  submitLabel,
-  textContentType,
-  textInputAutocapitalization,
-  padding,
   frame,
   contentShape,
   shapes,
-  scrollDismissesKeyboard,
-  scrollPosition,
-  scrollTargetLayout,
   id,
-  accessibilityAddTraits,
-  accessibilityLabel,
-  accessibilityHint,
-  lineLimit,
 } from "@expo/ui/swift-ui/modifiers";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { TouchTarget } from "@/constants/layout";
@@ -35,7 +18,6 @@ import { TouchTarget } from "@/constants/layout";
 import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
 import { holdClaimPassword, releaseClaimPassword } from "@/lib/claim-password";
-import { maskUsername } from "@/lib/masks";
 import {
   firstError,
   forgotPasswordSchema,
@@ -45,7 +27,6 @@ import {
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
 import { OtpVerification, type OtpFlow } from "@/components/auth/otp-verification";
-import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { GuestOptions } from "@/components/auth/guest-options";
 import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
 import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
@@ -63,6 +44,8 @@ import { usePasskeySignIn } from "@/hooks/use-passkey-sign-in";
 import { AppleButton } from "@/components/auth/apple-button";
 import { HelperText } from "@/components/ui/helper-text";
 import { LabeledField } from "@/components/ui/labeled-field";
+import { Page, PageTitle } from "@/components/ui/page";
+import { EmailField, UsernameField } from "@/components/auth/fields";
 
 type SignInState = { error?: string };
 const initialState: SignInState = {};
@@ -201,7 +184,6 @@ function linkPrefill(link: LinkParams): Verification | null {
 }
 
 export default function SignInScreen() {
-  const dfont = useDynamicFont();
   const link = useLocalSearchParams<LinkParams>();
 
   const [signInMethod, setSignInMethod] = useState<SignInMethod>("email");
@@ -375,186 +357,107 @@ export default function SignInScreen() {
       : "Sign in";
 
   return (
-    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView
-        modifiers={[
-          scrollDismissesKeyboard("interactively"),
-          scrollPosition(scrollTarget, { anchor: "bottom" }),
-          defaultScrollAnchorForRole("center", "sizeChanges"),
-        ]}
-      >
-        <VStack
-          spacing={20}
-          alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 }), scrollTargetLayout()]}
-        >
-          <BrandIcon />
+    <Page scrollTo={[scrollTarget, { anchor: "bottom" }]}>
+      <BrandIcon />
+      <PageTitle subtitle={subtitle} reserveLines>
+        Sign in
+      </PageTitle>
 
-          <VStack spacing={6} alignment="leading">
-            <Text
-              modifiers={[
-                dfont({ size: 28, weight: "bold" }),
-                accessibilityAddTraits(["isHeader"]),
-              ]}
-            >
-              Sign in
-            </Text>
-            <Text
-              modifiers={[
-                dfont({ size: 16 }),
-                foregroundStyle(Colors.mutedForeground),
-                lineLimit({ min: 2, max: 10 }),
-              ]}
-            >
-              {subtitle}
-            </Text>
-          </VStack>
+      <AuthModeToggle current="sign-in" />
 
-          <AuthModeToggle current="sign-in" />
+      <SegmentedToggle
+        accessibilityLabel="Sign-in method"
+        value={signInMethod}
+        options={methodOptions(emailFeatures)}
+        disabled={isLoading}
+        onChange={(value) => {
+          setSignInMethod(value as SignInMethod);
+          resetForm();
+        }}
+      />
 
-          <SegmentedToggle
-            accessibilityLabel="Sign-in method"
-            value={signInMethod}
-            options={methodOptions(emailFeatures)}
-            disabled={isLoading}
-            onChange={(value) => {
-              setSignInMethod(value as SignInMethod);
-              resetForm();
-            }}
-          />
+      {lastUsed && <HelperText>{LAST_USED[lastUsed]}</HelperText>}
 
-          {lastUsed && <HelperText>{LAST_USED[lastUsed]}</HelperText>}
+      {error && <ErrorText>{error}</ErrorText>}
 
-          {error && <ErrorText>{error}</ErrorText>}
-
-          {signInMethod === "email" && (
-            <>
-              <LabeledField label="Email">
-                <CapsuleTextField
-                  placeholder="you@example.com"
-                  onTextChange={setEmailValue}
-                  onSubmit={() => passwordRef.current?.focus()}
-                  modifiers={[
-                    keyboardType("email-address"),
-                    autocorrectionDisabled(),
-                    textInputAutocapitalization("never"),
-                    textContentType("username"),
-                    disabled(isLoading),
-                    submitLabel("next"),
-                    accessibilityLabel("Email address"),
-                    accessibilityHint("Enter the email address for your account"),
-                  ]}
-                />
-              </LabeledField>
-              <LabeledField label="Password" modifiers={[id("field-password")]}>
-                <PasswordField
-                  ref={passwordRef}
-                  onTextChange={setPassword}
-                  onSubmit={() => start("email", signInWithEmail)}
-                  disabled={isLoading}
-                  accessibilityLabel="Password"
-                />
-              </LabeledField>
-              {emailFeatures && <ForgotPasswordLink />}
-            </>
-          )}
-
-          {signInMethod === "username" && (
-            <>
-              <LabeledField label="Username">
-                <CapsuleTextField
-                  text={usernameFieldState}
-                  placeholder="johndoe"
-                  onTextChange={(text) => {
-                    "worklet";
-                    const next = maskUsername(text);
-                    usernameFieldState.set(next);
-                    scheduleOnRN(setUsernameValue, next);
-                  }}
-                  onSubmit={() => passwordRef.current?.focus()}
-                  modifiers={[
-                    keyboardType("ascii-capable"),
-                    autocorrectionDisabled(),
-                    textInputAutocapitalization("never"),
-                    textContentType("username"),
-                    disabled(isLoading),
-                    submitLabel("next"),
-                    accessibilityLabel("Username"),
-                    accessibilityHint("Enter the username for your account"),
-                  ]}
-                />
-              </LabeledField>
-              <LabeledField label="Password" modifiers={[id("field-password")]}>
-                <PasswordField
-                  ref={passwordRef}
-                  onTextChange={setPassword}
-                  onSubmit={() => start("username", signInWithUsername)}
-                  disabled={isLoading}
-                  accessibilityLabel="Password"
-                />
-              </LabeledField>
-              {emailFeatures && <ForgotPasswordLink />}
-            </>
-          )}
-
-          {signInMethod === "otp" && (
-            <LabeledField label="Email">
-              <CapsuleTextField
-                placeholder="you@example.com"
-                onTextChange={setOtpEmail}
-                modifiers={[
-                  keyboardType("email-address"),
-                  autocorrectionDisabled(),
-                  textInputAutocapitalization("never"),
-                  textContentType("username"),
-                  onSubmitModifier(() => start("otp", sendSignInOtp)),
-                  disabled(isLoading),
-                  submitLabel("send"),
-                  accessibilityLabel("Email address"),
-                  accessibilityHint("Enter the email address for your account"),
-                ]}
-              />
-            </LabeledField>
-          )}
-
-          <ProminentButton
-            label={primaryLabel}
-            onPress={onSubmit}
+      {signInMethod === "email" && (
+        <LabeledField label="Email">
+          <EmailField
+            onTextChange={setEmailValue}
+            onSubmit={() => passwordRef.current?.focus()}
             disabled={isLoading}
           />
+        </LabeledField>
+      )}
 
-          {!isOtp && providers?.passkeys === true && (
-            <SecondaryButton
-              label={passkey.isPending ? "Waiting for your passkey..." : "Sign in with a passkey"}
-              onPress={() => start("passkey", passkey.signIn)}
-              disabled={isLoading}
-              inputLabels={["Sign in with a passkey", "Passkey"]}
-            />
-          )}
-
-          {!isOtp && showApple && (
-            <AppleButton
-              type={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-              onPress={() => start("apple", apple.signIn)}
-              disabled={isLoading}
-            />
-          )}
-
-          <GuestOptions
-            screen="sign-in"
-            showGuest={showGuest}
-            isGuest={isGuest}
-            isLoading={isLoading}
-            guest={{
-              ...guest,
-              signIn: () => {
-                setLastAction("guest");
-                guest.signIn();
-              },
-            }}
+      {signInMethod === "username" && (
+        <LabeledField label="Username">
+          <UsernameField
+            text={usernameFieldState}
+            onChange={setUsernameValue}
+            onSubmit={() => passwordRef.current?.focus()}
+            hint="Enter the username for your account"
+            disabled={isLoading}
           />
-        </VStack>
-      </ScrollView>
-    </Host>
+        </LabeledField>
+      )}
+
+      {isOtp ? (
+        <LabeledField label="Email">
+          <EmailField
+            onTextChange={setOtpEmail}
+            onSubmit={onSubmit}
+            submit="send"
+            disabled={isLoading}
+          />
+        </LabeledField>
+      ) : (
+        <Fragment key={signInMethod}>
+          <LabeledField label="Password" modifiers={[id("field-password")]}>
+            <PasswordField
+              ref={passwordRef}
+              onTextChange={setPassword}
+              onSubmit={onSubmit}
+              disabled={isLoading}
+              accessibilityLabel="Password"
+            />
+          </LabeledField>
+          {emailFeatures && <ForgotPasswordLink />}
+        </Fragment>
+      )}
+
+      <ProminentButton label={primaryLabel} onPress={onSubmit} disabled={isLoading} />
+
+      {!isOtp && providers?.passkeys === true && (
+        <SecondaryButton
+          label={passkey.isPending ? "Waiting for your passkey..." : "Sign in with a passkey"}
+          onPress={() => start("passkey", passkey.signIn)}
+          disabled={isLoading}
+          inputLabels={["Sign in with a passkey", "Passkey"]}
+        />
+      )}
+
+      {!isOtp && showApple && (
+        <AppleButton
+          type={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+          onPress={() => start("apple", apple.signIn)}
+          disabled={isLoading}
+        />
+      )}
+
+      <GuestOptions
+        screen="sign-in"
+        showGuest={showGuest}
+        isGuest={isGuest}
+        isLoading={isLoading}
+        guest={{
+          ...guest,
+          signIn: () => {
+            setLastAction("guest");
+            guest.signIn();
+          },
+        }}
+      />
+    </Page>
   );
 }

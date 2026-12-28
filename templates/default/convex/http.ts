@@ -2,7 +2,6 @@ import { httpRouter } from "convex/server";
 
 import { internal } from "./_generated/api";
 import { httpAction, type ActionCtx } from "./_generated/server";
-import { refuseUnattested, registerKey } from "./appAttest";
 import { authComponent, createAuth } from "./auth";
 import { APP_LINK_PATHS, AVATAR_CONTENT_TYPES, CLIENT_IP_HEADER, MAX_AVATAR_BYTES } from "./constants";
 import { resend } from "./email";
@@ -14,8 +13,6 @@ authComponent.registerRoutesLazy(http, (ctx) => {
   return {
     ...auth,
     handler: async (req: Request) => {
-      const refused = await refuseUnattested(ctx as unknown as ActionCtx, req);
-      if (refused) return refused;
       const { ip } = await (ctx as unknown as ActionCtx).meta.getRequestMetadata();
       const headers = new Headers(req.headers);
       headers.delete(CLIENT_IP_HEADER);
@@ -58,8 +55,6 @@ http.route({
     return json(200, result);
   }),
 });
-
-http.route({ path: "/app-attest", method: "POST", handler: httpAction(registerKey) });
 
 http.route({
   path: "/resend-webhook",

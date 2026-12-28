@@ -2,15 +2,10 @@ import { startTransition, useActionState, useState } from "react";
 import { Linking } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
-import { Host, ScrollView, Text, VStack, useNativeState } from "@expo/ui/swift-ui";
+import { Text, useNativeState } from "@expo/ui/swift-ui";
 import {
-  accessibilityAddTraits,
   accessibilityLabel,
-  defaultScrollAnchorForRole,
-  foregroundStyle,
   monospacedDigit,
-  padding,
-  scrollDismissesKeyboard,
   textSelection,
 } from "@expo/ui/swift-ui/modifiers";
 
@@ -19,8 +14,8 @@ import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button
 import { HelperText } from "@/components/ui/helper-text";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { OtpField } from "@/components/ui/otp-field";
+import { Page, PageTitle } from "@/components/ui/page";
 import { ErrorText } from "@/components/ui/status-text";
-import { Colors } from "@/constants/theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { authClient } from "@/lib/auth-client";
 import { refreshConvexAuth } from "@/lib/convex-auth";
@@ -109,125 +104,97 @@ export default function TwoFactorScreen() {
           : "Signing in with your password will also ask for a code from an authenticator app.";
 
   return (
-    <Host
-      alignment="center"
-      seedColor={Colors.primary}
-      style={{ flex: 1, backgroundColor: Colors.background }}
-      modifiers={scenePrivacy}
-    >
-      <ScrollView
-        modifiers={[
-          scrollDismissesKeyboard("interactively"),
-          defaultScrollAnchorForRole("center", "sizeChanges"),
-        ]}
-      >
-        <VStack
-          spacing={20}
-          alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 })]}
-        >
-          <VStack spacing={6} alignment="leading">
-            <Text
-              modifiers={[
-                dfont({ size: 28, weight: "bold" }),
-                accessibilityAddTraits(["isHeader"]),
-              ]}
-            >
-              {title}
-            </Text>
-            <Text modifiers={[dfont({ size: 14 }), foregroundStyle(Colors.mutedForeground)]}>
-              {subtitle}
-            </Text>
-          </VStack>
+    <Page alignment="center" top={24} modifiers={scenePrivacy}>
+      <PageTitle subtitle={subtitle} subtitleSize={14}>
+        {title}
+      </PageTitle>
 
-          {state.error && <ErrorText>{state.error}</ErrorText>}
+      {state.error && <ErrorText>{state.error}</ErrorText>}
 
-          {step.kind === "password" && (
+      {step.kind === "password" && (
+        <>
+          <LabeledField label="Password">
+            <PasswordField
+              onTextChange={setPassword}
+              onSubmit={() => run(isOn ? "newCodes" : "enable")}
+              disabled={isPending}
+              accessibilityLabel="Password"
+            />
+          </LabeledField>
+          {isOn ? (
             <>
-              <LabeledField label="Password">
-                <PasswordField
-                  onTextChange={setPassword}
-                  onSubmit={() => run(isOn ? "newCodes" : "enable")}
-                  disabled={isPending}
-                  accessibilityLabel="Password"
-                />
-              </LabeledField>
-              {isOn ? (
-                <>
-                  <ProminentButton
-                    label="Get new backup codes"
-                    onPress={() => run("newCodes")}
-                    disabled={isPending || !password}
-                  />
-                  <SecondaryButton
-                    label="Turn off two-factor"
-                    destructive
-                    onPress={() => run("disable")}
-                    disabled={isPending || !password}
-                  />
-                </>
-              ) : (
-                <ProminentButton
-                  label={isPending ? "Checking..." : "Continue"}
-                  onPress={() => run("enable")}
-                  disabled={isPending || !password}
-                />
-              )}
-            </>
-          )}
-
-          {step.kind === "setup" && (
-            <>
-              <SecondaryButton
-                label="Open authenticator app"
-                onPress={() => {
-                  Linking.openURL(step.totpURI).catch(() => {
-                    fail("No authenticator app opened. Copy the setup key instead.");
-                  });
-                }}
-              />
-              <SecondaryButton
-                label="Copy setup key"
-                onPress={() => void copy(setupKey(step.totpURI), "Setup key copied")}
-              />
-              <OtpField
-                text={codeState}
-                hint="Enter the 6 digit code from your authenticator app"
-                onChange={setCode}
-                onVerify={() => run("verify")}
-                isVerifying={isPending}
-                invalidCode={!!state.error}
-              />
               <ProminentButton
-                label={isPending ? "Turning on..." : "Turn on two-factor"}
-                onPress={() => run("verify")}
-                disabled={isPending || code.length !== 6}
+                label="Get new backup codes"
+                onPress={() => run("newCodes")}
+                disabled={isPending || !password}
               />
-            </>
-          )}
-
-          {step.kind === "codes" && (
-            <>
-              <Text
-                modifiers={[
-                  dfont({ size: 17, design: "monospaced" }),
-                  monospacedDigit(),
-                  textSelection(true),
-                  accessibilityLabel(`Backup codes: ${step.backupCodes.join(", ")}`),
-                ]}
-              >
-                {step.backupCodes.join("\n")}
-              </Text>
-              <HelperText>Keep them in a password manager, not on this phone alone.</HelperText>
               <SecondaryButton
-                label="Copy backup codes"
-                onPress={() => void copy(step.backupCodes.join("\n"), "Backup codes copied")}
+                label="Turn off two-factor"
+                destructive
+                onPress={() => run("disable")}
+                disabled={isPending || !password}
               />
-              <ProminentButton label="Done" onPress={() => router.back()} />
             </>
+          ) : (
+            <ProminentButton
+              label={isPending ? "Checking..." : "Continue"}
+              onPress={() => run("enable")}
+              disabled={isPending || !password}
+            />
           )}
-        </VStack>
-      </ScrollView>
-    </Host>
+        </>
+      )}
+
+      {step.kind === "setup" && (
+        <>
+          <SecondaryButton
+            label="Open authenticator app"
+            onPress={() => {
+              Linking.openURL(step.totpURI).catch(() => {
+                fail("No authenticator app opened. Copy the setup key instead.");
+              });
+            }}
+          />
+          <SecondaryButton
+            label="Copy setup key"
+            onPress={() => void copy(setupKey(step.totpURI), "Setup key copied")}
+          />
+          <OtpField
+            text={codeState}
+            hint="Enter the 6 digit code from your authenticator app"
+            onChange={setCode}
+            onVerify={() => run("verify")}
+            isVerifying={isPending}
+            invalidCode={!!state.error}
+          />
+          <ProminentButton
+            label={isPending ? "Turning on..." : "Turn on two-factor"}
+            onPress={() => run("verify")}
+            disabled={isPending || code.length !== 6}
+          />
+        </>
+      )}
+
+      {step.kind === "codes" && (
+        <>
+          <Text
+            modifiers={[
+              dfont({ size: 17, design: "monospaced" }),
+              monospacedDigit(),
+              textSelection(true),
+              accessibilityLabel(`Backup codes: ${step.backupCodes.join(", ")}`),
+            ]}
+          >
+            {step.backupCodes.join("\n")}
+          </Text>
+          <HelperText>Keep them in a password manager, not on this phone alone.</HelperText>
+          <SecondaryButton
+            label="Copy backup codes"
+            onPress={() => void copy(step.backupCodes.join("\n"), "Backup codes copied")}
+          />
+          <ProminentButton label="Done" onPress={() => router.back()} />
+        </>
+      )}
+    </Page>
   );
 }

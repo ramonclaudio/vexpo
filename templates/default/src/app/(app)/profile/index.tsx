@@ -11,12 +11,7 @@ import * as ImagePicker from "expo-image-picker";
 import { openSettings } from "expo-linking";
 import { useRouter, Stack } from "expo-router";
 import { useMutation, useQuery } from "convex/react";
-import { Host, ScrollView, VStack, useNativeState } from "@expo/ui/swift-ui";
-import {
-  defaultScrollAnchorForRole,
-  padding,
-  scrollDismissesKeyboard,
-} from "@expo/ui/swift-ui/modifiers";
+import { Host, useNativeState } from "@expo/ui/swift-ui";
 
 import { api } from "@/convex/_generated/api";
 import { BIO_MAX_LENGTH } from "@/convex/constants";
@@ -42,6 +37,7 @@ import { ProfileFields } from "@/components/profile/profile-fields";
 import { SecondaryButton } from "@/components/ui/capsule-button";
 import { fail, succeed } from "@/lib/form-result";
 import { otpErrorInfo } from "@/lib/otp-errors";
+import { Page } from "@/components/ui/page";
 
 type SaveState = { error?: string; success?: string; pendingEmail?: string };
 type OtpState = { error?: string; success?: string; email?: string };
@@ -454,91 +450,74 @@ export default function ProfileScreen() {
         />
       </Stack.Toolbar>
 
-      <Host
-        seedColor={Colors.primary}
-        style={{ flex: 1, backgroundColor: Colors.background }}
-        modifiers={scenePrivacy}
-      >
-        <ScrollView
-          modifiers={[
-            scrollDismissesKeyboard("interactively"),
-            defaultScrollAnchorForRole("center", "sizeChanges"),
-          ]}
-        >
-          <VStack
-            spacing={20}
-            alignment="leading"
-            modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 })]}
-          >
-            <AvatarPickerRow
-              me={me}
+      <Page top={24} modifiers={scenePrivacy}>
+        <AvatarPickerRow
+          me={me}
+          isGuest={isGuest}
+          avatarPicker={avatarPicker}
+          setAvatarPicker={setAvatarPicker}
+          avatarUpdating={avatarUpdating}
+          onPick={pickAvatar}
+          onRemove={removeAvatar}
+        />
+
+        {error ? <ErrorText>{error}</ErrorText> : null}
+        {error && lastAction === "avatar" && offerCameraSettings ? (
+          <SecondaryButton label="Open Settings" onPress={openCameraSettings} />
+        ) : null}
+        {success && !pendingEmail ? <SuccessText>{success}</SuccessText> : null}
+
+        {pendingEmail ? (
+          <EmailOtpVerify
+            pendingEmail={pendingEmail}
+            code={otp}
+            codeState={otpCodeState}
+            onCodeChange={setOtp}
+            onVerify={submitOtp}
+            onCancel={() => {
+              setPendingEmail(null);
+              setOtp("");
+              fields.email.set(me.email);
+            }}
+            isVerifying={isVerifying}
+            invalidCode={!!otpError}
+          />
+        ) : (
+          <>
+            <ProfileFields
+              nameState={fields.name.native}
+              usernameState={fields.username.native}
+              emailState={fields.email.native}
+              bioState={fields.bio.native}
+              onNameChange={fields.name.setValue}
+              onUsernameChange={fields.username.setValue}
+              onEmailChange={fields.email.setValue}
+              onBioChange={fields.bio.setValue}
+              isSaving={isSaving}
+              emailFeatures={emailFeatures}
               isGuest={isGuest}
-              avatarPicker={avatarPicker}
-              setAvatarPicker={setAvatarPicker}
-              avatarUpdating={avatarUpdating}
-              onPick={pickAvatar}
-              onRemove={removeAvatar}
+              createdAt={me.createdAt}
+              hasChanges={hasChanges}
+              onSave={submitSave}
             />
 
-            {error ? <ErrorText>{error}</ErrorText> : null}
-            {error && lastAction === "avatar" && offerCameraSettings ? (
-              <SecondaryButton label="Open Settings" onPress={openCameraSettings} />
-            ) : null}
-            {success && !pendingEmail ? <SuccessText>{success}</SuccessText> : null}
-
-            {pendingEmail ? (
-              <EmailOtpVerify
-                pendingEmail={pendingEmail}
-                code={otp}
-                codeState={otpCodeState}
-                onCodeChange={setOtp}
-                onVerify={submitOtp}
-                onCancel={() => {
-                  setPendingEmail(null);
-                  setOtp("");
-                  fields.email.set(me.email);
-                }}
-                isVerifying={isVerifying}
-                invalidCode={!!otpError}
+            {isGuest ? (
+              <SecondaryButton
+                label="Create an account"
+                onPress={() => router.push("/auth/sign-up")}
+                inputLabels={["Create an account", "Sign up"]}
               />
             ) : (
-              <>
-                <ProfileFields
-                  nameState={fields.name.native}
-                  usernameState={fields.username.native}
-                  emailState={fields.email.native}
-                  bioState={fields.bio.native}
-                  onNameChange={fields.name.setValue}
-                  onUsernameChange={fields.username.setValue}
-                  onEmailChange={fields.email.setValue}
-                  onBioChange={fields.bio.setValue}
-                  isSaving={isSaving}
-                  emailFeatures={emailFeatures}
-                  isGuest={isGuest}
-                  createdAt={me.createdAt}
-                  hasChanges={hasChanges}
-                  onSave={submitSave}
-                />
-
-                {isGuest ? (
-                  <SecondaryButton
-                    label="Create an account"
-                    onPress={() => router.push("/auth/sign-up")}
-                    inputLabels={["Create an account", "Sign up"]}
-                  />
-                ) : (
-                  <AccountActions
-                    hasPassword={hasPasswordResult}
-                    hasPasskeys={providers?.passkeys === true}
-                    canResetPassword={emailFeatures}
-                    onSignOut={submitSignOut}
-                  />
-                )}
-              </>
+              <AccountActions
+                hasPassword={hasPasswordResult}
+                hasPasskeys={providers?.passkeys === true}
+                canResetPassword={emailFeatures}
+                onSignOut={submitSignOut}
+              />
             )}
-          </VStack>
-        </ScrollView>
-      </Host>
+          </>
+        )}
+      </Page>
     </>
   );
 }

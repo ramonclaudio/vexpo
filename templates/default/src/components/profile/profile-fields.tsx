@@ -4,12 +4,10 @@ import {
   accessibilityElement,
   accessibilityHint,
   accessibilityLabel,
-  autocorrectionDisabled,
   background,
   disabled,
   foregroundStyle,
   frame,
-  keyboardType,
   lineLimit,
   onSubmit,
   padding,
@@ -20,7 +18,6 @@ import {
   textFieldStyle,
   textInputAutocapitalization,
 } from "@expo/ui/swift-ui/modifiers";
-import { scheduleOnRN } from "react-native-worklets";
 
 import { CapsuleTextField, type TextFieldState } from "@/components/ui/capsule-text-field";
 import { HelperText } from "@/components/ui/helper-text";
@@ -28,8 +25,8 @@ import { ProminentButton } from "@/components/ui/capsule-button";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { Colors } from "@/constants/theme";
 import { BIO_MAX_LENGTH } from "@/convex/constants";
-import { maskUsername } from "@/lib/masks";
 import { useDynamicFont } from "@/lib/dynamic-font";
+import { EmailField, UsernameField } from "@/components/auth/fields";
 
 export function ProfileFields({
   nameState,
@@ -90,53 +87,31 @@ export function ProfileFields({
       {isGuest ? null : (
         <>
           <LabeledField label="Username">
-            <CapsuleTextField
+            <UsernameField
               ref={setUsernameField}
               text={usernameState}
-              placeholder="johndoe"
-              onTextChange={(text) => {
-                "worklet";
-                const next = maskUsername(text);
-                usernameState.set(next);
-                scheduleOnRN(onUsernameChange, next);
-              }}
-              modifiers={[
-                keyboardType("ascii-capable"),
-                autocorrectionDisabled(),
-                textInputAutocapitalization("never"),
-                textContentType("username"),
-                disabled(isSaving),
-                submitLabel("next"),
-                onSubmit(emailFeatures ? () => void emailField?.focus() : focusBio),
-                accessibilityLabel("Username"),
-                accessibilityHint("Edit the username for your account"),
-              ]}
+              onChange={onUsernameChange}
+              onSubmit={emailFeatures ? () => void emailField?.focus() : focusBio}
+              hint="Edit the username for your account"
+              disabled={isSaving}
             />
             <HelperText>Name and username are shown on your profile.</HelperText>
           </LabeledField>
 
           <LabeledField label="Email">
-            <CapsuleTextField
+            <EmailField
               ref={setEmailField}
               text={emailState}
-              placeholder="you@example.com"
               onTextChange={onEmailChange}
-              modifiers={[
-                keyboardType("email-address"),
-                autocorrectionDisabled(),
-                textInputAutocapitalization("never"),
-                textContentType("emailAddress"),
-                privacySensitive(),
-                disabled(isSaving || !emailFeatures),
-                submitLabel("next"),
-                onSubmit(focusBio),
-                accessibilityLabel("Email address"),
-                accessibilityHint(
-                  emailFeatures
-                    ? "Edit the email address for your account"
-                    : "Email change is disabled until email verification is configured",
-                ),
-              ]}
+              onSubmit={focusBio}
+              contentType="emailAddress"
+              hint={
+                emailFeatures
+                  ? "Edit the email address for your account"
+                  : "Email change is disabled until email verification is configured"
+              }
+              disabled={isSaving || !emailFeatures}
+              modifiers={[privacySensitive()]}
             />
             {emailFeatures ? (
               <HelperText>
