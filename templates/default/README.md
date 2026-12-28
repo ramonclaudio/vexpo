@@ -13,22 +13,37 @@ npx create-expo-app my-app --template @ramonclaudio/vexpo
 cd my-app
 ```
 
-Put your bundle id and Apple team id in `app.json` (`ios.bundleIdentifier` and `ios.appleTeamId`), then:
+1. Set your bundle id and Apple team id in `app.json`:
 
-```bash
-npx convex dev
-```
+   ```json
+   "ios": { "bundleIdentifier": "com.yourcompany.myapp", "appleTeamId": "ABCDE12345" }
+   ```
 
-Leave that running, and in a second terminal:
+   Have Xcode signed in to that team. The app uses Sign in with Apple, so Expo CLI signs it even for the simulator.
 
-```bash
-npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
-npx convex env set APP_BUNDLE_ID com.yourcompany.myapp.dev
-npx convex env set APPLE_TEAM_ID ABCDE12345
-npm run ios
-```
+2. Create your dev deployment. This writes `.env.local` with the Convex URLs, then keeps pushing `convex/` while you work:
 
-The app opens on the simulator at the sign-in screen. [Run it locally](#run-it-locally) explains each step, and [Ship it](#ship-it) takes it to TestFlight.
+   ```bash
+   npx convex dev
+   ```
+
+3. In a second terminal, set the values the backend needs. The dev build's bundle id ends in `.dev`:
+
+   ```bash
+   npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
+   npx convex env set APP_BUNDLE_ID com.yourcompany.myapp.dev
+   npx convex env set APPLE_TEAM_ID ABCDE12345
+   ```
+
+4. Build and run the app on the simulator:
+
+   ```bash
+   npm run ios
+   ```
+
+Until you set up Resend, sign-up verifies on its own and the flows that send email (codes, password reset, email change) are hidden.
+
+The app opens on the simulator at the sign-in screen. [Ship it](#ship-it) takes it to TestFlight.
 
 Every step uses the Expo, EAS and Convex CLIs directly. This README tells you which command to run and when.
 
@@ -76,39 +91,7 @@ The Free plan runs `deploy.yml`, `rotate-apple-secret.yml`, `checks.yml` and `pr
 
 See [Expo pricing](https://expo.dev/pricing) for the current plans.
 
-## Run it locally
-
-1. Set your bundle id and Apple team id in `app.json`:
-
-   ```json
-   "ios": { "bundleIdentifier": "com.yourcompany.myapp", "appleTeamId": "ABCDE12345" }
-   ```
-
-   Have Xcode signed in to that team. The app uses Sign in with Apple, so Expo CLI signs it even for the simulator.
-
-2. Create your dev deployment. This writes `.env.local` with the Convex URLs, then keeps pushing `convex/` while you work:
-
-   ```bash
-   npx convex dev
-   ```
-
-3. In a second terminal, set the values the backend needs. The dev build's bundle id ends in `.dev`:
-
-   ```bash
-   npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
-   npx convex env set APP_BUNDLE_ID com.yourcompany.myapp.dev
-   npx convex env set APPLE_TEAM_ID ABCDE12345
-   ```
-
-4. Build and run the app on the simulator:
-
-   ```bash
-   npm run ios
-   ```
-
-Until you set up Resend, sign-up verifies on its own and the flows that send email (codes, password reset, email change) are hidden.
-
-### Your daily loop
+## Your daily loop
 
 1. `npm start` starts the dev server (`expo start`). Edit a screen and it reloads. Press `j` for [React Native DevTools](https://docs.expo.dev/debugging/tools/), or `Shift+M` and pick Open expo-sqlite to browse the app's local storage ([inspector](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#browse-an-on-device-database)).
 2. `npx expo install <package>` adds a package at the version SDK 58 expects. If it has native code, run `npm run ios` again to rebuild (`expo run:ios`). Add `-- --device` to build onto a plugged-in iPhone with [Developer Mode](https://docs.expo.dev/guides/ios-developer-mode/) on.
@@ -201,7 +184,7 @@ The client secret lasts 180 days, so run it again before then. On a paid plan, a
 
    The app needs a record in App Store Connect first. After your first store build, `npx eas-cli@latest submit -p ios --latest` creates it when you sign in with your Apple ID. Or create it in [App Store Connect](https://appstoreconnect.apple.com/apps) (Apps, the plus button, New App) with your store bundle id. The Apple ID is listed under App Information.
 
-5. Create the production Convex deployment, and set the values from [Run it locally](#run-it-locally) and [Email with Resend](#email-with-resend) on it with `--prod`. Use the store bundle id, without `.dev`:
+5. Create the production Convex deployment, and set the values from [Quick start](#quick-start) and [Email with Resend](#email-with-resend) on it with `--prod`. Use the store bundle id, without `.dev`:
 
    ```bash
    npx convex deploy
