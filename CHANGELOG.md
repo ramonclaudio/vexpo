@@ -4,10 +4,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-28
+
+Two fixes for apps made from 0.8.1. You can add a field to the `users` table without breaking the profile screen, and the clock stays readable in every theme. Nothing here is breaking.
+
+### Updating from 0.8.1
+
+1. Bring over the whole `convex` folder and `src/app/_layout.tsx`, keeping your own changes.
+2. If you import `AuthUser` from `convex/functions.ts`, import it from `convex/auth.ts` instead.
+3. Deploy Convex, then publish an update. No packages or native code changed, so you don't need a new build.
+
 ### Fixed
 
 - Adding a field to the `users` table no longer breaks the profile query. The query's return type now comes from the table, so you only add the field once.
 - The clock and battery at the top of the screen stay readable when the app's theme is the opposite of the phone's. They followed the phone's setting, so they were black on dark or white on white in builds without the dev client. The cause is a bug in `react-native-screens` ([expo#55664](https://github.com/expo/expo/issues/55664)), so the root `Stack` sets the color itself until that's fixed.
+
+### Changed
+
+- Types that were written out by hand now come from the table, the validator or the library they describe.
+- `convex/functions.ts` no longer exports `AuthUser`. Import it from `convex/auth.ts`.
+- `@ramonclaudio/create-vexpo` is 0.8.2 too, so both packages share a version. Its code didn't change.
 
 ## [0.8.1] - 2026-12-27
 
@@ -768,7 +784,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/ramonclaudio/vexpo/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/ramonclaudio/vexpo/compare/v0.6.0...v0.7.0
