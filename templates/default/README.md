@@ -1,6 +1,8 @@
 # vexpo
 
-vexpo gives you a working iOS app to start from. It has screens, sign-in, a backend and email. When you are ready, it sends your app to TestFlight.
+I work on Expo a lot, and I wanted to make it simple for anyone to get started with it. So I took the stack I thought made the most sense and made vexpo, to help people get their apps on the App Store as fast as possible without having to redo everything every time. Now my friends and family have their own apps, wired up with everything I learned along the way.
+
+Sign-in, a backend, email and shipping to TestFlight are already wired up, so you just add your own accounts and keys. It's iOS only, and the screens are all native SwiftUI.
 
 ## What you get
 
@@ -23,37 +25,37 @@ vexpo gives you a working iOS app to start from. It has screens, sign-in, a back
 - Node 22 (22.13 or newer), Node 24 (24.3 or newer), or Node 26 or newer
 - An Apple Developer account
 - A [Convex](https://convex.dev) account
-- An [Expo](https://expo.dev) account, when you send the app to TestFlight
-- A [Resend](https://resend.com) account, when you want to send email
+- An [Expo](https://expo.dev) account once you're ready for TestFlight
+- A [Resend](https://resend.com) account once you want to send real emails
 
 ## Quick start
 
-1. Create the app:
+1. Create the app.
 
    ```bash
    npx create-expo-app my-app --template @ramonclaudio/vexpo
    cd my-app
    ```
 
-2. Open `app.json`. Add your bundle ID and team ID inside `expo`:
+2. Open `app.json` and add your bundle ID and team ID inside `expo`.
 
    ```json
    "ios": { "bundleIdentifier": "com.yourcompany.myapp", "appleTeamId": "ABCDE12345" }
    ```
 
-   The bundle ID is a name that only your app has. To find your team ID, sign in to your [Apple Developer account](https://developer.apple.com/account) and click **Membership details**.
+   The bundle ID is just a unique name for your app. You'll find your team ID in your [Apple Developer account](https://developer.apple.com/account) under **Membership details**.
 
-3. Open Xcode and sign in to the same team. Xcode needs this to build the app, even for the simulator.
+3. Open Xcode and sign in to that same team. The app uses Sign in with Apple, so it has to be signed even for the simulator.
 
-4. Start the backend. Keep this terminal open:
+4. Start the backend and leave this terminal open.
 
    ```bash
    npx convex dev
    ```
 
-   The first time, choose **Login or create an account**. Then create a new project. This makes your dev backend, which only you use.
+   The first time, it asks if you want to log in. Pick **Login or create an account** and then create a new project. That gives you your own dev backend, separate from the production one you'll set up later.
 
-5. Open a second terminal. Give the backend its settings:
+5. Open a second terminal and give the backend its settings.
 
    ```bash
    npx convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
@@ -61,42 +63,42 @@ vexpo gives you a working iOS app to start from. It has screens, sign-in, a back
    npx convex env set APPLE_TEAM_ID ABCDE12345
    ```
 
-   Use your own IDs. Keep `.dev` at the end of the bundle ID.
+   Swap in your own IDs, but keep the `.dev` at the end of the bundle ID, since that's what the dev version of your app uses.
 
-6. Run the app:
+6. Run the app.
 
    ```bash
    npm run ios
    ```
 
-The simulator opens the app on the sign-in screen. You can create an account now.
+That's it. The app opens on the simulator at the sign-in screen, and you can create an account.
 
-The app cannot send email yet. New accounts work without an email check. The app hides email codes, password reset and email change until you set up [email](#email-with-resend).
+It can't send email yet, so new accounts just work without an email check. Email codes, password reset and email change stay hidden until you [set up email](#email-with-resend).
 
-**Next:** [change the app](#work-on-your-app), [set up email](#email-with-resend) or [send it to TestFlight](#ship-it).
+From here you can [start changing the app](#work-on-your-app), [set up email](#email-with-resend) or [send it to TestFlight](#ship-it).
 
 ## Work on your app
 
-Run `npm start`. Then edit a file in `src/`, and the app changes on the simulator. Keep `npx convex dev` open when you edit files in `convex/`.
+Run `npm start`, edit a file in `src/` and the app updates on the simulator. If you're changing anything in `convex/`, keep `npx convex dev` running too so your changes get pushed.
 
-| To do this | Run this |
+| If you want to | Run this |
 | --- | --- |
 | Start the app again | `npm start` |
 | Add a package | `npx expo install <package>` |
-| Build the app again after you add native code | `npm run ios` |
+| Rebuild after you add a package with native code | `npm run ios` |
 | Run the app on your iPhone | `npm run ios -- --device` |
 | Check your code before you push | `npm run check` |
 | Check your packages | `npx expo-doctor` |
-| Correct the package versions | `npx expo install --fix` |
-| Find a server that you forgot to stop | `npx expo command:ps --active` |
+| Fix package versions | `npx expo install --fix` |
+| Find a dev server you forgot about | `npx expo command:ps --active` |
 
-To use your iPhone, connect it with a cable and turn on [Developer Mode](https://docs.expo.dev/guides/ios-developer-mode/).
+To run it on your iPhone, plug it in and turn on [Developer Mode](https://docs.expo.dev/guides/ios-developer-mode/) first.
 
-Use `npm start` and `npm run ios`, not `npx expo start` and `npx expo run:ios`. The npm commands give your test app its own name and bundle ID. You can then keep it next to the App Store app.
+I'd stick with `npm start` and `npm run ios` instead of running `npx expo start` or `npx expo run:ios` yourself. They give your test app its own name and bundle ID, so it can sit on your phone right next to the App Store one.
 
 ### See the app from the terminal
 
-These commands use [Maestro](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) to control the app. Keep `npm start` and the simulator open:
+These use [Maestro](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) to tap through the app for you, so you'll need that installed. Keep `npm start` running and the simulator open.
 
 ```bash
 npm run drive -- seed
@@ -104,27 +106,27 @@ npm run drive -- sign-in
 npm run drive -- open /settings --shot settings.png
 ```
 
-The first command creates a test account. The second one signs in. The third one opens a screen and saves a picture of it.
+The first one creates a test account, the second one signs in with it, and the third one opens a screen and saves a screenshot.
 
 ### Use a coding agent
 
-For Claude Code, add Expo's plugin:
+If you use Claude Code, this adds Expo's skills and their MCP server.
 
 ```bash
 claude plugin install expo@claude-plugins-official --scope project
 ```
 
-For other agents, see [Expo for AI agents](https://docs.expo.dev/agents/).
+For anything else, Expo has a page on [AI agents](https://docs.expo.dev/agents/).
 
 ## Email with Resend
 
-1. In [Resend](https://resend.com), add your domain and verify it. Use a subdomain, for example `mail.yourdomain.com`.
-2. Create an API key. Give it **Sending access** for that domain only.
-3. Add a webhook. Resend uses it to tell your backend what happened to each email.
-   - For the URL, use your Convex site URL and add `/resend-webhook`. The site URL is `EXPO_PUBLIC_CONVEX_SITE_URL` in `.env.local`.
-   - Select these events: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained` and `email.failed`.
-4. Keep open tracking and click tracking off. Click tracking changes the links in your emails.
-5. Give the settings to your backend:
+1. Add your domain in [Resend](https://resend.com) and verify it. I'd use a subdomain like `mail.yourdomain.com`, which is what Resend suggests too.
+2. Create an API key with **Sending access** for just that domain.
+3. Add a webhook, so your backend knows what happened to each email.
+   - The URL is your Convex site URL with `/resend-webhook` at the end. You'll find the site URL in `.env.local` as `EXPO_PUBLIC_CONVEX_SITE_URL`.
+   - The events you need are `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained` and `email.failed`.
+4. Leave open tracking and click tracking off, because click tracking rewrites the links in your emails.
+5. Give the settings to your backend.
 
    ```bash
    npx convex env set RESEND_API_KEY re_...
@@ -134,24 +136,24 @@ For other agents, see [Expo for AI agents](https://docs.expo.dev/agents/).
    npx convex env set REQUIRE_EMAIL_VERIFICATION true
    ```
 
-Your production backend has a different site URL, so add a second webhook for it. Then run the same commands with `--prod`.
+Production has its own site URL. When you get there, add a second webhook for it and run the same commands with `--prod` and the new webhook's secret.
 
 ## Sign in with Apple
 
-1. Do steps 1 and 2 of [Ship it](#ship-it). They turn on Sign in with Apple for your app.
-2. Open [Keys](https://developer.apple.com/account/resources/authkeys/list) in your Apple Developer account. Create a key for Sign in with Apple.
-3. Download the `.p8` file and put it in `credentials/`. Git ignores this folder.
-4. Run this command. Replace `<key id>` with the ID in the file name:
+1. Do steps 1 and 2 of [Ship it](#ship-it) first, since they turn on Sign in with Apple for your app.
+2. Go to [Keys](https://developer.apple.com/account/resources/authkeys/list) in your Apple Developer account and create a key for Sign in with Apple.
+3. Download the `.p8` file and put it in `credentials/`. Git ignores the keys you put in there, so they won't get committed.
+4. Run this, and swap `<key id>` for the ID in the file name.
 
    ```bash
    ROTATE_ENVIRONMENT=development APPLE_KEY_ID=<key id> APPLE_SIGN_IN_KEY=credentials/AuthKey_<key id>.p8 node scripts/rotate-apple-secret.mjs
    ```
 
-This makes a secret for your dev backend. **The secret stops after 180 days.** Run the command again before then.
+That takes care of your dev backend. **The secret only lasts 180 days**, so you'll have to run it again before then.
 
 ### Sign in with Apple in production
 
-Do all the steps from 1 to 6 of [Ship it](#ship-it) first. Then give Expo your key and start the workflow:
+Once you've done steps 1 to 6 of [Ship it](#ship-it), give Expo your key and run the workflow.
 
 ```bash
 npx eas-cli@latest env:set --environment production --environment development --name APPLE_KEY_ID --value <key id> --visibility plaintext
@@ -159,7 +161,7 @@ npx eas-cli@latest env:set --environment production --environment development --
 npx eas-cli@latest workflow:run .eas/workflows/rotate-apple-secret.yml -F environment=production
 ```
 
-On a paid Expo plan, Expo can do this on a schedule. Add these lines under `on:` in `rotate-apple-secret.yml`:
+If you're on a paid Expo plan, it can do this on a schedule so you don't have to remember. Just add this under `on:` in `rotate-apple-secret.yml`.
 
 ```yaml
   schedule:
@@ -168,37 +170,37 @@ On a paid Expo plan, Expo can do this on a schedule. Add these lines under `on:`
 
 ## Ship it
 
-You do steps 1 to 6 one time. After that, you only do step 7.
+You only do steps 1 to 6 once. After that, step 7 is all you need.
 
-1. Connect the project to Expo:
+1. Connect the project to Expo.
 
    ```bash
    npx eas-cli@latest init
    ```
 
-2. Let Expo sign your app. Sign in with your Apple ID when it asks:
+2. Set up signing, and sign in with your Apple ID when it asks.
 
    ```bash
    npx eas-cli@latest credentials:configure-build -p ios -e production
    ```
 
-   This also turns on Sign in with Apple and lets the widget share data with the app. If you use an API key and not your Apple ID, you must [create the App Group yourself](#create-the-app-group-yourself).
+   This also turns on Sign in with Apple and creates the App Group, which is how the widget gets its data from the app. If you'd rather use an API key than your Apple ID, you'll have to [create the App Group yourself](#create-the-app-group-yourself).
 
-3. Give Expo a key that can upload your app:
+3. Give Expo a key so it can upload your app.
 
    ```bash
    npx eas-cli@latest credentials -p ios
    ```
 
-   Choose **App Store Connect: Manage your API Key**. Then choose **Set up your project to use an API Key for Expo Submit**. Use a Team key. An individual key does not work.
+   Pick **App Store Connect: Manage your API Key** and then **Set up your project to use an API Key for Expo Submit**. It has to be a Team key, because an individual one won't work here.
 
-4. Create the app in [App Store Connect](https://appstoreconnect.apple.com/apps). Click the plus button, then **New App**, and use your bundle ID without `.dev`. Copy the Apple ID from **App Information** into `eas.json`:
+4. Create the app in [App Store Connect](https://appstoreconnect.apple.com/apps). Click the plus button, then **New App**, and use your bundle ID without the `.dev`. Then copy the Apple ID from **App Information** into `eas.json`.
 
    ```json
    "submit": { "production": { "ios": { "ascAppId": "1234567890", "metadataPath": "./store.config.json" } } }
    ```
 
-5. Create your production backend. This is the one that your users use:
+5. Create your production backend, which is the one your users will be on.
 
    ```bash
    npx convex deploy
@@ -207,9 +209,9 @@ You do steps 1 to 6 one time. After that, you only do step 7.
    npx convex env set --prod APPLE_TEAM_ID ABCDE12345
    ```
 
-   Do not add `.dev` to the bundle ID here. For email, also do the last step of [Email with Resend](#email-with-resend).
+   There's no `.dev` on the bundle ID this time. If you want email in production too, follow the end of [Email with Resend](#email-with-resend).
 
-6. Tell Expo where your backends are. Replace `<prod>` and `<dev>` with the names in your Convex URLs:
+6. Tell Expo where both backends are. Swap `<prod>` and `<dev>` for the names in your Convex URLs.
 
    ```bash
    npx eas-cli@latest env:set --environment production --name EXPO_PUBLIC_CONVEX_URL --value https://<prod>.convex.cloud --visibility plaintext
@@ -220,7 +222,7 @@ You do steps 1 to 6 one time. After that, you only do step 7.
    npx eas-cli@latest env:set --environment development --name CONVEX_DEPLOY_KEY --value "$(npx convex deployment token create expo-workflows --deployment dev)" --visibility secret
    ```
 
-7. Push your code to GitHub, then deploy:
+7. Push to GitHub and deploy.
 
    ```bash
    git push
@@ -229,40 +231,36 @@ You do steps 1 to 6 one time. After that, you only do step 7.
 
 ### What a deploy does
 
-1. Expo deploys your backend.
-2. Expo compares the native part of your app with your last builds.
-   - If it changed, Expo builds the app and uploads it to TestFlight.
-   - If it did not change, Expo sends an update. The app downloads it the next time it opens.
-3. If a step fails, Expo sends you an email.
+It deploys your backend first. Then it checks if the native part of your app matches a build you already have. If it doesn't, Expo makes a new build and uploads it to TestFlight. If it does, your change goes out as an update, and the app downloads it the next time it opens. If anything fails along the way, you get an email.
 
-To deploy each time you push to `main`, [connect your GitHub repository](https://docs.expo.dev/eas/workflows/get-started/#automate-workflows-with-github-events). To push without a deploy, put `[eas skip]` in the commit message.
+If you want it to deploy every time you push to `main`, [connect your GitHub repo](https://docs.expo.dev/eas/workflows/get-started/#automate-workflows-with-github-events). When you want to push without deploying, put `[eas skip]` in the commit message.
 
-If your project belongs to an Expo organization, put your username in `usernames` in `deploy.yml`. If you do not, you do not get the email. Do the same in `app-review.yml` if you add it.
+If your project is in an Expo organization, add your username to `usernames` in `deploy.yml`, otherwise you won't get that email. Same goes for `app-review.yml` if you add it.
 
 ### After your first deploy
 
-| To do this | Do this |
+| If you want to | Do this |
 | --- | --- |
 | Release a new App Store version | Change `version` in `app.json`. Then run `npx eas-cli@latest build -p ios -e production --auto-submit`. |
 | Undo a bad update | Run `npx eas-cli@latest update:rollback` ([how it works](https://docs.expo.dev/eas-update/rollbacks/)). |
-| Try a failed deploy again | Open the run on expo.dev and [start the failed jobs again](https://docs.expo.dev/eas/workflows/manage-workflow-runs/). |
+| Retry a failed deploy | Open the run on expo.dev and [rerun the failed jobs](https://docs.expo.dev/eas/workflows/manage-workflow-runs/). |
 | Find out why a job fails | Add `--ssh` to `workflow:run` to [open a terminal in the job](https://docs.expo.dev/eas/workflows/debug-with-ssh/). |
 | Find out why Expo made a new build | Run `npx eas-cli@latest fingerprint:compare`. |
-| Control who can change production | [Protect the `production` channel](https://docs.expo.dev/eas/protected-resources/). If you deploy from GitHub, give Expo's GitHub App the Release Manager role. |
+| Control who can change production | [Protect the `production` channel](https://docs.expo.dev/eas/protected-resources/). If you deploy from GitHub, give Expo's GitHub App the Release Manager role too. |
 
-Always start a new App Store version yourself. If you only change `version` and push, Expo sends an update and not a new build.
+For a new App Store version, always start the build yourself. If you only change `version` and push, it goes out as an update instead of a new build.
 
 ### Create the App Group yourself
 
-Do this only if you did not sign in with your Apple ID in step 2.
+You only need this if you didn't sign in with your Apple ID in step 2.
 
 1. Create the group `group.<your bundle id>` in [App Groups](https://developer.apple.com/account/resources/identifiers/list/applicationGroup).
 2. Turn it on for your app's identifier.
-3. Turn it on for `<your bundle id>.ExpoWidgetsTarget`.
+3. Turn it on for `<your bundle id>.ExpoWidgetsTarget` too.
 
 ## More workflows
 
-A workflow is a list of steps that Expo runs for you. Your app has two: `deploy.yml` and `rotate-apple-secret.yml`. You can add more:
+A workflow is just a list of steps that Expo runs for you. Your app comes with `deploy.yml` and `rotate-apple-secret.yml`, and there are seven more in the vexpo repo that you can add if you want them.
 
 | File | What it does | When it starts | What it needs |
 | --- | --- | --- | --- |
@@ -271,34 +269,32 @@ A workflow is a list of steps that Expo runs for you. Your app has two: `deploy.
 | `pr-preview.yml` | Adds a link that opens the pull request in a browser, and runs the Maestro tests | `preview` label | GitHub, a paid plan |
 | `development-builds.yml` | Builds the test app for the simulator and for iPhones | You start it | |
 | `testflight-feedback.yml` | Shows feedback and crashes from TestFlight | New feedback | App Store Connect |
-| `app-review.yml` | Emails you the result of App Review | Apple answers | App Store Connect |
+| `app-review.yml` | Emails you the result of App Review | Apple's answer | App Store Connect |
 | `observe-new-error.yml` | Shows each new error that stops the app | New error | GitHub |
 
-To add one, replace `<file>` with its name:
+To add one, swap `<file>` for its name.
 
 ```bash
 curl -fsSL --create-dirs -o .eas/workflows/<file> https://raw.githubusercontent.com/ramonclaudio/vexpo/main/workflows/<file>
 ```
 
-To connect App Store Connect, run `npx eas-cli@latest integrations:asc:connect`.
+For the ones that need App Store Connect, run `npx eas-cli@latest integrations:asc:connect` to connect it. And if you want to start a workflow yourself, it's `npx eas-cli@latest workflow:run .eas/workflows/<file>`.
 
-To start a workflow yourself, run `npx eas-cli@latest workflow:run .eas/workflows/<file>`.
-
-Expo's Free plan has a monthly limit for builds and updates. Paid plans have higher limits, schedules and browser previews. See [Expo pricing](https://expo.dev/pricing).
+Expo's Free plan has a monthly limit on builds and updates. The paid plans raise that and add schedules and browser previews, and [Expo's pricing page](https://expo.dev/pricing) has the details.
 
 ## Account security
 
-- **Leaked passwords.** The app refuses a password that was in a data leak. It asks [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords), but never sends the password. If that service is down, people cannot sign up, change a password or reset one. To turn this off, remove `haveIBeenPwned` from `convex/auth.ts`.
-- **Two-factor.** People with a password can turn this on in Profile. After the password, the app asks for a code from an authenticator app. It also gives them backup codes. Email codes, Apple and passkeys do not need this second code.
-- **Passkeys.** A passkey works only with the domain that made it. If you want your own domain for Convex, set it up before you launch. If you change it later, the old passkeys stop working.
+- **Leaked passwords** get refused when someone signs up, changes their password or resets it. The app checks with [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords) and never sends them the password. The catch is that if their service is down, all three stop working until it's back. If you don't want that, remove `haveIBeenPwned` from `convex/auth.ts`.
+- **Two-factor** is in Profile for anyone with a password. After the password, the app asks for a code from their authenticator app, and they get backup codes too. Email codes, Apple and passkeys skip that second step.
+- **Passkeys** only work on the domain they were made on. If you want your own domain for Convex, set it up before you launch, because changing it later breaks the passkeys people already have.
 
-To test passkeys with a development build on an iPhone, open Settings, then Developer. Turn on **Associated Domains Development**.
+To test passkeys on an iPhone with a development build, go to Settings, then Developer, and turn on **Associated Domains Development**.
 
 ## App Store
 
-Read [`app-store/README.md`](app-store/README.md) for the settings that you make one time.
+I put together a list of the App Store Connect settings you only have to do once, and it's in [`app-store/README.md`](app-store/README.md).
 
-Keep your App Store text in `store.config.json`. Copy `store.config.example.json` to start. After Apple processes your first build, send the text:
+Your App Store text goes in `store.config.json`, and you can copy `store.config.example.json` to start. Once Apple has processed your first build, this sends it over.
 
 ```bash
 npx eas-cli@latest metadata:push
@@ -306,10 +302,10 @@ npx eas-cli@latest metadata:push
 
 ## Good to know
 
-- A Release build on your Mac uses your dev backend. Builds from Expo use the URLs from step 6 of [Ship it](#ship-it).
-- `npx eas-cli@latest env:pull` replaces your `.env.local`. Add `--path <other file>` to keep it.
-- To open a screen from a link, run `npx uri-scheme open "my-appdev://settings" --ios`. Replace `my-app` with the `slug` in `app.json`.
-- To run the Maestro tests, first make a Release build with `npx expo run:ios --configuration Release`. Then run `maestro test -e MAESTRO_APP_ID=<bundle id> .maestro`.
-- When you change to a new Expo SDK, compare `fingerprint.config.js` with the `balanced` preset in `@expo/fingerprint`. The file is a copy of that preset plus `ExpoConfigExtraSection`.
+- If you make a Release build on your Mac, it still talks to your dev backend. Builds from Expo use the URLs from step 6 of [Ship it](#ship-it).
+- `npx eas-cli@latest env:pull` replaces your `.env.local`, so add `--path <other file>` if you want to keep it.
+- You can open a screen from a link with `npx uri-scheme open "my-appdev://settings" --ios`. Swap `my-app` for the `slug` in your `app.json`.
+- The Maestro tests need a Release build, so run `npx expo run:ios --configuration Release` first and then `maestro test -e MAESTRO_APP_ID=<bundle id> .maestro`.
+- When you move to a new Expo SDK, compare `fingerprint.config.js` with the `balanced` preset in `@expo/fingerprint`. It's a copy of that preset with `ExpoConfigExtraSection` added.
 
-vexpo is an independent project. Expo does not make, maintain or endorse it.
+vexpo is my own independent project. It isn't made, maintained or endorsed by Expo.

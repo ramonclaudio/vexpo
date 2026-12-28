@@ -1,6 +1,8 @@
 # vexpo
 
-vexpo gives you a working iOS app to start from. It has screens, sign-in, a backend and email. When you are ready, it sends your app to TestFlight.
+I work on Expo a lot, and I wanted to make it simple for anyone to get started with it. So I took the stack I thought made the most sense and made vexpo, to help people get their apps on the App Store as fast as possible without having to redo everything every time. Now my friends and family have their own apps, wired up with everything I learned along the way.
+
+Sign-in, a backend, email and shipping to TestFlight are already wired up, so you just add your own accounts and keys. It's iOS only, and the screens are all native SwiftUI.
 
 ## Quick start
 
@@ -9,16 +11,16 @@ npx create-expo-app my-app --template @ramonclaudio/vexpo
 cd my-app
 ```
 
-Then follow the [quick start](templates/default/README.md#quick-start) from step 2. At the end, the app runs on your simulator.
+Then pick up the [quick start](templates/default/README.md#quick-start) from step 2, and you'll have the app running on your simulator.
 
 ## What you get
 
-- **Screens.** Native SwiftUI screens, tabs, Liquid Glass and a widget, made with Expo SDK 58.
-- **Sign-in.** Password, email code, passkey, Apple or guest account, with [Better Auth](https://better-auth.com).
-- **Backend.** A database and server code, with [Convex](https://convex.dev).
-- **Email.** Sign-in codes and password resets, with [Resend](https://resend.com).
-- **Releases.** Push your code to `main`. [Expo Workflows](https://docs.expo.dev/eas/workflows/introduction/) sends it to TestFlight or to the phones that have your app.
-- **Reports.** Speed, errors and crashes, with [Expo Observe](https://docs.expo.dev/eas/observe/introduction/).
+- Native SwiftUI screens and tabs, Liquid Glass and a widget, all on Expo SDK 58.
+- Sign-in with a password, an email code, a passkey, Apple or a guest account, using [Better Auth](https://better-auth.com).
+- A database and server code with [Convex](https://convex.dev).
+- Emails for sign-in codes and password resets through [Resend](https://resend.com).
+- [Expo Workflows](https://docs.expo.dev/eas/workflows/introduction/) to ship it, so you push to `main` and it goes to TestFlight or straight to the phones that already have your app.
+- Speed, error and crash reports from [Expo Observe](https://docs.expo.dev/eas/observe/introduction/).
 
 ## What you need
 
@@ -26,10 +28,8 @@ Then follow the [quick start](templates/default/README.md#quick-start) from step
 - Node 22 (22.13 or newer), Node 24 (24.3 or newer), or Node 26 or newer
 - An Apple Developer account
 - A Convex account
-- An Expo account, when you send the app to TestFlight
-- A Resend account, when you want to send email
-
-vexpo makes iOS apps only.
+- An Expo account once you're ready for TestFlight
+- A Resend account once you want to send real emails
 
 ## Learn more
 
@@ -40,8 +40,8 @@ vexpo makes iOS apps only.
 - [Add more workflows](templates/default/README.md#more-workflows)
 - [See what changed](CHANGELOG.md)
 
-vexpo is an independent project. Expo does not make, maintain or endorse it.
+vexpo is my own independent project. It isn't made, maintained or endorsed by Expo.
 
 ## License
 
-This repository uses the MIT license. The template uses 0BSD, so your app starts without a license.
+This repo is MIT. The template is 0BSD, like Expo's own templates, so your app starts without a license.
