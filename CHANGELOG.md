@@ -10,14 +10,17 @@ New apps install again, and the app no longer closes after launch when you're si
 
 ### Updating from 0.8.0
 
-1. Set the packages you have to the versions in the template's `package.json`. Add `@better-auth/passkey`, `@expo/app-integrity`, `@simplewebauthn/server` and `expo-better-auth-passkey`, then run `npm install`.
+1. Set the packages you have to the versions in the template's `package.json`. Add `@better-auth/passkey` and `expo-better-auth-passkey`, then run `npm install`.
 2. Bring these over together, keeping your own changes:
    - the whole `convex` folder, `app.config.ts` and `eslint.config.js`
-   - in `src/app`: `_layout.tsx`, `(app)/_layout.tsx`, `(app)/auth/sign-in.tsx`, `(app)/auth/sign-up.tsx`, and `index.tsx`, `passkeys.tsx` and `two-factor.tsx` in `(app)/profile`
-   - in `src/lib`: `app-attest.ts`, `auth-client.ts`, `convex-auth.tsx`, `events.ts`, `otp-requests.ts`, `passkeys.ts` and `two-factor.ts`
-   - `src/hooks/use-passkey-sign-in.ts`, `src/components/auth/two-factor-challenge.tsx` and `src/components/profile/account-actions.tsx`
+   - in `src/app`: `_layout.tsx`, `(app)/_layout.tsx`, `(app)/(tabs)/(search)/index.tsx`, `(app)/auth/sign-in.tsx`, `(app)/auth/sign-up.tsx`, and `index.tsx`, `passkeys.tsx` and `two-factor.tsx` in `(app)/profile`
+   - in `src/lib`: `auth-client.ts`, `convex-auth.tsx`, `deep-link.ts`, `events.ts`, `otp-requests.ts`, `passkeys.ts` and `two-factor.ts`
+   - in `src/components`: `auth/fields.tsx`, `auth/two-factor-challenge.tsx`, `profile/account-actions.tsx` and `ui/page.tsx`
+   - `src/hooks/use-passkey-sign-in.ts`
+
+   Then delete `src/app/(app)/linked.tsx`.
 3. Make sure every deployment has a `BETTER_AUTH_SECRET`. Auth stops without one now (see Security).
-4. Ship a new build before you publish updates. Passkeys and App Attest add native modules, so the runtime version changed.
+4. Ship a new build before you publish updates. Passkeys add a native module, so the runtime version changed.
 
 ### Security
 
@@ -41,24 +44,31 @@ New apps install again, and the app no longer closes after launch when you're si
 - Passkeys. Sign in with one, and add or remove them under Profile. The backend offers them when `APPLE_TEAM_ID` and `APP_BUNDLE_ID` are set. A passkey belongs to your Convex site's domain, so pick a custom domain before you launch. The Better Auth component moved into `convex/betterAuth` to add their table, and existing accounts stay.
 - Sign-up, change password and reset password refuse a password found in a data breach, using Better Auth's Have I Been Pwned plugin. It sends the first 5 characters of the password's hash, never the password. When the service is down, those three stop until it's back.
 - The sign-in screen says how you signed in last time on this phone.
-- App Attest, off by default. With `APP_ATTEST` set on the backend, sign-in, sign-up and email code requests must come from your app on a real Apple device. The simulator can't sign in while it's on.
 - Verifying an email removes any two-factor and passkeys added by someone who signed up with it first, along with their password.
 - `npm run check` typechecks the app and the Convex functions, lints the whole project and runs the tests. `checks.yml` runs it too.
 - `npm run drive` lets you or an agent see a change on the booted simulator. `seed` creates a test account on your dev deployment, `sign-in` signs it in, and `open /settings --shot settings.png` opens a screen and saves a screenshot. It needs [Maestro](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli).
-- `npm test` covers the account lifecycle, two-factor, passkeys, App Attest, the sign-in limits, and what guests and accounts pending deletion can't change. It runs the real Convex functions and Better Auth in memory with random inputs, using `convex-test` and `fast-check`.
+- `npm test` covers the account lifecycle, two-factor, passkeys, the sign-in limits, and what guests and accounts pending deletion can't change. It runs the real Convex functions and Better Auth in memory with random inputs, using `convex-test` and `fast-check`.
 
 ### Changed
 
 - A launch asks the server for one Convex token at most, down from two or three. The app uses the one Better Auth already saved on the phone while it's still valid.
 - The nightly cleanups delete accounts in batches. On a local Convex backend, 50 unverified accounts take 0.18 seconds instead of 8.1.
 - The Convex functions use Better Auth's tables through typed helpers in `convex/authAdapter.ts`, so a misspelled field fails the typecheck.
-- Lint covers `convex/`, `tests/` and `scripts/` too. It rejects `components.betterAuth.adapter` outside `convex/authAdapter.ts`, and `localStorage` outside `src/lib/storage.ts`.
+- Lint covers `convex/`, `tests/` and `scripts/` too. It rejects `components.betterAuth.adapter` outside `convex/authAdapter.ts`, and `localStorage` outside `src/lib/storage.ts`. In the app it also rejects React Native's own views, `Redirect`, `font` in place of `useDynamicFont`, and icons without an accessibility modifier.
 - `better-auth` and `@better-auth/expo` are on 1.7.32. `src/lib/auth-client.ts` declares the Convex plugin itself, because importing it breaks the production bundle from 1.7.31 on. The bundle is 6% smaller.
 - `expo` is on 58.1.5 with the current SDK 58 packages, `convex` on 1.52.0, `convex-helpers` on 0.1.140 and `@convex-dev/rate-limiter` on 0.5.0.
-- `AGENTS.md` follows Expo's current file and no longer contradicts itself about commands and platforms.
+- `AGENTS.md` is 8 lines, down from 58. Lint, the tests and the permissions in `.claude/settings.json` cover most of the rules it listed.
+- The sign-in, sign-up, password, profile and security screens share one layout (`src/components/ui/page.tsx`) and one set of fields (`src/components/auth/fields.tsx`).
 - The App Store checklist has Apple's January 12, 2027 deadline for the new age rating questions, the current screenshot sizes, and trader status as a required step.
 - The theme's colors are typed as `ColorValue`. 0.7.0 said so, but a cast to `string` was left.
 - `package.json` blocks the install scripts of `esbuild` and `fsevents` through `allowScripts`, so npm 12 doesn't warn about them. Neither needs them.
+
+### Removed
+
+- The Linked screen, which listed the parameters of the last link you opened, and its `/linked` path.
+- Copy Auth Session ID and Show Env in the developer menu. Reset App Data stays.
+- The search field in Help. It searched seven questions.
+- `.claude/settings.json` no longer turns on Expo's Claude Code plugin. To add it, run `claude plugin install expo@claude-plugins-official --scope project`.
 
 ## [0.8.0] - 2026-12-13
 
