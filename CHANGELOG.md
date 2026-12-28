@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 ### Fixed
 
 - Adding a field to the `users` table no longer breaks the profile query. The query's return type now comes from the table, so you only add the field once.
+- The clock and battery at the top of the screen stay readable when the app's theme is the opposite of the phone's. They followed the phone's setting, so they were black on dark or white on white in builds without the dev client. The cause is a bug in `react-native-screens` ([expo#55664](https://github.com/expo/expo/issues/55664)), so the root `Stack` sets the color itself until that's fixed.
 
 ## [0.8.1] - 2026-12-27
 
