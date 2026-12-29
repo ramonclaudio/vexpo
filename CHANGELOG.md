@@ -4,7 +4,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
-The template is on Expo SDK 59 and React Native 0.89. The screens and the backend work the same as before, but the native code changed, so you need a new build.
+## [0.9.0] - 2026-12-29
+
+The template is on Expo SDK 59, which is still a beta, and React Native 0.89. The screens and the backend work the same as before, but the native code changed, so you need a new build.
 
 ### Updating from 0.8.2
 
@@ -803,7 +805,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/ramonclaudio/vexpo/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/ramonclaudio/vexpo/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...v0.8.0
