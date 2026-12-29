@@ -8,10 +8,10 @@ Sign-in, a backend, email and shipping to TestFlight are already wired up, so yo
 
 | Part | Made with |
 | --- | --- |
-| Native SwiftUI screens | [Expo UI](https://docs.expo.dev/versions/v58.0.0/sdk/ui/swift-ui/) |
+| Native SwiftUI screens | [Expo UI](https://docs.expo.dev/versions/v59.0.0/sdk/ui/swift-ui/) |
 | Tabs | [Expo Router native tabs](https://docs.expo.dev/router/advanced/native-tabs/) |
-| Liquid Glass | [`expo-glass-effect`](https://docs.expo.dev/versions/v58.0.0/sdk/glass-effect/) |
-| A widget for the Home Screen and Lock Screen | [`expo-widgets`](https://docs.expo.dev/versions/v58.0.0/sdk/widgets/) |
+| Liquid Glass | [`expo-glass-effect`](https://docs.expo.dev/versions/v59.0.0/sdk/glass-effect/) |
+| A widget for the Home Screen and Lock Screen | [`expo-widgets`](https://docs.expo.dev/versions/v59.0.0/sdk/widgets/) |
 | A database and server code | [Convex](https://convex.dev) |
 | Sign-in with a password, email code, passkey, Apple or guest account | [Better Auth](https://better-auth.com) |
 | Email | [Resend](https://resend.com) |

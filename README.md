@@ -20,7 +20,7 @@ Then pick up the [quick start](templates/default/README.md#quick-start) from ste
 
 ## What you get
 
-- Native SwiftUI screens and tabs, Liquid Glass and a widget, all on Expo SDK 58.
+- Native SwiftUI screens and tabs, Liquid Glass and a widget, all on Expo SDK 59.
 - Sign-in with a password, an email code, a passkey, Apple or a guest account, using [Better Auth](https://better-auth.com).
 - A database and server code with [Convex](https://convex.dev).
 - Emails for sign-in codes and password resets through [Resend](https://resend.com).

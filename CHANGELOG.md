@@ -4,6 +4,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+The template is on Expo SDK 59 and React Native 0.89. The screens and the backend work the same as before, but the native code changed, so you need a new build.
+
+### Updating from 0.8.2
+
+1. Copy the `patches` folder and the `postinstall` script from `package.json`. Set the packages you have to the versions in the template's `package.json`, add `patch-package`, then run `npm install`.
+2. Bring over `convex/auth.ts` and `src/hooks/use-scene-privacy.ts`, keeping your own changes.
+3. Add `useCocoaPods: false` to `ios` in `app.config.ts`, then run `npm run prebuild -- --clean` so the `ios` folder gets made again without CocoaPods.
+4. Check Expo's [SDK 59 post](https://expo.dev/changelog/sdk-59-beta) for breaking changes in anything you added yourself.
+5. Deploy Convex, then ship a new build before you publish updates.
+
+### Changed
+
+- The template moved to Expo SDK 59, React Native 0.89, Reanimated 4.8 and Gesture Handler 3.5. It still needs Xcode 26.4 or newer.
+- iOS builds with Swift Package Manager instead of CocoaPods, the same as new Expo apps on SDK 59. If you need CocoaPods, set `useCocoaPods` to `true` in `app.config.ts`.
+- `expo-widgets` is pinned to 59.0.6 with a patch, because the widget doesn't build without CocoaPods yet. It needs compiled files that `@expo/ui` 59.0.6 doesn't come with, so the patch builds `@expo/ui` from source instead.
+- `expo-observe` is pinned to 59.0.5 with a patch, because that version doesn't compile with Xcode 27.3. The patch is the fix from [expo#56102](https://github.com/expo/expo/pull/56102), and it goes away once a version with the fix is out.
+- `convex/auth.ts` gets the user's type from `schema.doc()`. `doc` from `convex-helpers` is deprecated.
+- The screens that hide your details in the app switcher use React Native's new `useAppState` hook.
+
 ## [0.8.2] - 2026-12-28
 
 Two fixes for apps made from 0.8.1. You can add a field to the `users` table without breaking the profile screen, and the clock stays readable in every theme. Nothing here is breaking.
