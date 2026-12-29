@@ -47,6 +47,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     ios: {
       ...config.ios,
+      useCocoaPods: false,
       icon: "./assets/vexpo.icon",
       bundleIdentifier: IOS_BUNDLE_ID,
       usesAppleSignIn: true,
