@@ -8,7 +8,7 @@ Please don't open a public issue. Use [GitHub's private reporting](https://githu
 
 Tell me which version you're on, what someone could do with it and how to reproduce it. Leave out real keys and personal data, and only test on your own app and accounts.
 
-I'll reply within 3 business days and tell you within 7 if I can reproduce it. Once a fix is out I'll publish an advisory and credit you, unless you'd rather I didn't.
+I'll try to read it and get back to you within 7 days.
 
 ## What's covered
 
