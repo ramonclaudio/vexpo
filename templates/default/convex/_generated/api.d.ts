@@ -20,6 +20,7 @@ import type * as env from "../env.js";
 import type * as functions from "../functions.js";
 import type * as guestTwoFactor from "../guestTwoFactor.js";
 import type * as http from "../http.js";
+import type * as push from "../push.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as users from "../users.js";
 
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   functions: typeof functions;
   guestTwoFactor: typeof guestTwoFactor;
   http: typeof http;
+  push: typeof push;
   rateLimit: typeof rateLimit;
   users: typeof users;
 }>;
@@ -76,4 +78,5 @@ export declare const components: {
   betterAuth: import("../betterAuth/_generated/component.js").ComponentApi<"betterAuth">;
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  pushNotifications: import("@convex-dev/expo-push-notifications/_generated/component.js").ComponentApi<"pushNotifications">;
 };

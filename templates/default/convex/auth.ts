@@ -48,6 +48,7 @@ const SEVEN_DAYS = 7 * ONE_DAY;
 const TEN_MINUTES = 10 * ONE_MINUTE;
 
 export const SESSION_MAX_AGE_MS = SEVEN_DAYS * 1000;
+const SIGN_IN_ALERT_DELAY_MS = 5000;
 
 const authFunctions: AuthFunctions = internal.auth;
 
@@ -61,7 +62,7 @@ export async function getUserByAuthId(
     .unique();
 }
 
-export async function purgeAppUser(ctx: MutationCtx, authId: string): Promise<void> {
+async function purgeAppUser(ctx: MutationCtx, authId: string): Promise<void> {
   const user = await getUserByAuthId(ctx, authId);
   if (user) await deleteAppUser(ctx, user);
 }
@@ -187,10 +188,28 @@ export const authComponent = createClient<DataModel, typeof authSchema>(componen
         await purgeAppUser(ctx, authUser._id);
       },
     },
+    ...(env.pushNotifications && {
+      session: {
+        onCreate: async (ctx, session) => {
+          await ctx.scheduler.runAfter(SIGN_IN_ALERT_DELAY_MS, internal.push.announceSignIn, {
+            sessionId: session._id,
+          });
+        },
+        onDelete: async (ctx, session) => {
+          await ctx.scheduler.runAfter(0, internal.push.sessionEnded, { sessionId: session._id });
+        },
+      },
+    }),
   },
 });
 
 export const { onCreate, onDelete } = authComponent.triggersApi();
+
+function androidOrigin(fingerprint: string): string {
+  const bytes = fingerprint.split(":").map((hex) => parseInt(hex, 16));
+  const hash = btoa(String.fromCharCode(...bytes));
+  return `android:apk-key-hash:${hash.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+}
 
 export const createAuth = (ctx: GenericCtx<DataModel>) => {
   let proof: ClaimProof | undefined;
@@ -205,7 +224,10 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
   return betterAuth({
     baseURL: env.convexSiteUrl,
     secret: env.authSecret,
-    trustedOrigins: [env.siteUrl, env.siteUrl.replace("://", "dev://")],
+    trustedOrigins: [
+      env.siteUrl,
+      ...env.android.certificates.map(androidOrigin),
+    ],
     database: authComponent.adapter(ctx),
     hooks: {
       before: createAuthMiddleware(async (hookCtx) => {
@@ -416,15 +438,17 @@ export const getEnabledProviders = query({
     apple: v.boolean(),
     emailFeatures: v.boolean(),
     guest: v.boolean(),
-    passkeys: v.boolean(),
+    push: v.boolean(),
+    passkeys: v.object({ ios: v.boolean(), android: v.boolean() }),
   }),
   handler: async () => {
     const apple = !!process.env.APPLE_CLIENT_ID && !!process.env.APPLE_CLIENT_SECRET;
     const emailFeatures = env.requireEmailVerification;
-    const passkeys =
-      env.convexSiteUrl.startsWith("https://") &&
-      !!process.env.APPLE_TEAM_ID &&
-      !!process.env.APP_BUNDLE_ID;
-    return { apple, emailFeatures, guest: env.guestMode, passkeys };
+    const isSecure = env.convexSiteUrl.startsWith("https://");
+    const passkeys = {
+      ios: isSecure && !!process.env.APPLE_TEAM_ID && !!process.env.APP_BUNDLE_ID,
+      android: isSecure && !!env.android.package && env.android.certificates.length > 0,
+    };
+    return { apple, emailFeatures, guest: env.guestMode, push: env.pushNotifications, passkeys };
   },
 });
