@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation } from "./_generated/server";
 import { createAuth, getUserByAuthId } from "./auth";
 import { findAuthDoc, updateAuthDoc } from "./authAdapter";
+import { scheduleDeletion } from "./users";
 
 export const cancelPendingDeletion = internalMutation({
   args: { authId: v.string() },
@@ -13,6 +14,19 @@ export const cancelPendingDeletion = internalMutation({
     if (!user?.deletedAt) return false;
     await ctx.db.patch("users", user._id, { deletedAt: undefined, updatedAt: Date.now() });
     return true;
+  },
+});
+
+export const deleteAccount = internalMutation({
+  args: { email: v.string() },
+  returns: v.object({ deletedAt: v.number() }),
+  handler: async (ctx, { email }) => {
+    const authUser = await findAuthDoc(ctx, "user", [
+      { field: "email", value: email.trim().toLowerCase() },
+    ]);
+    const user = authUser && (await getUserByAuthId(ctx, authUser._id));
+    if (!user) throw new Error("There's no account with that email");
+    return { deletedAt: await scheduleDeletion(ctx, user) };
   },
 });
 
