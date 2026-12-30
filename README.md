@@ -7,7 +7,9 @@
 
 I work on Expo a lot, and I wanted to make it simple for anyone to get started with it. So I took the stack I thought made the most sense and made vexpo, to help people get their apps on the App Store as fast as possible without having to redo everything every time. Now my friends and family have their own apps, wired up with everything I learned along the way.
 
-Sign-in, a backend, email and shipping to TestFlight are already wired up, so you just add your own accounts and keys. It's iOS only, and the screens are all native SwiftUI.
+The app, the backend, sign-in, email and shipping to TestFlight already work together, so you just add your own accounts and keys. It's for iPhone and iPad, and the screens are all native SwiftUI.
+
+<img alt="The sign-in screen, the profile, Settings in dark mode and the widget on an iPhone" src=".github/screens.webp">
 
 ## Quick start
 
@@ -20,12 +22,24 @@ Then pick up the [quick start](templates/default/README.md#quick-start) from ste
 
 ## What you get
 
-- Native SwiftUI screens and tabs, Liquid Glass and a widget, all on Expo SDK 59.
-- Sign-in with a password, an email code, a passkey, Apple or a guest account, using [Better Auth](https://better-auth.com).
-- A database and server code with [Convex](https://convex.dev).
-- Emails for sign-in codes and password resets through [Resend](https://resend.com).
-- [Expo Workflows](https://docs.expo.dev/eas/workflows/introduction/) to ship it, so you push to `main` and it goes to TestFlight or straight to the phones that already have your app.
-- Speed, error and crash reports from [Expo Observe](https://docs.expo.dev/eas/observe/introduction/).
+- **The app** is made with [Expo](https://expo.dev) SDK 59. You write the screens in TypeScript and they're native SwiftUI, with native tabs, Liquid Glass and a widget.
+- **The backend** is [Convex](https://convex.dev). Your database and your server code live in the same project as the app, and your screens update on their own when the data changes.
+- **Accounts** use [Better Auth](https://better-auth.com), and it runs inside your Convex backend. People can sign in with a password, an email code, a passkey, Apple or a guest account, and turn on two-factor.
+- **Emails** go through [Resend](https://resend.com). That's the sign-in codes, email checks, password resets and email changes.
+- **Shipping** is on [Expo Services](https://docs.expo.dev/eas/). You push to `main`, and [Expo Workflows](https://docs.expo.dev/eas/workflows/introduction/) sends it to TestFlight or straight to the phones that already have your app.
+- **After it ships**, [Expo Observe](https://docs.expo.dev/eas/observe/introduction/) shows you how fast it is and when it breaks, with errors, crashes and freezes.
+
+There's a longer list in the [template's README](templates/default/README.md#what-you-get).
+
+It runs on iPad too, where the tabs move to the top or into a sidebar.
+
+<img alt="Settings on an iPad, with the tabs in a sidebar" src=".github/ipad.webp" width="700">
+
+## Build something with it
+
+The template's README walks you through your first feature. It's a list of notes, which takes a table, some server code and a screen. A new note shows up on every device on its own, and you can [follow the steps here](templates/default/README.md#build-your-first-feature).
+
+<img alt="Tapping Add a note on the Home screen, then a second note from another device showing up on its own" src=".github/first-feature.webp" width="300">
 
 ## What you need
 
@@ -36,8 +50,12 @@ Then pick up the [quick start](templates/default/README.md#quick-start) from ste
 - An Expo account once you're ready for TestFlight
 - A Resend account once you want to send real emails
 
+Convex, Expo and Resend all have a free plan you can start on.
+
 ## Learn more
 
+- [Build your first feature](templates/default/README.md#build-your-first-feature)
+- [Make it yours](templates/default/README.md#make-it-yours)
 - [Work on your app](templates/default/README.md#work-on-your-app)
 - [Set up email](templates/default/README.md#email-with-resend)
 - [Set up Sign in with Apple](templates/default/README.md#sign-in-with-apple)

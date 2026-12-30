@@ -14,6 +14,7 @@ One-time settings you make in App Store Connect. `[metadata:push]` items also li
 ## App Privacy
 
 - `[dashboard]` Data-collection nutrition labels. The template collects contact info, user content (the profile photo and bio) and a User ID linked to identity, plus a Device ID, usage data, coarse location and diagnostics that aren't ([Expo Update privacy answers](https://docs.expo.dev/eas-update/store-privacy-declarations/), [Expo Observe privacy answers](https://docs.expo.dev/eas/observe/reference/store-privacy-declarations/)). `expo-observe` accounts for the usage data, the country it derives from the IP address, and most of the diagnostics. The device id under identifiers and the crash data under diagnostics also come from `expo-updates`, so they stay without `expo-observe`. Contact info, user content and diagnostics are for app functionality, identifiers for app functionality and analytics, and usage data and location for analytics. Nothing is used for tracking. The message and rating sent from Help are user content too, not linked to identity, for analytics.
+- When you add a package with native code, look for a `PrivacyInfo.xcprivacy` file in it and copy its reasons into `privacyManifests` in `app.config.ts`.
 - `[metadata:push]` Privacy policy URL
 
 ## Pricing and Availability

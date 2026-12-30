@@ -1,7 +1,7 @@
 {
   "name": "@ramonclaudio/vexpo",
   "version": "0.9.0",
-  "description": "An opinionated Expo template for iOS with Convex, Better Auth, Resend, Expo Observe and Expo Workflows.",
+  "description": "An opinionated Expo template for iPhone and iPad with a Convex backend, Better Auth for accounts, Resend for email and Expo Services for shipping.",
   "license": "0BSD",
   "repository": {
     "type": "git",

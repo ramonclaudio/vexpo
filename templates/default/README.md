@@ -2,22 +2,62 @@
 
 I work on Expo a lot, and I wanted to make it simple for anyone to get started with it. So I took the stack I thought made the most sense and made vexpo, to help people get their apps on the App Store as fast as possible without having to redo everything every time. Now my friends and family have their own apps, wired up with everything I learned along the way.
 
-Sign-in, a backend, email and shipping to TestFlight are already wired up, so you just add your own accounts and keys. It's iOS only, and the screens are all native SwiftUI.
+The app, the backend, sign-in, email and shipping to TestFlight already work together, so you just add your own accounts and keys. It's for iPhone and iPad, and the screens are all native SwiftUI.
+
+<img alt="The sign-in screen, the profile, Settings in dark mode and the widget on an iPhone" src="https://raw.githubusercontent.com/ramonclaudio/vexpo/main/.github/screens.webp">
 
 ## What you get
+
+### The app
+
+You write it in TypeScript with [Expo](https://expo.dev), and what people see is native.
 
 | Part | Made with |
 | --- | --- |
 | Native SwiftUI screens | [Expo UI](https://docs.expo.dev/versions/v59.0.0/sdk/ui/swift-ui/) |
-| Tabs | [Expo Router native tabs](https://docs.expo.dev/router/advanced/native-tabs/) |
+| Tabs, and a sidebar on iPad | [Expo Router native tabs](https://docs.expo.dev/router/advanced/native-tabs/) |
 | Liquid Glass | [`expo-glass-effect`](https://docs.expo.dev/versions/v59.0.0/sdk/glass-effect/) |
 | A widget for the Home Screen and Lock Screen | [`expo-widgets`](https://docs.expo.dev/versions/v59.0.0/sdk/widgets/) |
-| A database and server code | [Convex](https://convex.dev) |
-| Sign-in with a password, email code, passkey, Apple or guest account | [Better Auth](https://better-auth.com) |
-| Email | [Resend](https://resend.com) |
-| Builds and releases | [Expo Workflows](https://docs.expo.dev/eas/workflows/introduction/) |
-| App changes without App Store review | [Expo Update](https://docs.expo.dev/eas-update/introduction/) |
-| Speed, error and crash reports | [Expo Observe](https://docs.expo.dev/eas/observe/introduction/) |
+
+### The backend
+
+[Convex](https://convex.dev) is your database and your server code. It's all TypeScript in the `convex` folder, and when your data changes, every screen that shows it updates on its own.
+
+| Part | Where it is |
+| --- | --- |
+| Your tables | `convex/schema.ts` |
+| Queries and mutations that already know who's signed in | `convex/functions.ts` |
+| File storage, which the profile photos use | `convex/http.ts` |
+| Daily jobs that clean up old guest and deleted accounts | `convex/crons.ts` |
+| Rate limits | `convex/rateLimit.ts` |
+
+### Accounts
+
+[Better Auth](https://better-auth.com) handles them, and it runs inside your Convex backend, so your users are in your own database.
+
+- Sign-in with a password, an email code, a passkey, Apple or a guest account
+- Two-factor with an authenticator app and backup codes
+- A list of the devices someone is signed in on, so they can sign one out
+- Guests keep their photo and bio when they create an account
+- People can delete their account, and they get 30 days to change their mind
+
+### Emails
+
+[Resend](https://resend.com) sends the sign-in codes, email checks, password resets and email changes. The first three have a button that opens your app with the code already filled in.
+
+### Shipping
+
+[Expo Services](https://docs.expo.dev/eas/) get your app to people, and you run them with the `eas` command.
+
+| Service | What it does here |
+| --- | --- |
+| [Expo Workflows](https://docs.expo.dev/eas/workflows/introduction/) | Runs the whole release for you |
+| [Expo Build](https://docs.expo.dev/build/introduction/) | Builds and signs the app, so your Mac doesn't have to |
+| [Expo Submit](https://docs.expo.dev/deploy/submit-to-app-stores/) | Uploads it to TestFlight |
+| [Expo Update](https://docs.expo.dev/eas-update/introduction/) | Sends changes to phones without App Store review |
+| [Expo Observe](https://docs.expo.dev/eas/observe/introduction/) | Shows you speed, errors, crashes and freezes |
+| [Expo Metadata](https://docs.expo.dev/eas/metadata/) | Sends your App Store text to Apple |
+| [Expo Simulators](https://docs.expo.dev/eas/simulators/introduction/) | Opens a pull request in your browser, if you add [that workflow](#more-workflows) |
 
 ## What you need
 
@@ -27,6 +67,8 @@ Sign-in, a backend, email and shipping to TestFlight are already wired up, so yo
 - A [Convex](https://convex.dev) account
 - An [Expo](https://expo.dev) account once you're ready for TestFlight
 - A [Resend](https://resend.com) account once you want to send real emails
+
+Convex, Expo and Resend all have a free plan you can start on.
 
 ## Quick start
 
@@ -75,7 +117,121 @@ That's it. The app opens on the simulator at the sign-in screen, and you can cre
 
 It can't send email yet, so new accounts just work without an email check. Email codes, password reset and email change stay hidden until you [set up email](#email-with-resend).
 
-From here you can [start changing the app](#work-on-your-app), [set up email](#email-with-resend) or [send it to TestFlight](#ship-it).
+From here you can [build your first feature](#build-your-first-feature), [set up email](#email-with-resend) or [send it to TestFlight](#ship-it).
+
+## Build your first feature
+
+Say you want everyone to have their own list of notes. That's a table, some server code and a screen.
+
+<img alt="Tapping Add a note on the Home screen, then a second note from another device showing up on its own" src="https://raw.githubusercontent.com/ramonclaudio/vexpo/main/.github/first-feature.webp" width="300">
+
+1. Add a table in `convex/schema.ts`, right after `users`.
+
+   ```ts
+   notes: defineTable({
+     userId: v.id("users"),
+     text: v.string(),
+   }).index("by_userId", ["userId"]),
+   ```
+
+2. Make a new file called `convex/notes.ts` for the server code.
+
+   ```ts
+   import { v } from "convex/values";
+
+   import { authMutation, optionalAuthQuery } from "./functions";
+
+   export const list = optionalAuthQuery({
+     args: {},
+     handler: async (ctx) => {
+       const user = ctx.user;
+       if (!user) return [];
+       return await ctx.db
+         .query("notes")
+         .withIndex("by_userId", (q) => q.eq("userId", user._id))
+         .order("desc")
+         .take(50);
+     },
+   });
+
+   export const add = authMutation({
+     args: { text: v.string() },
+     handler: async (ctx, { text }) => {
+       await ctx.db.insert("notes", { userId: ctx.user._id, text });
+     },
+   });
+   ```
+
+   `ctx.user` is whoever is signed in, so everyone only gets their own notes. If `npx convex dev` is running, this is live as soon as you save.
+
+3. Show the notes on the Home screen, which is `src/app/(app)/(tabs)/(home)/index.tsx`. Add these imports.
+
+   ```tsx
+   import { useMutation, useQuery } from "convex/react";
+
+   import { ProminentButton } from "@/components/ui/capsule-button";
+   import { api } from "@/convex/_generated/api";
+   ```
+
+   Then add these two lines at the top of `HomeScreen`.
+
+   ```tsx
+   const notes = useQuery(api.notes.list);
+   const addNote = useMutation(api.notes.add);
+   ```
+
+   And swap `ContentUnavailable` for a button and the list.
+
+   ```tsx
+   <ProminentButton label="Add a note" onPress={() => void addNote({ text: "My first note" })} />
+   {notes?.map((note) => (
+     <Text key={note._id}>{note.text}</Text>
+   ))}
+   ```
+
+   Tap the button and the note shows up. You didn't have to refresh anything, because `useQuery` keeps the list up to date, even when the note was added on another device.
+
+4. Decide what happens to the notes when the account changes. To delete them with the account, add this at the top of `deleteAppUser` in `convex/auth.ts`.
+
+   ```ts
+   const notes = await ctx.db
+     .query("notes")
+     .withIndex("by_userId", (q) => q.eq("userId", user._id))
+     .collect();
+   for (const note of notes) await ctx.db.delete("notes", note._id);
+   ```
+
+   And to let guests keep theirs when they create an account, add this at the end of `mergeGuestData` in `convex/users.ts`, right before it returns.
+
+   ```ts
+   const notes = await ctx.db
+     .query("notes")
+     .withIndex("by_userId", (q) => q.eq("userId", guest._id))
+     .collect();
+   for (const note of notes) await ctx.db.patch("notes", note._id, { userId: target._id });
+   ```
+
+Before you ship something like this, give the text a maximum length and a rate limit. `updateProfile` in `convex/users.ts` does both, so you can copy it from there.
+
+## Make it yours
+
+The name comes from `app.json`, but the icon, the logo and the intro are still vexpo's. Swap these before you send your app to anyone.
+
+| What | Where |
+| --- | --- |
+| The name people see | `name` in `app.json` |
+| The app icon | `assets/vexpo.icon`, which opens in [Icon Composer](https://developer.apple.com/icon-composer/), and `assets/icon.png` |
+| The logo on the sign-in screen and the intro | `assets/brand-icon-light.png` and `assets/brand-icon-dark.png` |
+| The splash screen | `assets/splash-image-light.png` and `assets/splash-image-dark.png` |
+| The colors | `src/constants/theme.ts` |
+| The intro | `STEPS` in `src/app/(app)/welcome.tsx` |
+| The questions on the Help screen | `FAQ_ITEMS` in `src/app/(app)/help.tsx` |
+| The support email and links | `extra.support` in `app.json` |
+| The privacy screen | `src/app/(app)/privacy.tsx` |
+| The emails | `convex/email.ts` |
+| The widget | `src/widgets/status-widget.tsx` |
+
+The name, the icon and the splash screen are part of the native app, so run `npm run prebuild` and then `npm run ios` after you change one of those.
 
 ## Work on your app
 
@@ -94,7 +250,11 @@ Run `npm start`, edit a file in `src/` and the app updates on the simulator. If 
 
 To run it on your iPhone, plug it in and turn on [Developer Mode](https://docs.expo.dev/guides/ios-developer-mode/) first.
 
+The developer menu doesn't pop up on its own, so your app opens the way it would for anyone else. When you want it, shake your phone, or press Cmd+D in the simulator.
+
 I'd stick with `npm start` and `npm run ios` instead of running `npx expo start` or `npx expo run:ios` yourself. They give your test app its own name and bundle ID, so it can sit on your phone right next to the App Store one.
+
+If you'd rather build from Xcode, run `npm run prebuild` first any time you add or remove a package with native code. And if you add a package that only works with CocoaPods, set `useCocoaPods` to `true` in `app.config.ts` and run `npm run prebuild -- --clean`.
 
 ### See the app from the terminal
 
@@ -118,6 +278,12 @@ claude plugin install expo@claude-plugins-official --scope project
 
 For anything else, Expo has a page on [AI agents](https://docs.expo.dev/agents/).
 
+Convex has its own files for coding agents too. They're off here because they add about 30 skills to your project and a section to your `AGENTS.md`. This turns them on.
+
+```bash
+npx convex ai-files enable
+```
+
 ## Email with Resend
 
 1. Add your domain in [Resend](https://resend.com) and verify it. I'd use a subdomain like `mail.yourdomain.com`, which is what Resend suggests too.
@@ -136,7 +302,7 @@ For anything else, Expo has a page on [AI agents](https://docs.expo.dev/agents/)
    npx convex env set REQUIRE_EMAIL_VERIFICATION true
    ```
 
-Production has its own site URL. When you get there, add a second webhook for it and run the same commands with `--prod` and the new webhook's secret.
+Production has its own site URL. When you get there, add a second webhook for it and run the same commands with `--prod` and the new webhook's secret. Resend's free plan only has one webhook, so if you're on that one, point it at production when you launch.
 
 ## Sign in with Apple
 
@@ -192,7 +358,7 @@ You only do steps 1 to 6 once. After that, step 7 is all you need.
    npx eas-cli@latest credentials -p ios
    ```
 
-   Pick **App Store Connect: Manage your API Key** and then **Set up your project to use an API Key for Expo Submit**. It has to be a Team key, because an individual one won't work here.
+   Pick **App Store Connect: Manage your API Key** and then **Set up your project to use an API Key for Expo Submit**. Use a Team key, because an individual one can upload your app but it won't work for the App Store Connect workflows.
 
 4. Create the app in [App Store Connect](https://appstoreconnect.apple.com/apps). Click the plus button, then **New App**, and use your bundle ID without the `.dev`. Then copy the Apple ID from **App Information** into `eas.json`.
 
