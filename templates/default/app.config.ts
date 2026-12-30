@@ -171,7 +171,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           ],
         },
       ],
-      ["expo-dev-client", { launchMode: "most-recent", addGeneratedScheme: IS_DEV }],
+      [
+        "expo-dev-client",
+        {
+          launchMode: "most-recent",
+          addGeneratedScheme: IS_DEV,
+          skipOnboarding: true,
+          showMenuAtLaunch: false,
+          toolsButton: false,
+        },
+      ],
     ],
     experiments: {
       typedRoutes: true,
