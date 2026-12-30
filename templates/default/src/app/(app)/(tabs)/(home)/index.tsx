@@ -59,7 +59,7 @@ export default function HomeScreen() {
           <ContentUnavailable
             title="Nothing here yet"
             systemImage="square.dashed"
-            description="Home screen is ready to build."
+            description="The README shows how to build your first feature."
           />
         </VStack>
       </ScrollView>

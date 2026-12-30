@@ -37,8 +37,8 @@ import { useDynamicFont } from "@/lib/dynamic-font";
 import { ButtonTokens, TouchTarget } from "@/constants/layout";
 import { DynamicType, Duration, toSeconds } from "@/constants/ui";
 import BrandIcon from "@/components/ui/brand-icon";
-import { readableWidth } from "@/components/ui/page";
 import { ProminentButton } from "@/components/ui/capsule-button";
+import { readableWidth } from "@/components/ui/page";
 
 import { announce } from "@/lib/a11y";
 import { haptics } from "@/lib/haptics";
@@ -60,10 +60,22 @@ const STEPS: readonly WelcomeStep[] = [
     subtitle: "SwiftUI screens, written in TypeScript.",
   },
   {
+    id: "backend",
+    icon: "bolt.fill",
+    title: "Backed by Convex",
+    subtitle: "Your data updates live on every device.",
+  },
+  {
+    id: "accounts",
+    icon: "person.badge.key.fill",
+    title: "Sign-in that works",
+    subtitle: "Better Auth for accounts, Resend for email.",
+  },
+  {
     id: "ready",
-    icon: "checkmark.circle.fill",
-    title: "Ready to go",
-    subtitle: "The rest is yours to build.",
+    icon: "paperplane.fill",
+    title: "Ready to ship",
+    subtitle: "Expo Services build it and get it to people.",
   },
 ];
 
