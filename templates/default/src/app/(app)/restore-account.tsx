@@ -12,8 +12,8 @@ import { useMutation, useQuery } from "convex/react";
 
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
-import { readableWidth } from "@/components/ui/page";
 import { ErrorText } from "@/components/ui/status-text";
+import { readableWidth } from "@/components/ui/page";
 import { api } from "@/convex/_generated/api";
 import { ACCOUNT_DELETION_GRACE_MS } from "@/convex/constants";
 import { Colors } from "@/constants/theme";

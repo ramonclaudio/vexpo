@@ -91,7 +91,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeOtherUserContent",
             NSPrivacyCollectedDataTypeLinked: true,
             NSPrivacyCollectedDataTypeTracking: false,
-            NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+            NSPrivacyCollectedDataTypePurposes: [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality",
+              "NSPrivacyCollectedDataTypePurposeAnalytics",
+            ],
           },
         ],
         NSPrivacyAccessedAPITypes: [
@@ -101,7 +104,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
           {
             NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp",
-            NSPrivacyAccessedAPITypeReasons: ["C617.1"],
+            NSPrivacyAccessedAPITypeReasons: ["C617.1", "0A2A.1", "3B52.1"],
           },
           {
             NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime",
@@ -109,7 +112,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
           {
             NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace",
-            NSPrivacyAccessedAPITypeReasons: ["E174.1"],
+            NSPrivacyAccessedAPITypeReasons: ["E174.1", "85F4.1"],
           },
         ],
       },

@@ -156,6 +156,7 @@ function FeedbackForm() {
           setSent(false);
         }}
         axis="vertical"
+        maxLength={4096}
         modifiers={[
           textFieldStyle("plain"),
           padding({ horizontal: 16, vertical: 12 }),

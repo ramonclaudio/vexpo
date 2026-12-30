@@ -16,7 +16,7 @@ function Placeholder({ size }: { size: number }) {
 }
 
 export function Avatar({ url, size }: { url: string | null; size: number }) {
-  return url ? <RemoteAvatar key={url} url={url} size={size} /> : <Placeholder size={size} />;
+  return url ? <RemoteAvatar url={url} size={size} /> : <Placeholder size={size} />;
 }
 
 function RemoteAvatar({ url, size }: { url: string; size: number }) {
