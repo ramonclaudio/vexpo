@@ -42,6 +42,7 @@ export default function HomeScreen() {
               modifiers={[dfont({ size: 14 }), foregroundStyle(Colors.mutedForeground)]}
             />
             <Text
+              key={name}
               modifiers={[
                 dfont({ size: 32, design: "rounded" }),
                 kerning(-0.5),
