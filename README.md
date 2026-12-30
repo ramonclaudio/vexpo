@@ -18,6 +18,12 @@ npx create-expo-app my-app --template @ramonclaudio/vexpo
 cd my-app
 ```
 
+That gives you 0.8.2, which is on SDK 58. SDK 59 is still a beta, so 0.9.0 is under the `next` tag for now, and you can try it with this command instead.
+
+```bash
+npx create-expo-app my-app --template @ramonclaudio/vexpo@next
+```
+
 Then pick up the [quick start](templates/default/README.md#quick-start) from step 2, and you'll have the app running on your simulator.
 
 ## What you get
