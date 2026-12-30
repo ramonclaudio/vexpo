@@ -42,6 +42,7 @@ Observe.configure({
     "expo-router": { filteredParams: ["email", "otp"] },
     "expo-image": true,
     "react-native-reanimated": true,
+    "expo-updates": { ignoredCodes: ["UpdateServerUnreachable"] },
   },
 });
 applyStoredConsent();

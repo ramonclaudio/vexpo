@@ -1,4 +1,5 @@
 import * as DevClient from "expo-dev-client";
+import { Observe } from "expo-observe";
 import * as SecureStore from "expo-secure-store";
 
 import { storagePrefix } from "@/lib/auth-client";
@@ -19,6 +20,7 @@ async function resetAppData() {
     deleteStoredValue(`${storagePrefix}_session_data`),
   ]).catch(() => {});
   clearStorage();
+  await Observe.setConsent("granted").catch(() => {});
   console.log("[DevMenu] App data reset. Reload to start fresh");
 }
 

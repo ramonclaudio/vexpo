@@ -37,7 +37,8 @@ async function resize(uri: string): Promise<string | null> {
       .renderAsync();
     const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: AVATAR_QUALITY });
     return saved.uri;
-  } catch {
+  } catch (error) {
+    Observe.reportError(error, { attributes: { "avatar.step": "resize" } });
     return null;
   }
 }
@@ -70,7 +71,8 @@ async function upload(asset: AvatarAsset): Promise<AvatarUploadResult> {
       return { error: typeof body?.error === "string" && body.error ? body.error : UPLOAD_FAILED };
     }
     return { avatarUrl: body?.avatarUrl ?? null, uri };
-  } catch {
+  } catch (error) {
+    Observe.reportError(error, { attributes: { "avatar.step": "upload" } });
     return { error: UPLOAD_FAILED };
   }
 }
