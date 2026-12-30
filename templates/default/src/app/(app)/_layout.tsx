@@ -22,6 +22,13 @@ export function SuspenseFallback() {
 
 export const unstable_settings = { anchor: "(tabs)" } as const;
 
+const GATE_SCREEN = {
+  "signed-out": "auth",
+  welcome: "welcome",
+  restore: "restore-account",
+  app: "(tabs)",
+} as const satisfies Record<SettledGate, string>;
+
 export default function AppLayout() {
   const { gate, isGuest, hasAccount, isSessionOrphaned } = useAppGate();
 
@@ -62,7 +69,7 @@ export default function AppLayout() {
         <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: "fade" }} />
       </Stack.Protected>
 
-      <Stack.Protected guard={shown === "app"}>
+      <Stack.Protected guard={shown === "app"} redirectTo={GATE_SCREEN[shown]}>
         <Stack.Screen name="(tabs)" />
 
         <Stack.Screen name="help">

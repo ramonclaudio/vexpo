@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useRouter } from "expo-router";
 import {
   Host,
   VStack,
@@ -69,7 +68,6 @@ const STEPS: readonly WelcomeStep[] = [
 ];
 
 export default function WelcomeScreen() {
-  const router = useRouter();
   const dfont = useDynamicFont();
   const [step, setStep] = useState(0);
   const { markSeen } = useOnboarding();
@@ -78,7 +76,6 @@ export default function WelcomeScreen() {
   const handleContinue = () => {
     haptics.medium();
     markSeen();
-    router.replace("/");
   };
 
   const goTo = (idx: number) => {

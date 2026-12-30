@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { startTransition, useActionState, useState } from "react";
 import { Host, ScrollView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
@@ -27,7 +26,6 @@ import { fail, succeed, type FormState } from "@/lib/form-result";
 const initialState: FormState = {};
 
 export default function RestoreAccountScreen() {
-  const router = useRouter();
   const dfont = useDynamicFont();
   const me = useQuery(api.users.getMe);
   const restoreMutation = useMutation(api.users.restoreAccount);
@@ -39,7 +37,6 @@ export default function RestoreAccountScreen() {
     try {
       await restoreMutation();
       succeed("Account restored");
-      router.replace("/");
       return {};
     } catch (err) {
       return fail(formatError(err));
