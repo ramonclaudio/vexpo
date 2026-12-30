@@ -13,6 +13,7 @@ import { useMutation, useQuery } from "convex/react";
 
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
+import { readableWidth } from "@/components/ui/page";
 import { ErrorText } from "@/components/ui/status-text";
 import { api } from "@/convex/_generated/api";
 import { ACCOUNT_DELETION_GRACE_MS } from "@/convex/constants";
@@ -73,7 +74,7 @@ export default function RestoreAccountScreen() {
         <VStack
           spacing={24}
           alignment="center"
-          modifiers={[frame({ maxWidth: Infinity }), padding({ horizontal: 24, vertical: 48 })]}
+          modifiers={[padding({ horizontal: 24, vertical: 48 }), ...readableWidth]}
         >
           <BrandIcon size={72} />
 

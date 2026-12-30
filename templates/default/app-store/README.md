@@ -32,7 +32,7 @@ One-time settings you make in App Store Connect. `[metadata:push]` items also li
 
 - `[metadata:push]` Automatic or phased release
 - `[dashboard]` Build attachment. Leave the version unattached until you mean to ship.
-- `[dashboard]` Screenshots, one to ten portrait PNGs per size. Apple asks for the medium iPhone with Dynamic Island, 1206x2622 or 1179x2556. From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Duo ones, 1398x2034 (outer display) and 2007x2853 (inner display) ([screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)).
+- `[dashboard]` Screenshots, one to ten portrait PNGs per size. Apple asks for the medium iPhone with Dynamic Island, 1206x2622 or 1179x2556. From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Duo ones, 1398x2034 (outer display) and 2007x2853 (inner display). The app runs on iPad too, so it needs 13-inch iPad ones, 2064x2752 or 2048x2732 ([screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)).
 
 ## App Accessibility
 

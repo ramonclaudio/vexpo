@@ -38,6 +38,7 @@ import { useDynamicFont } from "@/lib/dynamic-font";
 import { ButtonTokens, TouchTarget } from "@/constants/layout";
 import { DynamicType, Duration, toSeconds } from "@/constants/ui";
 import BrandIcon from "@/components/ui/brand-icon";
+import { readableWidth } from "@/components/ui/page";
 import { ProminentButton } from "@/components/ui/capsule-button";
 
 import { announce } from "@/lib/a11y";
@@ -101,7 +102,7 @@ export default function WelcomeScreen() {
   return (
     <Host seedColor={Colors.primary} style={{ flex: 1 }}>
       <VStack spacing={0}>
-        <VStack spacing={12} modifiers={[padding({ horizontal: 24, top: 24 })]}>
+        <VStack spacing={12} modifiers={[padding({ horizontal: 24, top: 24 }), ...readableWidth]}>
           <ProgressView
             value={(step + 1) / STEPS.length}
             modifiers={[
@@ -189,7 +190,7 @@ export default function WelcomeScreen() {
           ))}
         </TabView>
 
-        <VStack spacing={12} modifiers={[padding({ horizontal: 24, bottom: 24 })]}>
+        <VStack spacing={12} modifiers={[padding({ horizontal: 24, bottom: 24 }), ...readableWidth]}>
           <ProminentButton
             label={isLast ? "Get started" : "Next"}
             onPress={isLast ? handleContinue : handleNext}

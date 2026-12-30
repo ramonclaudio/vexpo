@@ -14,6 +14,8 @@ import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
 import { expoPasskeyClient } from "expo-better-auth-passkey";
 
+import { isPad } from "@/constants/layout";
+
 import { env } from "./env";
 import { haptics } from "./haptics";
 
@@ -34,6 +36,7 @@ const authStorage = {
 
 export const authClient = createAuthClient({
   baseURL: env.convexSiteUrl,
+  fetchOptions: isPad ? { headers: { "User-Agent": "iPad" } } : undefined,
   plugins: [
     { id: "convex", $InferServerPlugin: {} as ReturnType<typeof convex> } satisfies BetterAuthClientPlugin,
     anonymousClient(),

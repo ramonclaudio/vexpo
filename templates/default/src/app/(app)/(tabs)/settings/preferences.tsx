@@ -4,6 +4,7 @@ import { frame, padding, scrollDismissesKeyboard } from "@expo/ui/swift-ui/modif
 import { CapsuleToggleRow } from "@/components/ui/capsule-toggle-row";
 import { SectionLabel } from "@/components/ui/section-label";
 import { SegmentedToggle } from "@/components/ui/segmented-toggle";
+import { readableWidth } from "@/components/ui/page";
 import { haptics } from "@/lib/haptics";
 import { useThemeMode } from "@/hooks/use-theme";
 import { Colors } from "@/constants/theme";
@@ -20,7 +21,7 @@ export default function PreferencesScreen() {
         <VStack
           spacing={20}
           alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 })]}
+          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 }), ...readableWidth]}
         >
           <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
             <SectionLabel>APPEARANCE</SectionLabel>

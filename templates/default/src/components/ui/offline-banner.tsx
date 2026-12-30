@@ -7,6 +7,7 @@ import { foregroundStyle, multilineTextAlignment } from "@expo/ui/swift-ui/modif
 
 import { Material } from "@/components/ui/material";
 import { useBannerMotion } from "@/hooks/use-banner-motion";
+import { ContentWidth, isPad } from "@/constants/layout";
 import { ZIndex } from "@/constants/ui";
 import { Colors } from "@/constants/theme";
 import { announce } from "@/lib/a11y";
@@ -52,9 +53,10 @@ export function OfflineBanner() {
       exiting={motion.exiting}
       style={{
         position: "absolute",
-        top: insets.top + 4,
+        top: insets.top + (isPad ? 60 : 4),
         left: insets.left + 12,
         right: insets.right + 12,
+        alignItems: "center",
         zIndex: ZIndex.offlineBanner,
       }}
     >
@@ -65,6 +67,8 @@ export function OfflineBanner() {
         accessibilityLabel="You're offline"
         tintColor={Colors.destructive}
         style={{
+          width: "100%",
+          maxWidth: ContentWidth,
           borderRadius: 9999,
           overflow: "hidden",
           paddingVertical: 8,

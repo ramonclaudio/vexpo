@@ -28,6 +28,7 @@ import { SectionLabel } from "@/components/ui/section-label";
 import { HelperText } from "@/components/ui/helper-text";
 import { SkeletonSessions } from "@/components/ui/skeleton";
 import { ErrorText } from "@/components/ui/status-text";
+import { readableWidth } from "@/components/ui/page";
 import { announce } from "@/lib/a11y";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
@@ -249,6 +250,7 @@ export default function SessionsScreen() {
             alignment="leading"
             modifiers={[
               padding({ horizontal: 24, top: 24, bottom: 40 }),
+              ...readableWidth,
               ...(reduceMotion
                 ? []
                 : [

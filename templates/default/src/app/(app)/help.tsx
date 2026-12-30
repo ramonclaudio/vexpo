@@ -36,6 +36,7 @@ import { SectionLabel } from "@/components/ui/section-label";
 import { TouchTarget } from "@/constants/layout";
 
 import { ErrorText, SuccessText } from "@/components/ui/status-text";
+import { readableWidth } from "@/components/ui/page";
 import { ACCOUNT_DELETION_GRACE_MS } from "@/convex/constants";
 import { useDiagnosticsRevokedThisLaunch, useShareDiagnostics } from "@/lib/diagnostics";
 import { fail, succeed } from "@/lib/form-result";
@@ -242,7 +243,7 @@ export default function HelpScreen() {
           <VStack
             spacing={12}
             alignment="leading"
-            modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 })]}
+            modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 }), ...readableWidth]}
           >
             {linkError ? <ErrorText>{linkError}</ErrorText> : null}
 
