@@ -19,10 +19,6 @@ jobs:
     if: ${{ github.event_name == 'pull_request' }}
     type: update
     environment: development
-    env:
-      APP_VARIANT: development
-    params:
-      platform: ios
 
   comment:
     name: Comment the QR code
