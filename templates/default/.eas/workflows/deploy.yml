@@ -35,6 +35,7 @@ jobs:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       platform: ios
       profile: production
+      wait_for_in_progress: true
 
   build_ios:
     name: Build iOS
