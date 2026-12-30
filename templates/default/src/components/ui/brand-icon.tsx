@@ -1,5 +1,5 @@
 import { Image as ExpoImage } from "expo-image";
-import { RNHostView } from "@expo/ui/swift-ui";
+import { RNHostView } from "@expo/ui";
 
 import { useColorScheme } from "@/hooks/use-theme";
 import { assets } from "@/lib/assets";

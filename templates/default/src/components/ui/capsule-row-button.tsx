@@ -1,100 +1,45 @@
-import { Button, HStack, Image, Text } from "@expo/ui/swift-ui";
-import {
-  accessibilityHidden,
-  accessibilityHint,
-  accessibilityInputLabels,
-  background,
-  buttonStyle,
-  contentShape,
-  disabled as disabledMod,
-  dynamicTypeSize,
-  foregroundStyle,
-  frame,
-  imageScale,
-  padding,
-  shapes,
-} from "@expo/ui/swift-ui/modifiers";
-import type { SFSymbol } from "sf-symbols-typescript";
+import { Row } from "@expo/ui";
+import { frame } from "@expo/ui/swift-ui/modifiers";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { Icon } from "@/components/ui/icon";
+import { Pressable, type PressableProps } from "@/components/ui/pressable";
+import { Text } from "@/components/ui/text";
 import { ButtonTokens } from "@/constants/layout";
-import { DynamicType } from "@/constants/ui";
-import { Colors } from "@/constants/theme";
+import type { IconName } from "@/constants/material-icons";
+import { useColors } from "@/hooks/use-theme";
+import { grow } from "@/lib/modifiers";
 
 export function CapsuleRowButton({
   label,
   systemImage,
-  onPress,
-  hint,
-  inputLabels,
-  role,
-  disabled = false,
-}: {
+  destructive = false,
+  ...props
+}: Pick<PressableProps, "onPress" | "hint" | "inputLabels" | "disabled"> & {
   label: string;
-  systemImage: SFSymbol;
-  onPress: () => void;
-  hint?: string;
-  inputLabels?: string[];
-  role?: "destructive";
-  disabled?: boolean;
+  systemImage: IconName;
+  destructive?: boolean;
 }) {
-  const dfont = useDynamicFont();
-  const labelColor = role === "destructive" ? Colors.destructive : Colors.foreground;
-  const showChevron = role !== "destructive";
+  const colors = useColors();
+  const color = destructive ? colors.destructive : colors.foreground;
   return (
-    <Button
-      role={role}
-      modifiers={[
-        buttonStyle("plain"),
-        frame({ maxWidth: Infinity }),
-        background(Colors.muted, shapes.capsule()),
-        ...(hint ? [accessibilityHint(hint)] : []),
-        ...(inputLabels ? [accessibilityInputLabels(inputLabels)] : []),
-        disabledMod(disabled),
-      ]}
-      onPress={onPress}
+    <Pressable
+      {...props}
+      minHeight={ButtonTokens.height}
+      style={{
+        width: "100%",
+        backgroundColor: colors.muted,
+        borderRadius: ButtonTokens.height / 2,
+      }}
     >
-      <HStack
-        spacing={12}
-        alignment="center"
-        modifiers={[
-          frame({ maxWidth: Infinity, minHeight: ButtonTokens.height }),
-          padding({ horizontal: 16 }),
-          contentShape(shapes.capsule()),
-        ]}
-      >
-        <Image
-          systemName={systemImage}
-          color={labelColor}
-          modifiers={[
-            dfont({ size: 18 }),
-            dynamicTypeSize({ max: DynamicType.control }),
-            frame({ minWidth: 26 }),
-            accessibilityHidden(true),
-          ]}
-        />
-        <Text
-          modifiers={[
-            dfont({ size: 16, weight: "medium" }),
-            foregroundStyle(labelColor),
-            frame({ maxWidth: Infinity, alignment: "leading" }),
-          ]}
-        >
+      <Row spacing={12} alignment="center" style={{ width: "100%", paddingHorizontal: 16 }}>
+        <Icon name={systemImage} size={18} color={color} modifiers={[frame({ minWidth: 26 })]} />
+        <Text size={16} weight="medium" color={color} modifiers={[grow]}>
           {label}
         </Text>
-        {showChevron ? (
-          <Image
-            systemName="chevron.right"
-            color={Colors.mutedForeground}
-            modifiers={[
-              dfont({ size: 16 }),
-              dynamicTypeSize({ max: DynamicType.control }),
-              imageScale("small"),
-              accessibilityHidden(true),
-            ]}
-          />
-        ) : null}
-      </HStack>
-    </Button>
+        {destructive ? null : (
+          <Icon name="chevron.right" size={13} color={colors.mutedForeground} />
+        )}
+      </Row>
+    </Pressable>
   );
 }

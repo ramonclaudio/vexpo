@@ -9,24 +9,21 @@ import {
 import { Image as ExpoImage } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { openSettings } from "expo-linking";
+import { ObserveInteractiveMarker } from "expo-observe";
 import { useRouter, Stack } from "expo-router";
 import { useMutation, useQuery, type ReactMutation } from "convex/react";
-import { Host, useNativeState } from "@expo/ui/swift-ui";
+import { useNativeState } from "@expo/ui";
 
 import { api } from "@/convex/_generated/api";
 import type { AuthUser } from "@/convex/auth";
 import { BIO_MAX_LENGTH } from "@/convex/constants";
 import { authClient, signOut } from "@/lib/auth-client";
 import { uploadAvatar } from "@/lib/avatar-upload";
+import { iconSource } from "@/lib/icon-source";
 import { haptics } from "@/lib/haptics";
-import {
-  firstError,
-  guestProfileSchema,
-  profileUpdateOptionalUsernameSchema,
-  profileUpdateSchema,
-} from "@/lib/schemas";
+import { parseGuestProfile, parseProfile, parseProfileOptionalUsername } from "@/lib/validation";
 import { useAuthStatus } from "@/hooks/use-auth-status";
-import { Colors } from "@/constants/theme";
+import { useColors } from "@/hooks/use-theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { ErrorText, SuccessText } from "@/components/ui/status-text";
 import { formatError } from "@/lib/convex-error";
@@ -38,7 +35,8 @@ import { ProfileFields } from "@/components/profile/profile-fields";
 import { SecondaryButton } from "@/components/ui/capsule-button";
 import { fail, succeed, type FormState } from "@/lib/form-result";
 import { otpErrorInfo } from "@/lib/otp-errors";
-import { Page } from "@/components/ui/page";
+import { passkeysAvailable } from "@/lib/passkeys";
+import { Page, Screen } from "@/components/ui/page";
 
 type SaveState = FormState & { success?: string; pendingEmail?: string };
 type OtpState = FormState & { success?: string; email?: string };
@@ -68,6 +66,7 @@ async function launchPicker(
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ["images"],
     allowsEditing: true,
+    aspect: [1, 1],
     quality: 0.8,
     ...(source === "camera" ? { cameraType: ImagePicker.CameraType.front } : {}),
   };
@@ -173,9 +172,9 @@ async function saveGuest(
   updateProfile: UpdateProfile,
 ): Promise<SaveState> {
   const nextName = name.trim();
-  const parsed = guestProfileSchema.safeParse({ name: nextName });
+  const parsed = parseGuestProfile({ name: nextName });
   if (!parsed.success) {
-    return fail(firstError(parsed)!);
+    return fail(parsed.error);
   }
 
   const checked = checkBio(bio);
@@ -204,10 +203,10 @@ async function saveAccount(
   { name, username, email, bio }: FieldValues,
   updateProfile: UpdateProfile,
 ): Promise<SaveState> {
-  const schema = current.username ? profileUpdateSchema : profileUpdateOptionalUsernameSchema;
-  const parsed = schema.safeParse({ name, username, email });
+  const parse = current.username ? parseProfile : parseProfileOptionalUsername;
+  const parsed = parse({ name, username, email });
   if (!parsed.success) {
-    return fail(firstError(parsed)!);
+    return fail(parsed.error);
   }
 
   const checked = checkBio(bio);
@@ -255,6 +254,7 @@ async function saveAccount(
 }
 
 export default function ProfileScreen() {
+  const colors = useColors();
   const router = useRouter();
   const scenePrivacy = useScenePrivacy();
   const me = useQuery(api.users.getMe);
@@ -419,24 +419,21 @@ export default function ProfileScreen() {
 
   if (!me) {
     return (
-      <Host
-        alignment="center"
-        seedColor={Colors.primary}
-        style={{ flex: 1, backgroundColor: Colors.background }}
-      >
+      <Screen>
         <SkeletonProfile />
-      </Host>
+      </Screen>
     );
   }
 
   return (
     <>
+      <ObserveInteractiveMarker />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
-          icon="checkmark.circle.fill"
+          icon={iconSource("checkmark.circle.fill")}
           onPress={submitSave}
           disabled={!hasChanges || isSaving || !!pendingEmail}
-          tintColor={Colors.primary}
+          tintColor={colors.primary}
           accessibilityLabel="Save"
         />
       </Stack.Toolbar>
@@ -501,7 +498,7 @@ export default function ProfileScreen() {
             ) : (
               <AccountActions
                 hasPassword={hasPasswordResult}
-                hasPasskeys={providers?.passkeys === true}
+                hasPasskeys={passkeysAvailable(providers?.passkeys)}
                 canResetPassword={emailFeatures}
                 onSignOut={submitSignOut}
               />

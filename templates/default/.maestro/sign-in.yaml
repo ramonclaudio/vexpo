@@ -9,4 +9,3 @@ name: Sign-in screen
 - assertVisible: 'Sign in'
 - assertVisible: 'Email'
 - assertVisible: 'Password'
-- assertVisible: 'Forgot password?'

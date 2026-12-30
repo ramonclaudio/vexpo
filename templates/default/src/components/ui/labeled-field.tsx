@@ -1,8 +1,7 @@
 import { type ComponentProps, type ReactNode } from "react";
-import { Text, VStack } from "@expo/ui/swift-ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import { Column } from "@expo/ui";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { Text } from "@/components/ui/text";
 
 export function LabeledField({
   label,
@@ -11,17 +10,14 @@ export function LabeledField({
 }: {
   label: string;
   children: ReactNode;
-  modifiers?: ComponentProps<typeof VStack>["modifiers"];
+  modifiers?: ComponentProps<typeof Column>["modifiers"];
 }) {
-  const dfont = useDynamicFont();
   return (
-    <VStack
-      spacing={6}
-      alignment="leading"
-      modifiers={[frame({ maxWidth: Infinity, alignment: "leading" }), ...(modifiers ?? [])]}
-    >
-      <Text modifiers={[dfont({ size: 17, weight: "semibold" })]}>{label}</Text>
+    <Column spacing={6} style={{ width: "100%" }} modifiers={modifiers}>
+      <Text size={17} weight="semibold">
+        {label}
+      </Text>
       {children}
-    </VStack>
+    </Column>
   );
 }

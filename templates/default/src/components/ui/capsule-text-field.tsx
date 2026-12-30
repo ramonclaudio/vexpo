@@ -1,35 +1,45 @@
 import { type ComponentProps } from "react";
-import { TextField } from "@expo/ui/swift-ui";
-import {
-  background,
-  frame,
-  onSubmit as onSubmitModifier,
-  padding,
-  shapes,
-  textFieldStyle,
-} from "@expo/ui/swift-ui/modifiers";
+import { TextInput } from "@expo/ui";
+import { accessibilityHint, frame } from "@expo/ui/swift-ui/modifiers";
+import type { ColorValue } from "react-native";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { ButtonTokens } from "@/constants/layout";
-import { Colors } from "@/constants/theme";
+import { useColors } from "@/hooks/use-theme";
+import { dynamicFont, fontFamily } from "@/lib/dynamic-font";
 
-export type TextFieldState = NonNullable<ComponentProps<typeof TextField>["text"]>;
+const isAndroid = process.env.EXPO_OS === "android";
+const SINGLE_LINE_PADDING = isAndroid ? (ButtonTokens.height - 21) / 2 : 0;
 
-type Props = ComponentProps<typeof TextField> & { onSubmit?: () => void };
+export type TextInputProps = ComponentProps<typeof TextInput>;
+export type TextFieldState = NonNullable<TextInputProps["value"]>;
 
-export function CapsuleTextField({ modifiers, onSubmit, ...props }: Props) {
-  const dfont = useDynamicFont();
+export function CapsuleTextField({
+  hint,
+  color,
+  multiline = false,
+  modifiers = [],
+  ...props
+}: TextInputProps & { hint?: string; color?: ColorValue }) {
+  const colors = useColors();
   return (
-    <TextField
+    <TextInput
       {...props}
+      multiline={multiline}
+      style={{
+        width: "100%",
+        paddingHorizontal: 16,
+        paddingVertical: multiline ? 12 : SINGLE_LINE_PADDING,
+        backgroundColor: colors.muted,
+        borderRadius: multiline ? 20 : ButtonTokens.height / 2,
+      }}
+      placeholderTextColor={isAndroid ? colors.mutedForeground : undefined}
+      cursorColor={isAndroid ? colors.primary : undefined}
+      textStyle={{ fontSize: 16, fontFamily: fontFamily({}), color: color ?? colors.foreground }}
       modifiers={[
-        textFieldStyle("plain"),
-        padding({ horizontal: 16 }),
-        frame({ maxWidth: Infinity, minHeight: ButtonTokens.height }),
-        background(Colors.muted, shapes.capsule()),
-        ...(modifiers ?? []),
-        ...(onSubmit ? [onSubmitModifier(onSubmit)] : []),
-        dfont({ size: 16 }),
+        ...modifiers,
+        dynamicFont({ size: 16 }),
+        ...(multiline ? [] : [frame({ minHeight: ButtonTokens.height })]),
+        ...(hint ? [accessibilityHint(hint)] : []),
       ]}
     />
   );

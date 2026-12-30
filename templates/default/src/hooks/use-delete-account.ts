@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import * as LocalAuthentication from "expo-local-authentication";
 import type { LocalAuthenticationError } from "expo-local-authentication";
 
@@ -13,13 +12,13 @@ const AUTH_UNAVAILABLE_ERRORS = new Set<LocalAuthenticationError>([
 ]);
 
 export function useDeleteAccount() {
-  const faceId = useCallback(async () => {
+  const faceId = async () => {
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage: "Confirm to delete your account",
     });
     if (result.success || AUTH_UNAVAILABLE_ERRORS.has(result.error)) return { ok: true } as const;
     return { ok: false } as const;
-  }, []);
+  };
 
   const [deleteAccount, deleteError, isDeleting] = useSignOutMutation(api.users.deleteAccount, {
     gate: faceId,

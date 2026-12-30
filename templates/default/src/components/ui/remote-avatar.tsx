@@ -1,16 +1,19 @@
 import { Image as ExpoImage, useImage } from "expo-image";
-import { Image, RNHostView } from "@expo/ui/swift-ui";
-import { accessibilityHidden, frame } from "@expo/ui/swift-ui/modifiers";
+import { Icon, RNHostView } from "@expo/ui";
 
-import { Colors } from "@/constants/theme";
+import { useColors } from "@/hooks/use-theme";
+import { iconSource } from "@/lib/icon-source";
+import { accessibilityHidden } from "@/lib/modifiers";
 
 function Placeholder({ size }: { size: number }) {
+  const colors = useColors();
   return (
-    <Image
-      systemName="person.crop.circle.fill"
+    <Icon
+      name={iconSource("person.crop.circle.fill")}
       size={size}
-      color={Colors.mutedForeground}
-      modifiers={[frame({ width: size, height: size }), accessibilityHidden(true)]}
+      color={colors.mutedForeground}
+      style={{ width: size, height: size }}
+      modifiers={[accessibilityHidden(true)]}
     />
   );
 }

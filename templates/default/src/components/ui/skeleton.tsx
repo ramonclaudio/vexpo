@@ -1,130 +1,81 @@
-import { VStack, HStack, Spacer, Text } from "@expo/ui/swift-ui";
-import {
-  accessibilityElement,
-  accessibilityLabel,
-  background,
-  frame,
-  padding,
-  redacted,
-  shapes,
-  unredacted,
-} from "@expo/ui/swift-ui/modifiers";
+import { type ReactNode } from "react";
+import { Column, Row } from "@expo/ui";
+import { accessibilityElement } from "@expo/ui/swift-ui/modifiers";
 
-import { readableWidth } from "@/components/ui/page";
-import { Colors } from "@/constants/theme";
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { ReadableColumn } from "@/components/ui/readable-column";
+import { useColors } from "@/hooks/use-theme";
+import { accessibilityLabel, grow } from "@/lib/modifiers";
 
-function FieldBox() {
+function Block({ width, height }: { width: number | "100%"; height: number }) {
+  const colors = useColors();
   return (
-    <VStack
-      modifiers={[
-        frame({ height: 44 }),
-        frame({ maxWidth: Infinity }),
-        background(
-          Colors.muted,
-          shapes.roundedRectangle({ cornerRadius: 22, roundedCornerStyle: "continuous" }),
-        ),
-        unredacted(),
-      ]}
-    >
-      <Text> </Text>
-    </VStack>
+    <Column style={{ width, height, borderRadius: height / 2, backgroundColor: colors.muted }} />
   );
 }
 
-function Circle({ size }: { size: number }) {
-  return (
-    <VStack
-      modifiers={[
-        frame({ width: size, height: size }),
-        background(Colors.muted, shapes.circle()),
-        unredacted(),
-      ]}
-    >
-      <Text> </Text>
-    </VStack>
-  );
-}
+const Skeleton = ({
+  label,
+  spacing,
+  children,
+}: {
+  label: string;
+  spacing: number;
+  children: ReactNode;
+}) => (
+  <ReadableColumn
+    spacing={spacing}
+    style={{ padding: 24 }}
+    modifiers={[accessibilityElement("ignore"), accessibilityLabel(label)]}
+  >
+    {children}
+  </ReadableColumn>
+);
 
-function Field({ label }: { label: string }) {
-  const dfont = useDynamicFont();
-  return (
-    <VStack alignment="leading" spacing={12}>
-      <Text modifiers={[dfont({ size: 14 })]}>{label}</Text>
-      <FieldBox />
-    </VStack>
-  );
-}
+const Field = () => (
+  <Column spacing={12} style={{ width: "100%" }}>
+    <Block width={64} height={14} />
+    <Block width="100%" height={44} />
+  </Column>
+);
 
-export function SkeletonProfile() {
-  const dfont = useDynamicFont();
-  return (
-    <VStack
-      alignment="leading"
-      spacing={20}
-      modifiers={[
-        padding({ all: 24 }),
-        ...readableWidth,
-        redacted("placeholder"),
-        accessibilityElement("ignore"),
-        accessibilityLabel("Loading profile"),
-      ]}
-    >
-      <HStack spacing={16}>
-        <Circle size={72} />
-        <VStack alignment="leading" spacing={8}>
-          <Text modifiers={[dfont({ size: 17, weight: "semibold" })]}>Jane Appleseed</Text>
-          <Text modifiers={[dfont({ size: 14 })]}>jane@example.com</Text>
-        </VStack>
-        <Spacer />
-      </HStack>
-      <Field label="Name" />
-      <Field label="Username" />
-      <Field label="Email" />
-    </VStack>
-  );
-}
-
-export function SkeletonSessions() {
-  return (
-    <VStack
-      alignment="leading"
-      spacing={12}
-      modifiers={[
-        padding({ all: 24 }),
-        ...readableWidth,
-        redacted("placeholder"),
-        accessibilityElement("ignore"),
-        accessibilityLabel("Loading sessions"),
-      ]}
-    >
-      <SkeletonSessionRow />
-      <SkeletonSessionRow />
-      <SkeletonSessionRow />
-    </VStack>
-  );
-}
+export const SkeletonProfile = () => (
+  <Skeleton label="Loading profile" spacing={20}>
+    <Row alignment="center" spacing={16}>
+      <Block width={72} height={72} />
+      <Column spacing={8}>
+        <Block width={132} height={17} />
+        <Block width={116} height={14} />
+      </Column>
+    </Row>
+    <Field />
+    <Field />
+    <Field />
+  </Skeleton>
+);
 
 function SkeletonSessionRow() {
-  const dfont = useDynamicFont();
+  const colors = useColors();
   return (
-    <VStack
-      alignment="leading"
-      spacing={12}
-      modifiers={[
-        padding({ all: 16 }),
-        background(
-          Colors.muted,
-          shapes.roundedRectangle({ cornerRadius: 12, roundedCornerStyle: "continuous" }),
-        ),
-      ]}
+    <Row
+      alignment="center"
+      style={{ width: "100%", padding: 16, borderRadius: 20, backgroundColor: colors.muted }}
     >
-      <HStack spacing={12}>
-        <Text modifiers={[dfont({ size: 16, weight: "semibold" })]}>iPhone 15 Pro</Text>
-        <Spacer />
-        <Text modifiers={[dfont({ size: 14 })]}>Revoke</Text>
-      </HStack>
-      <Text modifiers={[dfont({ size: 14 })]}>192.168.1.100 · 2 hours ago</Text>
-    </VStack>
+      <Column spacing={12} modifiers={[grow]}>
+        <Column
+          style={{ width: 112, height: 16, borderRadius: 8, backgroundColor: colors.border }}
+        />
+        <Column
+          style={{ width: 184, height: 14, borderRadius: 7, backgroundColor: colors.border }}
+        />
+      </Column>
+    </Row>
   );
 }
+
+export const SkeletonSessions = () => (
+  <Skeleton label="Loading sessions" spacing={12}>
+    <SkeletonSessionRow />
+    <SkeletonSessionRow />
+    <SkeletonSessionRow />
+  </Skeleton>
+);

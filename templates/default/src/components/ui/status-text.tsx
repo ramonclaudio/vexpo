@@ -1,56 +1,69 @@
-import { HStack, Image, Text } from "@expo/ui/swift-ui";
+import { type ComponentProps } from "react";
+import { Row } from "@expo/ui";
 import {
   accessibilityElement,
-  accessibilityHidden,
   accessibilityLabel,
-  foregroundStyle,
+  contentTransition,
 } from "@expo/ui/swift-ui/modifiers";
-import type { SFSymbol } from "sf-symbols-typescript";
+import type { ColorValue } from "react-native";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
-import { Colors } from "@/constants/theme";
+import { Icon } from "@/components/ui/icon";
+import { Text } from "@/components/ui/text";
+import type { IconName } from "@/constants/material-icons";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useColors } from "@/hooks/use-theme";
 
-type Props = { children: string };
-type Tone = {
-  icon: SFSymbol;
-  color: "destructive" | "success";
-  a11yPrefix?: string;
-};
-
-const ERROR: Tone = {
-  icon: "exclamationmark.triangle.fill",
-  color: "destructive",
-  a11yPrefix: "Error",
-};
-const SUCCESS: Tone = { icon: "checkmark.circle.fill", color: "success" };
-
-function StatusText({ children, tone }: Props & { tone: Tone }) {
-  const dfont = useDynamicFont();
-
+export function IconText({
+  icon,
+  color,
+  size = 14,
+  children,
+  modifiers,
+}: {
+  icon: IconName;
+  color: ColorValue;
+  size?: number;
+  children: string;
+  modifiers?: ComponentProps<typeof Row>["modifiers"];
+}) {
+  const reduceMotion = useReducedMotion();
   return (
-    <HStack
-      spacing={6}
-      alignment="center"
-      modifiers={
-        tone.a11yPrefix
-          ? [accessibilityElement("combine"), accessibilityLabel(`${tone.a11yPrefix}: ${children}`)]
-          : undefined
-      }
-    >
-      <Image
-        systemName={tone.icon}
-        color={Colors[tone.color]}
-        modifiers={[dfont({ size: 14 }), accessibilityHidden(true)]}
+    <Row spacing={6} alignment="center" modifiers={modifiers}>
+      <Icon
+        name={icon}
+        size={size}
+        color={color}
+        modifiers={
+          reduceMotion
+            ? []
+            : [contentTransition("symbolEffect", { symbolEffect: { effect: "replace" } })]
+        }
       />
-      <Text modifiers={[dfont({ size: 14 }), foregroundStyle(Colors[tone.color])]}>{children}</Text>
-    </HStack>
+      <Text size={size} color={color}>
+        {children}
+      </Text>
+    </Row>
   );
 }
 
-export function ErrorText(props: Props) {
-  return <StatusText {...props} tone={ERROR} />;
+export function ErrorText({ children }: { children: string }) {
+  const colors = useColors();
+  return (
+    <IconText
+      icon="exclamationmark.triangle.fill"
+      color={colors.destructive}
+      modifiers={[accessibilityElement("combine"), accessibilityLabel(`Error: ${children}`)]}
+    >
+      {children}
+    </IconText>
+  );
 }
 
-export function SuccessText(props: Props) {
-  return <StatusText {...props} tone={SUCCESS} />;
+export function SuccessText({ children }: { children: string }) {
+  const colors = useColors();
+  return (
+    <IconText icon="checkmark.circle.fill" color={colors.success}>
+      {children}
+    </IconText>
+  );
 }

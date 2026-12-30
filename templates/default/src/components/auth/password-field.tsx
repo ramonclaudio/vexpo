@@ -1,170 +1,107 @@
-import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useRef, useState } from "react";
+import { Row, TextInput, useNativeState } from "@expo/ui";
 import {
-  Button,
-  HStack,
-  Image,
-  SecureField,
-  TextField,
-  useNativeState,
-  type SecureFieldRef,
-  type TextFieldRef,
-} from "@expo/ui/swift-ui";
-import {
-  accessibilityHidden,
   accessibilityHint,
-  accessibilityInputLabels,
-  accessibilityLabel,
   animation,
   Animation,
-  autocorrectionDisabled,
-  background,
-  buttonStyle,
-  contentShape,
   contentTransition,
-  disabled as disabledMod,
-  dynamicTypeSize,
-  frame,
-  onSubmit as onSubmitMod,
-  padding,
-  shapes,
-  submitLabel,
-  textContentType,
-  textFieldStyle,
-  textInputAutocapitalization,
 } from "@expo/ui/swift-ui/modifiers";
 
-import { ButtonTokens } from "@/constants/layout";
-import { Duration, DynamicType, toSeconds } from "@/constants/ui";
-import { Colors } from "@/constants/theme";
+import type { TextInputProps } from "@/components/ui/capsule-text-field";
+import { Icon } from "@/components/ui/icon";
+import { Pressable } from "@/components/ui/pressable";
+import { ButtonTokens, TouchTarget } from "@/constants/layout";
+import { Duration, toSeconds } from "@/constants/ui";
+import { useColors } from "@/hooks/use-theme";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { dynamicFont, fontFamily } from "@/lib/dynamic-font";
 import { haptics } from "@/lib/haptics";
+import { grow } from "@/lib/modifiers";
 import { PASSWORD_MAX_LENGTH } from "@/convex/constants";
 
-type SubmitLabel = Parameters<typeof submitLabel>[0];
-type ContentType = "password" | "newPassword";
+export type { TextInputRef } from "@expo/ui";
 
-export type PasswordFieldRef = { focus: () => void };
-
-type Props = {
-  ref?: Ref<PasswordFieldRef>;
-  onTextChange: (next: string) => void;
-  onSubmit?: () => void;
-  submitLabelType?: SubmitLabel;
-  contentType?: ContentType;
-  disabled?: boolean;
-  accessibilityLabel: string;
-  accessibilityHint?: string;
-};
+export const withoutStrongPassword = (autoComplete: TextInputProps["autoComplete"]) =>
+  process.env.EXPO_OS === "ios" ? "one-time-code" : autoComplete;
 
 export function PasswordField({
-  ref,
-  onTextChange,
-  onSubmit,
-  submitLabelType = "done",
-  contentType = "password",
+  hint = "Enter your password",
   disabled = false,
-  accessibilityLabel: a11yLabel,
-  accessibilityHint: a11yHint = "Enter your password",
-}: Props) {
-  const dfont = useDynamicFont();
+  accessibilityLabel: label,
+  ...props
+}: TextInputProps & { hint?: string; disabled?: boolean; accessibilityLabel: string }) {
+  const colors = useColors();
   const reduceMotion = useReducedMotion();
   const [visible, setVisible] = useState(false);
   const [refocus, setRefocus] = useState(false);
-  const state = useNativeState("");
+  const value = useNativeState("");
   const focused = useRef(false);
-  const textRef = useRef<TextFieldRef>(null);
-  const secureRef = useRef<SecureFieldRef>(null);
-
-  useImperativeHandle(ref, () => ({
-    focus: () => {
-      if (visible) textRef.current?.focus();
-      else secureRef.current?.focus();
-    },
-  }));
-
-  const fieldModifiers = [
-    textFieldStyle("plain"),
-    frame({ maxWidth: Infinity }),
-    dfont({ size: 16 }),
-    autocorrectionDisabled(),
-    textInputAutocapitalization("never"),
-    textContentType(contentType),
-    disabledMod(disabled),
-    submitLabel(submitLabelType),
-    accessibilityLabel(a11yLabel),
-    accessibilityHint(a11yHint),
-    ...(onSubmit ? [onSubmitMod(onSubmit)] : []),
-  ];
 
   return (
-    <HStack
+    <Row
       spacing={8}
-      modifiers={[
-        padding({ horizontal: 16 }),
-        frame({ maxWidth: Infinity, minHeight: ButtonTokens.height }),
-        background(Colors.muted, shapes.capsule()),
-      ]}
+      alignment="center"
+      style={{
+        width: "100%",
+        paddingHorizontal: 16,
+        paddingVertical: (ButtonTokens.height - TouchTarget.min) / 2,
+        backgroundColor: colors.muted,
+        borderRadius: ButtonTokens.height / 2,
+      }}
     >
-      {visible ? (
-        <TextField
-          ref={textRef}
-          autoFocus={refocus}
-          text={state}
-          maxLength={PASSWORD_MAX_LENGTH}
-          placeholder={a11yLabel}
-          onTextChange={onTextChange}
-          onFocusChange={(f) => {
-            focused.current = f;
-          }}
-          modifiers={fieldModifiers}
-        />
-      ) : (
-        <SecureField
-          ref={secureRef}
-          autoFocus={refocus}
-          text={state}
-          maxLength={PASSWORD_MAX_LENGTH}
-          placeholder="••••••••"
-          onTextChange={onTextChange}
-          onFocusChange={(f) => {
-            focused.current = f;
-          }}
-          modifiers={fieldModifiers}
-        />
-      )}
-      <Button
-        modifiers={[
-          buttonStyle("plain"),
-          frame({ width: 44, height: 44 }),
-          contentShape(shapes.rectangle()),
-          disabledMod(disabled),
-          accessibilityLabel(visible ? "Hide password" : "Show password"),
-          accessibilityHint(visible ? "Tap to mask the password" : "Tap to reveal the password"),
-          accessibilityInputLabels(["show password", "hide password"]),
-        ]}
+      <TextInput
+        autoComplete="current-password"
+        returnKeyType="done"
+        {...props}
+        value={value}
+        secureTextEntry={!visible}
+        keyboardType="visible-password"
+        autoFocus={refocus}
+        onFocus={() => {
+          focused.current = true;
+        }}
+        onBlur={() => {
+          focused.current = false;
+        }}
+        maxLength={PASSWORD_MAX_LENGTH}
+        placeholder={visible ? label : "••••••••"}
+        autoCorrect={false}
+        autoCapitalize="none"
+        editable={!disabled}
+        accessibilityLabel={label}
+        placeholderTextColor={
+          process.env.EXPO_OS === "android" ? colors.mutedForeground : undefined
+        }
+        textStyle={{ fontSize: 16, fontFamily: fontFamily({}), color: colors.foreground }}
+        modifiers={[grow, dynamicFont({ size: 16 }), accessibilityHint(hint)]}
+      />
+      <Pressable
+        disabled={disabled}
+        minWidth={TouchTarget.min}
+        minHeight={TouchTarget.min}
+        label={visible ? "Hide password" : "Show password"}
+        hint={visible ? "Tap to mask the password" : "Tap to reveal the password"}
+        inputLabels={["show password", "hide password"]}
         onPress={() => {
           haptics.selection();
           setRefocus(focused.current);
           setVisible((v) => !v);
         }}
       >
-        <Image
-          systemName={visible ? "eye.slash" : "eye"}
-          color={Colors.mutedForeground}
-          modifiers={[
-            dfont({ size: 18 }),
-            dynamicTypeSize({ max: DynamicType.control }),
-            ...(reduceMotion
+        <Icon
+          name={visible ? "eye.slash" : "eye"}
+          size={18}
+          color={colors.mutedForeground}
+          modifiers={
+            reduceMotion
               ? []
               : [
                   contentTransition("symbolEffect", { symbolEffect: { effect: "replace" } }),
                   animation(Animation.smooth({ duration: toSeconds(Duration.normal) }), visible),
-                ]),
-            accessibilityHidden(true),
-          ]}
+                ]
+          }
         />
-      </Button>
-    </HStack>
+      </Pressable>
+    </Row>
   );
 }

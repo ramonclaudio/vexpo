@@ -3,27 +3,22 @@ import { getRandomValues } from "expo-crypto";
 import { Observe, ObserveRoot, useObserve } from "expo-observe";
 import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
-import { Suspense, useEffect, useState } from "react";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import "react-native-reanimated";
+import * as SystemUI from "expo-system-ui";
+import { useEffect, useState } from "react";
 
 import { registerDevMenuItems } from "@/lib/dev-menu";
 import { applyStoredConsent } from "@/lib/diagnostics";
 import { authClient } from "@/lib/auth-client";
 import { BetterAuthConvexProvider } from "@/lib/convex-auth";
-import { assetModules } from "@/lib/assets";
-import { useAssets } from "expo-asset";
 import { env } from "@/lib/env";
 import { useAppGate } from "@/hooks/use-app-gate";
-import { useColorScheme } from "@/hooks/use-theme";
+import { useColorScheme, useColors } from "@/hooks/use-theme";
 import { useMotionScreenOptions } from "@/hooks/use-motion-screen-options";
 import { useWidgetSync } from "@/hooks/use-widget-sync";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { UpdateBanner } from "@/components/ui/update-banner";
-import { LoadingScreen } from "@/components/ui/loading-screen";
 import { Duration } from "@/constants/ui";
-import { Colors, NavigationDark, NavigationLight } from "@/constants/theme";
+import { NavigationDark, NavigationLight, SchemeColors } from "@/constants/theme";
 
 globalThis.crypto ??= { getRandomValues } as Crypto;
 
@@ -41,7 +36,6 @@ Observe.configure({
   integrations: {
     "expo-router": { filteredParams: ["email", "otp"] },
     "expo-image": true,
-    "react-native-reanimated": true,
     "expo-updates": { ignoredCodes: ["UpdateServerUnreachable"] },
   },
 });
@@ -55,9 +49,7 @@ SplashScreen.setOptions({ duration: Duration.splash, fade: true });
 function RootLayout() {
   return (
     <BetterAuthConvexProvider client={convex}>
-      <Suspense fallback={<LoadingScreen />}>
-        <RootNavigator />
-      </Suspense>
+      <RootNavigator />
     </BetterAuthConvexProvider>
   );
 }
@@ -65,10 +57,10 @@ function RootLayout() {
 export default ObserveRoot.wrap(RootLayout);
 
 function RootNavigator() {
+  const colors = useColors();
   const { isPending } = authClient.useSession();
   const colorScheme = useColorScheme();
   const motion = useMotionScreenOptions();
-  const [assets, assetError] = useAssets(assetModules);
   const { markInteractive } = useObserve();
 
   const isProfileLoading = useAppGate().gate === "loading";
@@ -77,36 +69,35 @@ function RootNavigator() {
   useWidgetSync();
 
   useEffect(() => {
+    SystemUI.setBackgroundColorAsync(SchemeColors[colorScheme].background);
+  }, [colorScheme]);
+
+  useEffect(() => {
     const id = setTimeout(() => setProfileWaitOver(true), Duration.profileWait);
     return () => clearTimeout(id);
   }, []);
 
   useEffect(() => {
-    if (assetError && __DEV__) console.warn("[assets] failed to load:", assetError);
-    if (!isPending && (assets || assetError) && (!isProfileLoading || profileWaitOver)) {
-      SplashScreen.hide();
-      markInteractive();
-    }
-  }, [isPending, assets, assetError, isProfileLoading, profileWaitOver, markInteractive]);
+    if (isPending) return;
+    if (!isProfileLoading || profileWaitOver) SplashScreen.hide();
+    if (!isProfileLoading) markInteractive();
+  }, [isPending, isProfileLoading, profileWaitOver, markInteractive]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.background }}>
-      <NavigationThemeProvider value={colorScheme === "dark" ? NavigationDark : NavigationLight}>
-        <Stack
-          screenOptions={{
-            ...motion,
-            headerShown: false,
-            statusBarStyle: colorScheme === "dark" ? "light" : "dark",
-            contentStyle: { backgroundColor: Colors.background },
-          }}
-        >
-          <Stack.Screen name="(app)" />
-          <Stack.Screen name="+not-found" />
-        </Stack>
-        <StatusBar style="auto" />
-        <OfflineBanner />
-        <UpdateBanner />
-      </NavigationThemeProvider>
-    </GestureHandlerRootView>
+    <NavigationThemeProvider value={colorScheme === "dark" ? NavigationDark : NavigationLight}>
+      <Stack
+        screenOptions={{
+          ...motion,
+          headerShown: false,
+          statusBarStyle: colorScheme === "dark" ? "light" : "dark",
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="(app)" />
+        <Stack.Screen name="+not-found" />
+      </Stack>
+      <OfflineBanner />
+      <UpdateBanner />
+    </NavigationThemeProvider>
   );
 }

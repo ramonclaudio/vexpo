@@ -8,8 +8,6 @@ type Tone = {
   highContrastDark: string;
 };
 
-const tone = (t: Tone): ColorValue => DynamicColorIOS(t);
-
 const NEUTRAL = {
   white: "#FFFFFF",
   black: "#000000",
@@ -108,18 +106,16 @@ const TONES = {
   },
 } as const satisfies Record<string, Tone>;
 
-const t = Object.fromEntries(Object.entries(TONES).map(([key, value]) => [key, tone(value)])) as {
-  [K in keyof typeof TONES]: ColorValue;
+export type ThemeColors = Record<keyof typeof TONES, ColorValue>;
+
+const pick = (color: (tone: Tone) => ColorValue): ThemeColors => {
+  const entries = Object.entries(TONES).map(([name, tone]) => [name, color(tone)]);
+  return Object.fromEntries(entries) as ThemeColors;
 };
 
-export const Colors = {
-  ...t,
+export const SchemeColors = { light: pick((t) => t.light), dark: pick((t) => t.dark) };
 
-  separator: t.border,
-
-  tabIconDefault: t.mutedForeground,
-  tabIconSelected: t.primary,
-} as const;
+export const DynamicColors = process.env.EXPO_OS === "ios" ? pick(DynamicColorIOS) : null;
 
 export const NavigationLight: RNTheme = {
   dark: false,
@@ -139,7 +135,7 @@ export const NavigationDark: RNTheme = {
   colors: {
     primary: NEUTRAL.n200,
     background: NEUTRAL.n950,
-    card: NEUTRAL.n900,
+    card: NEUTRAL.n950,
     text: NEUTRAL.n50,
     border: ALPHA_DARK.border,
     notification: DESTRUCTIVE.dark,

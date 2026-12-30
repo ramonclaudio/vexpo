@@ -1,7 +1,6 @@
 import { startTransition } from "react";
 import { useRouter } from "expo-router";
-import { VStack } from "@expo/ui/swift-ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import { Column } from "@expo/ui";
 
 import { SecondaryButton } from "@/components/ui/capsule-button";
 import { HelperText } from "@/components/ui/helper-text";
@@ -24,7 +23,7 @@ export function GuestOptions({
   if (showGuest) {
     const skipLabel = screen === "sign-in" ? "Skip sign in" : "Skip sign up";
     return (
-      <VStack spacing={6} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
+      <Column spacing={6} style={{ width: "100%" }}>
         <SecondaryButton
           label={guest.isPending ? "Starting..." : "Continue as guest"}
           onPress={() => startTransition(() => guest.signIn())}
@@ -32,7 +31,7 @@ export function GuestOptions({
           inputLabels={["Continue as guest", "Guest", skipLabel]}
         />
         <HelperText>You can create an account later and keep what you did.</HelperText>
-      </VStack>
+      </Column>
     );
   }
   if (!isGuest) return null;

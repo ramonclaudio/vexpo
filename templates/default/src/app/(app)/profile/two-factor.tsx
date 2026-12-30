@@ -1,13 +1,9 @@
 import { startTransition, useActionState, useState } from "react";
-import { Linking } from "react-native";
+import { openURL } from "expo-linking";
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
-import { Text, useNativeState } from "@expo/ui/swift-ui";
-import {
-  accessibilityLabel,
-  monospacedDigit,
-  textSelection,
-} from "@expo/ui/swift-ui/modifiers";
+import { useNativeState } from "@expo/ui";
+import { monospacedDigit, textSelection } from "@expo/ui/swift-ui/modifiers";
 
 import { PasswordField } from "@/components/auth/password-field";
 import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
@@ -16,11 +12,12 @@ import { LabeledField } from "@/components/ui/labeled-field";
 import { OtpField } from "@/components/ui/otp-field";
 import { Page, PageTitle } from "@/components/ui/page";
 import { ErrorText } from "@/components/ui/status-text";
+import { Text } from "@/components/ui/text";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { authClient } from "@/lib/auth-client";
 import { refreshConvexAuth } from "@/lib/convex-auth";
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
+import { accessibilityLabel } from "@/lib/modifiers";
 import { setupKey, twoFactorError } from "@/lib/two-factor";
 
 type Step =
@@ -30,9 +27,10 @@ type Step =
 
 type Action = "enable" | "verify" | "newCodes" | "disable";
 
+const CLIPBOARD_LIFE_MS = 5 * 60_000;
+
 export default function TwoFactorScreen() {
   const router = useRouter();
-  const dfont = useDynamicFont();
   const scenePrivacy = useScenePrivacy();
   const { data: session } = authClient.useSession();
   const isOn = session?.user.twoFactorEnabled === true;
@@ -83,7 +81,10 @@ export default function TwoFactorScreen() {
   const run = (action: Action) => startTransition(() => submit(action));
 
   const copy = async (text: string, announcement: string) => {
-    await Clipboard.setStringAsync(text);
+    await Clipboard.setStringAsync(text, {
+      android: { isSensitive: true },
+      ios: { expiresAt: new Date(Date.now() + CLIPBOARD_LIFE_MS) },
+    });
     succeed(announcement);
   };
 
@@ -103,7 +104,7 @@ export default function TwoFactorScreen() {
           : "Signing in with your password will also ask for a code from an authenticator app.";
 
   return (
-    <Page alignment="center" top={24} modifiers={scenePrivacy}>
+    <Page top={24} modifiers={scenePrivacy}>
       <PageTitle subtitle={subtitle} subtitleSize={14}>
         {title}
       </PageTitle>
@@ -114,8 +115,8 @@ export default function TwoFactorScreen() {
         <>
           <LabeledField label="Password">
             <PasswordField
-              onTextChange={setPassword}
-              onSubmit={() => run(isOn ? "newCodes" : "enable")}
+              onChangeText={setPassword}
+              onSubmitEditing={() => run(isOn ? "newCodes" : "enable")}
               disabled={isPending}
               accessibilityLabel="Password"
             />
@@ -149,7 +150,7 @@ export default function TwoFactorScreen() {
           <SecondaryButton
             label="Open authenticator app"
             onPress={() => {
-              Linking.openURL(step.totpURI).catch(() => {
+              openURL(step.totpURI).catch(() => {
                 fail("No authenticator app opened. Copy the setup key instead.");
               });
             }}
@@ -177,8 +178,9 @@ export default function TwoFactorScreen() {
       {step.kind === "codes" && (
         <>
           <Text
+            size={17}
+            mono
             modifiers={[
-              dfont({ size: 17, design: "monospaced" }),
               monospacedDigit(),
               textSelection(true),
               accessibilityLabel(`Backup codes: ${step.backupCodes.join(", ")}`),

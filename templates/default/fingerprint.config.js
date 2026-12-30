@@ -1,12 +1,5 @@
-const config = {
-  sourceSkips: [
-    "PackageJsonAndroidAndIosScriptsIfNotContainRun",
-    "ExpoConfigVersions",
-    "ExpoConfigRuntimeVersionIfString",
-    "EasJson",
-    "Easignore",
-    "AutolinkingConfigPaths",
-    "ExpoConfigExtraSection",
-  ],
+const { DEFAULT_SOURCE_SKIPS, SourceSkips } = require("expo/fingerprint");
+
+module.exports = {
+  sourceSkips: DEFAULT_SOURCE_SKIPS | SourceSkips.ExpoConfigExtraSection,
 };
-module.exports = config;

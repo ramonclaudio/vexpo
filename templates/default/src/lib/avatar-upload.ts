@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Observe } from "expo-observe";
 
@@ -9,6 +10,7 @@ export type AvatarUploadResult = { avatarUrl: string | null; uri: string } | { e
 const UPLOAD_FAILED = "Couldn't upload that photo. Please try again.";
 const READ_FAILED = "Couldn't read that photo. Please try another one.";
 const AVATAR_SIZE = 512;
+const DECODE_SIZE = 2048;
 const AVATAR_QUALITY = 0.8;
 
 type AvatarAsset = { uri: string; mimeType?: string | null };
@@ -24,9 +26,12 @@ export async function uploadAvatar(asset: AvatarAsset): Promise<AvatarUploadResu
 
 async function resize(uri: string): Promise<string | null> {
   try {
-    const original = await ImageManipulator.manipulate(uri).renderAsync();
+    const original = await ImageManipulator.manipulate(uri, {
+      maxWidth: DECODE_SIZE,
+      maxHeight: DECODE_SIZE,
+    }).renderAsync();
     const side = Math.min(original.width, original.height);
-    const image = await ImageManipulator.manipulate(uri)
+    const image = await ImageManipulator.manipulate(original)
       .crop({
         originX: Math.floor((original.width - side) / 2),
         originY: Math.floor((original.height - side) / 2),
@@ -52,16 +57,13 @@ async function upload(asset: AvatarAsset): Promise<AvatarUploadResult> {
     const uri = await resize(asset.uri);
     if (!uri) return { error: READ_FAILED };
 
-    const read = await fetch(uri);
-    if (!read.ok) return { error: READ_FAILED };
-
     const res = await fetch(`${env.convexSiteUrl}/avatar`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "image/jpeg",
       },
-      body: await read.arrayBuffer(),
+      body: new File(uri),
     });
     const body = (await res.json().catch(() => null)) as {
       avatarUrl?: string | null;

@@ -2,20 +2,8 @@ import { startTransition, useActionState, useEffect, useRef, useState } from "re
 import type { ColorValue } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useQuery } from "convex/react";
-import { HStack, Text, Image, useNativeState, type TextFieldRef } from "@expo/ui/swift-ui";
-import {
-  contentTransition,
-  foregroundStyle,
-  disabled,
-  submitLabel,
-  textContentType,
-  textInputAutocapitalization,
-  accessibilityHidden,
-  accessibilityLabel,
-  accessibilityHint,
-  id,
-} from "@expo/ui/swift-ui/modifiers";
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { useNativeState, type TextInputRef } from "@expo/ui";
+import { id } from "@expo/ui/swift-ui/modifiers";
 
 import { api } from "@/convex/_generated/api";
 import {
@@ -35,22 +23,22 @@ import { DiscardChangesDialog } from "@/components/ui/discard-changes-dialog";
 import { GuestOptions } from "@/components/auth/guest-options";
 import { HelperText } from "@/components/ui/helper-text";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
+import { PasswordField, withoutStrongPassword } from "@/components/auth/password-field";
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
-import { firstError, firstErrorField, signUpSchema, type SignUpInput } from "@/lib/schemas";
-import { ErrorText } from "@/components/ui/status-text";
+import { parseSignUp, type SignUpInput } from "@/lib/validation";
+import { ErrorText, IconText } from "@/components/ui/status-text";
 import { announce } from "@/lib/a11y";
 import { logSignUp } from "@/lib/events";
 import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { recordOtpRequest } from "@/lib/otp-requests";
-import { Colors } from "@/constants/theme";
+import { useColors } from "@/hooks/use-theme";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useGuestSignIn } from "@/hooks/use-guest-sign-in";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { AppleButton } from "@/components/auth/apple-button";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { Page, PageTitle } from "@/components/ui/page";
+import { useScrollTarget } from "@/components/ui/scroll-area";
 import { EmailField, UsernameField } from "@/components/auth/fields";
 
 const initialState: FormState = {};
@@ -117,8 +105,7 @@ async function checkUsernameAvailable(username: string): Promise<boolean | null>
 }
 
 type UsernameLookup = { username: string } & (
-  | { status: "checking" }
-  | { status: "checked"; available: boolean | null }
+  { status: "checking" } | { status: "checked"; available: boolean | null }
 );
 
 function checkableUsername(username: string): "invalid" | "reserved" | "check" {
@@ -135,28 +122,16 @@ type UsernameStatus = {
 };
 
 function UsernameStatusRow({ status }: { status: UsernameStatus | null }) {
-  const dfont = useDynamicFont();
-  const reduceMotion = useReducedMotion();
   if (!status) return <HelperText>A unique handle you can also sign in with.</HelperText>;
   return (
-    <HStack spacing={6} alignment="center">
-      <Image
-        systemName={status.icon}
-        color={status.color}
-        modifiers={[
-          dfont({ size: 13 }),
-          ...(reduceMotion
-            ? []
-            : [contentTransition("symbolEffect", { symbolEffect: { effect: "replace" } })]),
-          accessibilityHidden(true),
-        ]}
-      />
-      <Text modifiers={[dfont({ size: 13 }), foregroundStyle(status.color)]}>{status.text}</Text>
-    </HStack>
+    <IconText icon={status.icon} color={status.color} size={13}>
+      {status.text}
+    </IconText>
   );
 }
 
 export default function SignUpScreen() {
+  const colors = useColors();
   const nameFieldState = useNativeState("");
   const [name, setName] = useState("");
   const [prefilledName, setPrefilledName] = useState("");
@@ -167,9 +142,9 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState("");
   const [showVerification, setShowVerification] = useState(false);
   const [lastAction, setLastAction] = useState<SignUpAction | null>(null);
-  const usernameRef = useRef<TextFieldRef>(null);
-  const emailRef = useRef<TextFieldRef>(null);
-  const passwordRef = useRef<PasswordFieldRef>(null);
+  const usernameRef = useRef<TextInputRef>(null);
+  const emailRef = useRef<TextInputRef>(null);
+  const passwordRef = useRef<TextInputRef>(null);
   const apple = useAppleAuth({ successMessage: "Signed up with Apple" });
   const providers = useQuery(api.auth.getEnabledProviders);
   const showApple = apple.available && providers?.apple === true;
@@ -183,7 +158,7 @@ export default function SignUpScreen() {
       ? "A verification code will be sent to confirm your email."
       : "Sign up and you're in. No email to confirm.";
 
-  const activeField = useNativeState<string | null>(null);
+  const activeField = useScrollTarget();
 
   const [lookup, setLookup] = useState<UsernameLookup | null>(null);
   const usernameCheck = checkableUsername(username);
@@ -230,14 +205,15 @@ export default function SignUpScreen() {
 
   const hasInput =
     name !== prefilledName || username.length > 0 || email.length > 0 || password.length > 0;
-  const { pendingNavAction, discard, dismiss, dismissals } = useUnsavedChanges(hasInput && !showVerification);
+  const { pendingNavAction, discard, dismiss, dismissals } = useUnsavedChanges(
+    hasInput && !showVerification,
+  );
 
   const [state, signUp, isPending] = useActionState<FormState, void>(async () => {
-    const parsed = signUpSchema.safeParse({ name, username, email, password });
+    const parsed = parseSignUp({ name, username, email, password });
     if (!parsed.success) {
-      const field = firstErrorField(parsed);
-      if (field) activeField.set(`field-${field}`);
-      return fail(firstError(parsed)!);
+      activeField.set(`field-${parsed.field}`);
+      return fail(parsed.error);
     }
 
     const result = await createAccount(parsed.data, emailFeatures, isGuest);
@@ -263,21 +239,21 @@ export default function SignUpScreen() {
     if (isCheckingUsername) {
       return {
         text: "Checking availability...",
-        color: Colors.mutedForeground,
+        color: colors.mutedForeground,
         icon: "ellipsis.circle",
       };
     }
     if (usernameAvailable === true) {
       return {
         text: "Username is available",
-        color: Colors.success,
+        color: colors.success,
         icon: "checkmark.circle.fill",
       };
     }
     if (usernameAvailable === false) {
       return {
         text: "This username is not available",
-        color: Colors.destructive,
+        color: colors.destructive,
         icon: "exclamationmark.circle.fill",
       };
     }
@@ -299,7 +275,6 @@ export default function SignUpScreen() {
 
   return (
     <Page
-      alignment="center"
       scrollTo={[activeField, { anchor: "top" }]}
       footer={
         <DiscardChangesDialog
@@ -317,31 +292,27 @@ export default function SignUpScreen() {
 
       <AuthModeToggle key={dismissals} current="sign-up" />
 
-      {error && <ErrorText>{error}</ErrorText>}
-
       <LabeledField label="Name" modifiers={[id("field-name")]}>
         <CapsuleTextField
-          text={nameFieldState}
+          value={nameFieldState}
           placeholder="Your name"
-          onTextChange={setName}
-          onSubmit={() => usernameRef.current?.focus()}
-          modifiers={[
-            textInputAutocapitalization("words"),
-            textContentType("name"),
-            disabled(isLoading),
-            submitLabel("next"),
-            accessibilityLabel("Full name"),
-            accessibilityHint("Enter the display name for your account"),
-          ]}
+          onChangeText={setName}
+          onSubmitEditing={() => usernameRef.current?.focus()}
+          autoCapitalize="words"
+          autoComplete="name"
+          editable={!isLoading}
+          returnKeyType="next"
+          accessibilityLabel="Full name"
+          hint="Enter the display name for your account"
         />
       </LabeledField>
 
       <LabeledField label="Username (optional)" modifiers={[id("field-username")]}>
         <UsernameField
           ref={usernameRef}
-          text={usernameState}
+          value={usernameState}
           onChange={setUsername}
-          onSubmit={() => emailRef.current?.focus()}
+          onSubmitEditing={() => emailRef.current?.focus()}
           hint="Choose a unique handle, 3 to 30 characters"
           disabled={isLoading}
         />
@@ -351,10 +322,10 @@ export default function SignUpScreen() {
       <LabeledField label="Email" modifiers={[id("field-email")]}>
         <EmailField
           ref={emailRef}
-          text={emailFieldState}
-          onTextChange={setEmail}
-          onSubmit={() => passwordRef.current?.focus()}
-          contentType="emailAddress"
+          value={emailFieldState}
+          onChangeText={setEmail}
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          autoComplete="email"
           hint="Enter the email address you want to use for your account"
           disabled={isLoading}
         />
@@ -363,15 +334,17 @@ export default function SignUpScreen() {
       <LabeledField label="Password" modifiers={[id("field-password")]}>
         <PasswordField
           ref={passwordRef}
-          onTextChange={setPassword}
-          onSubmit={() => start("sign-up", signUp)}
-          contentType="newPassword"
+          onChangeText={setPassword}
+          onSubmitEditing={() => start("sign-up", signUp)}
+          autoComplete={withoutStrongPassword("new-password")}
           disabled={isLoading}
           accessibilityLabel="Password"
-          accessibilityHint={`Choose a password with at least ${PASSWORD_MIN_LENGTH} characters`}
+          hint={`Choose a password with at least ${PASSWORD_MIN_LENGTH} characters`}
         />
         <HelperText>{`At least ${PASSWORD_MIN_LENGTH} characters.`}</HelperText>
       </LabeledField>
+
+      {error && <ErrorText>{error}</ErrorText>}
 
       <ProminentButton
         label={isPending ? "Creating account..." : "Create account"}

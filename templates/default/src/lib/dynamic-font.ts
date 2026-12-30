@@ -1,23 +1,15 @@
-import { useCallback } from "react";
 import { font } from "@expo/ui/swift-ui/modifiers";
 
 import { FontFamily } from "@/constants/layout";
 
-type FontParams = Parameters<typeof font>[0];
-type Weight = NonNullable<FontParams["weight"]>;
-type TextStyle = NonNullable<FontParams["textStyle"]>;
+type TextStyle = NonNullable<Parameters<typeof font>[0]["textStyle"]>;
 
-const GEIST_BY_WEIGHT: Record<Weight, string> = {
-  ultraLight: FontFamily.regular,
-  thin: FontFamily.regular,
-  light: FontFamily.regular,
+const GEIST = {
   regular: FontFamily.regular,
   medium: FontFamily.medium,
   semibold: FontFamily.semiBold,
   bold: FontFamily.bold,
-  heavy: FontFamily.bold,
-  black: FontFamily.bold,
-};
+} as const;
 
 const TEXT_STYLE_STEPS: [number, TextStyle][] = [
   [31, "largeTitle"],
@@ -31,19 +23,17 @@ const TEXT_STYLE_STEPS: [number, TextStyle][] = [
   [12, "caption"],
 ];
 
-function textStyleForSize(size: number): TextStyle {
-  return TEXT_STYLE_STEPS.find(([min]) => size >= min)?.[1] ?? "caption2";
+export type FontOptions = { size: number; weight?: keyof typeof GEIST; mono?: boolean };
+
+export function fontFamily({ weight = "regular", mono = false }: Omit<FontOptions, "size">) {
+  return mono ? FontFamily.mono : GEIST[weight];
 }
 
-export function useDynamicFont() {
-  return useCallback((params: FontParams) => {
-    const family =
-      params.family ??
-      (params.design === "monospaced"
-        ? FontFamily.mono
-        : GEIST_BY_WEIGHT[params.weight ?? "regular"]);
-    const textStyle =
-      params.textStyle ?? (params.size != null ? textStyleForSize(params.size) : undefined);
-    return font({ ...params, family, textStyle });
-  }, []);
+export function dynamicFont({ size, weight, mono }: FontOptions) {
+  return font({
+    size,
+    weight,
+    family: fontFamily({ weight, mono }),
+    textStyle: TEXT_STYLE_STEPS.find(([min]) => size >= min)?.[1] ?? "caption2",
+  });
 }

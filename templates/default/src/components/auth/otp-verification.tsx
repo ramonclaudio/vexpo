@@ -1,42 +1,18 @@
 import { startTransition, useActionState, useState } from "react";
-import {
-  Host,
-  ScrollView,
-  VStack,
-  HStack,
-  Text,
-  Button,
-  Image,
-  useNativeState,
-} from "@expo/ui/swift-ui";
-import {
-  foregroundStyle,
-  buttonStyle,
-  contentShape,
-  disabled,
-  multilineTextAlignment,
-  padding,
-  frame,
-  shapes,
-  accessibilityAddTraits,
-  accessibilityElement,
-  accessibilityHidden,
-  defaultScrollAnchorForRole,
-  dynamicTypeSize,
-  scrollDismissesKeyboard,
-} from "@expo/ui/swift-ui/modifiers";
+import { Column, Row, useNativeState } from "@expo/ui";
+import { accessibilityElement } from "@expo/ui/swift-ui/modifiers";
 import { OtpField } from "@/components/ui/otp-field";
-import { useDynamicFont } from "@/lib/dynamic-font";
-import { ButtonTokens, TouchTarget } from "@/constants/layout";
-import { DynamicType } from "@/constants/ui";
 
 import { authClient } from "@/lib/auth-client";
 import { claimPasswordFor, releaseClaimPassword } from "@/lib/claim-password";
-import { Colors } from "@/constants/theme";
-import { ProminentButton } from "@/components/ui/capsule-button";
+import { Icon } from "@/components/ui/icon";
+import { Page } from "@/components/ui/page";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/hooks/use-theme";
+import { PlainButton, ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
 import { ErrorText } from "@/components/ui/status-text";
-import { readableWidth } from "@/components/ui/page";
 import { useAuthStatus } from "@/hooks/use-auth-status";
+import { BackHandler } from "@/components/ui/back-handler";
 import { logSignIn } from "@/lib/events";
 import { fail, succeed, type FormState } from "@/lib/form-result";
 import { otpErrorInfo } from "@/lib/otp-errors";
@@ -116,7 +92,7 @@ export function OtpVerification({
   flow = "verify-email",
   initialOtp = "",
 }: OtpVerificationProps) {
-  const dfont = useDynamicFont();
+  const colors = useColors();
   const otpState = useNativeState(initialOtp);
   const [otp, setOtp] = useState(initialOtp);
   const [lastAction, setLastAction] = useState<"verify" | "resend">("verify");
@@ -154,110 +130,55 @@ export function OtpVerification({
   })();
 
   return (
-    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView
-        modifiers={[
-          scrollDismissesKeyboard("interactively"),
-          defaultScrollAnchorForRole("center", "sizeChanges"),
-        ]}
-      >
-        <VStack
-          spacing={16}
-          alignment="center"
-          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 }), ...readableWidth]}
-        >
-          <Image
-            systemName={isSignIn ? "lock.shield" : "envelope.badge"}
-            color={Colors.primary}
-            modifiers={[
-              dfont({ size: 56 }),
-              dynamicTypeSize({ max: DynamicType.control }),
-              accessibilityHidden(true),
-            ]}
-          />
+    <Page spacing={16} alignment="center">
+      <BackHandler onBack={onBack} />
+      <Icon name={isSignIn ? "lock.shield" : "envelope.badge"} size={56} color={colors.primary} />
 
-          <Text
-            modifiers={[
-              dfont({ size: 28, weight: "bold" }),
-              multilineTextAlignment("center"),
-              accessibilityAddTraits(["isHeader"]),
-            ]}
-          >
-            {isSignIn ? "Sign in with code" : "Verify your email"}
-          </Text>
+      <Text header size={28} weight="bold" align="center">
+        {isSignIn ? "Sign in with code" : "Verify your email"}
+      </Text>
 
-          <VStack spacing={4} alignment="center" modifiers={[accessibilityElement("combine")]}>
-            <Text
-              modifiers={[
-                dfont({ size: 15 }),
-                foregroundStyle(Colors.mutedForeground),
-                multilineTextAlignment("center"),
-              ]}
-            >
-              Enter the 6‑digit code sent to
-            </Text>
-            <Text modifiers={[dfont({ size: 15, weight: "semibold" })]}>{email}</Text>
-          </VStack>
+      <Column spacing={4} alignment="center" modifiers={[accessibilityElement("combine")]}>
+        <Text size={15} color={colors.mutedForeground} align="center">
+          Enter the 6‑digit code sent to
+        </Text>
+        <Text size={15} weight="semibold">
+          {email}
+        </Text>
+      </Column>
 
-          {error && <ErrorText>{error}</ErrorText>}
+      {error && <ErrorText>{error}</ErrorText>}
 
-          <VStack spacing={12} modifiers={[frame({ maxWidth: Infinity })]}>
-            <OtpField
-              text={otpState}
-              hint="Enter the 6 digit code sent to your email"
-              onChange={setOtp}
-              onVerify={runVerify}
-              isVerifying={isVerifying}
-              invalidCode={invalidCode}
-            />
+      <Column spacing={12} style={{ width: "100%" }}>
+        <OtpField
+          text={otpState}
+          hint="Enter the 6 digit code sent to your email"
+          onChange={setOtp}
+          onVerify={runVerify}
+          isVerifying={isVerifying}
+          invalidCode={invalidCode}
+        />
 
-            <ProminentButton
-              label={verifyLabel}
-              onPress={runVerify}
-              disabled={isVerifying || hasAccount || otp.length !== 6}
-            />
+        <ProminentButton
+          label={verifyLabel}
+          onPress={runVerify}
+          disabled={isVerifying || hasAccount || otp.length !== 6}
+        />
 
-            <Button
-              modifiers={[
-                buttonStyle("plain"),
-                frame({ maxWidth: Infinity }),
-                disabled(isResending || hasAccount),
-              ]}
-              onPress={runResend}
-            >
-              <Text
-                modifiers={[
-                  frame({ maxWidth: Infinity, minHeight: ButtonTokens.height }),
-                  contentShape(shapes.rectangle()),
-                  multilineTextAlignment("center"),
-                  dfont({ size: ButtonTokens.fontSize, weight: ButtonTokens.secondaryFontWeight }),
-                  foregroundStyle(Colors.primary),
-                ]}
-              >
-                {isResending ? "Sending..." : "Resend code"}
-              </Text>
-            </Button>
-          </VStack>
+        <SecondaryButton
+          label={isResending ? "Sending..." : "Resend code"}
+          onPress={runResend}
+          disabled={isResending || hasAccount}
+          filled={false}
+        />
+      </Column>
 
-          <HStack modifiers={[padding({ top: 8 })]}>
-            <Text modifiers={[dfont({ size: 14 }), foregroundStyle(Colors.mutedForeground)]}>
-              Wrong email?
-            </Text>
-            <Button
-              label="Go back"
-              modifiers={[
-                buttonStyle("plain"),
-                dfont({ size: 14, weight: "semibold" }),
-                frame({ minHeight: TouchTarget.min }),
-                contentShape(shapes.rectangle()),
-              ]}
-              onPress={() => {
-                onBack();
-              }}
-            />
-          </HStack>
-        </VStack>
-      </ScrollView>
-    </Host>
+      <Row alignment="center" spacing={8} style={{ paddingTop: 8 }}>
+        <Text size={14} color={colors.mutedForeground}>
+          Wrong email?
+        </Text>
+        <PlainButton label="Go back" color={colors.foreground} onPress={onBack} />
+      </Row>
+    </Page>
   );
 }

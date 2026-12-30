@@ -1,3 +1,59 @@
+diff --git a/node_modules/expo-observe/android/src/main/java/expo/modules/observe/ObserveModule.kt b/node_modules/expo-observe/android/src/main/java/expo/modules/observe/ObserveModule.kt
+index 7d6aab9..8d7eabb 100644
+--- a/node_modules/expo-observe/android/src/main/java/expo/modules/observe/ObserveModule.kt
++++ b/node_modules/expo-observe/android/src/main/java/expo/modules/observe/ObserveModule.kt
+@@ -52,7 +52,7 @@ class ObserveModule : Module() {
+   private val context: Context
+     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+ 
+-  private lateinit var observabilityManager: ObservabilityManager
++  private var observabilityManager: ObservabilityManager? = null
+   private lateinit var appMetricsModule: AppMetricsModule
+ 
+   private var lastIntegrations: Map<String, Any?> = emptyMap()
+@@ -77,20 +77,19 @@ class ObserveModule : Module() {
+         val manifest = checkNotNull(getManifest(appContext.service<ConstantsInterface>())) {
+           "Manifest is required to initialize ObservabilityManager."
+         }
+-        val projectId = checkNotNull(manifest.projectId) {
+-          "Project ID is required to send observability metrics. Make sure you have configured it correctly in app.json."
++        observabilityManager = manifest.projectId?.let { projectId ->
++          ObservabilityManager(
++            context,
++            projectId = projectId,
++            baseUrl = manifest.baseUrl ?: OBSERVE_DEFAULT_BASE_URL,
++            useGzip = manifest.useGzip,
++            sessionManager = appMetricsModule.sessionManager
++          )
+         }
+-        observabilityManager = ObservabilityManager(
+-          context,
+-          projectId = projectId,
+-          baseUrl = manifest.baseUrl ?: OBSERVE_DEFAULT_BASE_URL,
+-          useGzip = manifest.useGzip,
+-          sessionManager = appMetricsModule.sessionManager
+-        )
+       }
+ 
+       OnActivityEntersBackground {
+-        observabilityManager.scheduleBackgroundDispatch()
++        observabilityManager?.scheduleBackgroundDispatch()
+       }
+ 
+       Constant("clientId") {
+@@ -104,9 +103,9 @@ class ObserveModule : Module() {
+       }
+ 
+       AsyncFunction("dispatchEvents") Coroutine { ->
+-        observabilityManager.dispatchUnsentMetrics()
+-        observabilityManager.dispatchUnsentLogs()
+-        observabilityManager.dispatchUnsentSpans()
++        observabilityManager?.dispatchUnsentMetrics()
++        observabilityManager?.dispatchUnsentLogs()
++        observabilityManager?.dispatchUnsentSpans()
+       }
+ 
+       Function("configure") { config: Config ->
 diff --git a/node_modules/expo-observe/ios/ExpoObserve/IntegrationClient.swift b/node_modules/expo-observe/ios/ExpoObserve/IntegrationClient.swift
 index 900d016..e4f1ddf 100644
 --- a/node_modules/expo-observe/ios/ExpoObserve/IntegrationClient.swift

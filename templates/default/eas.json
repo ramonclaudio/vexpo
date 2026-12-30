@@ -1,6 +1,6 @@
 {
   "cli": {
-    "version": ">= 28.1.0",
+    "version": ">= 28.3.0",
     "appVersionSource": "remote"
   },
   "build": {
@@ -8,7 +8,6 @@
       "developmentClient": true,
       "environment": "development",
       "env": {
-        "APP_VARIANT": "development",
         "EXPO_PUBLIC_OBSERVE_ENVIRONMENT": "development"
       },
       "distribution": "internal",
@@ -16,6 +15,9 @@
       "autoIncrement": true,
       "ios": {
         "simulator": true
+      },
+      "android": {
+        "buildType": "apk"
       }
     },
     "development:device": {
@@ -40,8 +42,11 @@
       "channel": "production",
       "distribution": "store",
       "uploadSourceMaps": true,
-      "buildArtifactPaths": ["ios/build/*.app.dSYM.zip"],
       "ios": {
+        "buildArtifactPaths": ["ios/build/*.app.dSYM.zip"],
+        "uploadDebugSymbols": true
+      },
+      "android": {
         "uploadDebugSymbols": true
       }
     }

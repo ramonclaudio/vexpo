@@ -5,7 +5,11 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
 import { refreshConvexAuth } from "@/lib/convex-auth";
-import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
+import {
+  PasswordField,
+  withoutStrongPassword,
+  type TextInputRef,
+} from "@/components/auth/password-field";
 import { DiscardChangesDialog } from "@/components/ui/discard-changes-dialog";
 import { CenteredPlainButton, ProminentButton } from "@/components/ui/capsule-button";
 import { ErrorText } from "@/components/ui/status-text";
@@ -14,7 +18,7 @@ import { LabeledField } from "@/components/ui/labeled-field";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 
 import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
-import { changePasswordSchema, firstError } from "@/lib/schemas";
+import { parseChangePassword } from "@/lib/validation";
 import { Page, PageTitle } from "@/components/ui/page";
 import { AccountField, NewPasswordFields } from "@/components/auth/fields";
 
@@ -52,15 +56,15 @@ function ChangePasswordForm({ email }: { email: string }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
-  const nextRef = useRef<PasswordFieldRef>(null);
+  const nextRef = useRef<TextInputRef>(null);
 
   const [state, submit, isPending] = useActionState<ChangePasswordState, void>(async () => {
-    const parsed = changePasswordSchema.safeParse({
+    const parsed = parseChangePassword({
       current,
       password: next,
       confirmPassword: confirm,
     });
-    if (!parsed.success) return fail(firstError(parsed)!);
+    if (!parsed.success) return fail(parsed.error);
     return changePassword(current, next);
   }, initialState);
 
@@ -73,7 +77,6 @@ function ChangePasswordForm({ email }: { email: string }) {
 
   return (
     <Page
-      alignment="center"
       top={24}
       footer={
         <DiscardChangesDialog
@@ -92,12 +95,13 @@ function ChangePasswordForm({ email }: { email: string }) {
 
       <LabeledField label="Current password">
         <PasswordField
-          onTextChange={setCurrent}
-          onSubmit={() => nextRef.current?.focus()}
+          onChangeText={setCurrent}
+          autoComplete={withoutStrongPassword("current-password")}
+          onSubmitEditing={() => nextRef.current?.focus()}
           disabled={isPending}
-          submitLabelType="next"
+          returnKeyType="next"
           accessibilityLabel="Current password"
-          accessibilityHint="Enter your current password"
+          hint="Enter your current password"
         />
       </LabeledField>
 

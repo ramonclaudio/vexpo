@@ -8,9 +8,9 @@ import {
   tag,
 } from "@expo/ui/swift-ui/modifiers";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { ButtonTokens } from "@/constants/layout";
 import { DynamicType } from "@/constants/ui";
+import { dynamicFont } from "@/lib/dynamic-font";
 import { haptics } from "@/lib/haptics";
 
 export type SegmentedOption<T extends string> = {
@@ -18,7 +18,7 @@ export type SegmentedOption<T extends string> = {
   label: string;
 };
 
-type Props<T extends string> = {
+export type SegmentedToggleProps<T extends string> = {
   value: T;
   options: SegmentedOption<T>[];
   onChange: (value: T) => void;
@@ -32,8 +32,7 @@ export function SegmentedToggle<T extends string>({
   onChange,
   accessibilityLabel: a11yLabel,
   disabled: isDisabled = false,
-}: Props<T>) {
-  const dfont = useDynamicFont();
+}: SegmentedToggleProps<T>) {
   return (
     <Picker
       label={a11yLabel}
@@ -53,7 +52,10 @@ export function SegmentedToggle<T extends string>({
       }}
     >
       {options.map((opt) => (
-        <Text key={opt.value} modifiers={[tag(opt.value), dfont({ size: 14, weight: "medium" })]}>
+        <Text
+          key={opt.value}
+          modifiers={[tag(opt.value), dynamicFont({ size: 14, weight: "medium" })]}
+        >
           {opt.label}
         </Text>
       ))}

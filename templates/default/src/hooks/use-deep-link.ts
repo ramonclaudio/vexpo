@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { addEventListener, useLinkingURL } from "expo-linking";
+import { addEventListener, clearInitialURL, useLinkingURL } from "expo-linking";
 import { useRouter, useSegments, type Href } from "expo-router";
 
 import { authClient } from "@/lib/auth-client";
@@ -35,6 +35,7 @@ export function useDeepLinkHandler(ready: boolean) {
       if (isNew) pendingUrl.current = url;
       return;
     }
+    clearInitialURL();
 
     if (!ready || inAuth || pendingUrl.current !== url) return;
     pendingUrl.current = null;

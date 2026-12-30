@@ -1,5 +1,6 @@
 import { Appearance, useColorScheme as useRNColorScheme } from "react-native";
 
+import { DynamicColors, SchemeColors, type ThemeColors } from "@/constants/theme";
 import { createStorage, isOneOf, useStore } from "@/lib/storage";
 
 const THEME_MODES = ["light", "dark", "system"] as const;
@@ -23,6 +24,11 @@ export function useColorScheme(): "light" | "dark" {
   const systemScheme = useRNColorScheme();
   if (mode === "system") return systemScheme === "dark" ? "dark" : "light";
   return mode;
+}
+
+export function useColors(): ThemeColors {
+  const scheme = useColorScheme();
+  return DynamicColors ?? SchemeColors[scheme];
 }
 
 export function useThemeMode(): {

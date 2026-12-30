@@ -1,70 +1,58 @@
 import { type ComponentProps, type ReactNode } from "react";
-import { Host, ScrollView, Text, VStack } from "@expo/ui/swift-ui";
-import {
-  accessibilityAddTraits,
-  defaultScrollAnchorForRole,
-  foregroundStyle,
-  frame,
-  lineLimit,
-  padding,
-  scrollDismissesKeyboard,
-  scrollPosition,
-  scrollTargetLayout,
-} from "@expo/ui/swift-ui/modifiers";
+import { Column, Host } from "@expo/ui";
+import { scrollTargetLayout } from "@expo/ui/swift-ui/modifiers";
 
-import { ContentWidth } from "@/constants/layout";
-import { Colors } from "@/constants/theme";
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { ReadableColumn } from "@/components/ui/readable-column";
+import { ScrollArea, type ScrollAreaProps } from "@/components/ui/scroll-area";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/hooks/use-theme";
+import { useEdgeInsets } from "@/hooks/use-edge-insets";
+import { lines } from "@/lib/modifiers";
 
-type HostProps = ComponentProps<typeof Host>;
-
-export const readableWidth = [frame({ maxWidth: ContentWidth }), frame({ maxWidth: Infinity })];
+export function Screen(props: ComponentProps<typeof Host>) {
+  const colors = useColors();
+  return (
+    <Host
+      seedColor={colors.primary}
+      style={{ flex: 1, backgroundColor: colors.background }}
+      {...props}
+    />
+  );
+}
 
 export function Page({
   children,
   footer,
-  top = 60,
-  anchored = true,
-  scrollTo,
+  top,
+  spacing = 20,
   alignment,
-  modifiers,
-}: {
-  children: ReactNode;
+  scrollTo,
+  ...scroll
+}: ScrollAreaProps & {
   footer?: ReactNode;
   top?: number;
-  anchored?: boolean;
-  scrollTo?: Parameters<typeof scrollPosition>;
-  alignment?: HostProps["alignment"];
-  modifiers?: HostProps["modifiers"];
+  spacing?: number;
+  alignment?: ComponentProps<typeof Column>["alignment"];
 }) {
+  const insets = useEdgeInsets();
   return (
-    <Host
-      alignment={alignment}
-      seedColor={Colors.primary}
-      style={{ flex: 1, backgroundColor: Colors.background }}
-      modifiers={modifiers}
-    >
-      <ScrollView
-        modifiers={[
-          scrollDismissesKeyboard("interactively"),
-          ...(scrollTo ? [scrollPosition(...scrollTo)] : []),
-          ...(anchored ? [defaultScrollAnchorForRole("center", "sizeChanges")] : []),
-        ]}
-      >
-        <VStack
-          spacing={20}
-          alignment="leading"
-          modifiers={[
-            padding({ horizontal: 24, top, bottom: 40 }),
-            ...readableWidth,
-            ...(scrollTo ? [scrollTargetLayout()] : []),
-          ]}
+    <Screen>
+      <ScrollArea scrollTo={scrollTo} {...scroll}>
+        <ReadableColumn
+          spacing={spacing}
+          alignment={alignment}
+          style={{
+            paddingHorizontal: 24,
+            paddingTop: top ?? insets.top + 60,
+            paddingBottom: insets.bottom + 40,
+          }}
+          modifiers={scrollTo ? [scrollTargetLayout()] : []}
         >
           {children}
-        </VStack>
-      </ScrollView>
+        </ReadableColumn>
+      </ScrollArea>
       {footer}
-    </Host>
+    </Screen>
   );
 }
 
@@ -81,21 +69,19 @@ export function PageTitle({
   subtitleSize?: number;
   reserveLines?: boolean;
 }) {
-  const dfont = useDynamicFont();
+  const colors = useColors();
   return (
-    <VStack spacing={6} alignment="leading">
-      <Text modifiers={[dfont({ size, weight: "bold" }), accessibilityAddTraits(["isHeader"])]}>
+    <Column spacing={6}>
+      <Text header size={size} weight="bold">
         {children}
       </Text>
       <Text
-        modifiers={[
-          dfont({ size: subtitleSize }),
-          foregroundStyle(Colors.mutedForeground),
-          ...(reserveLines ? [lineLimit({ min: 2, max: 10 })] : []),
-        ]}
+        size={subtitleSize}
+        color={colors.mutedForeground}
+        modifiers={reserveLines ? [lines(2, 10)] : []}
       >
         {subtitle}
       </Text>
-    </VStack>
+    </Column>
   );
 }

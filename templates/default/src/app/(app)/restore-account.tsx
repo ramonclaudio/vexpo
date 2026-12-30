@@ -1,32 +1,24 @@
 import { startTransition, useActionState, useState } from "react";
-import { Host, ScrollView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
-import {
-  accessibilityAddTraits,
-  defaultScrollAnchor,
-  foregroundStyle,
-  frame,
-  multilineTextAlignment,
-  padding,
-} from "@expo/ui/swift-ui/modifiers";
+import { Column, Spacer } from "@expo/ui";
 import { useMutation, useQuery } from "convex/react";
 
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
 import { ErrorText } from "@/components/ui/status-text";
-import { readableWidth } from "@/components/ui/page";
 import { api } from "@/convex/_generated/api";
 import { ACCOUNT_DELETION_GRACE_MS } from "@/convex/constants";
-import { Colors } from "@/constants/theme";
+import { Page, Screen } from "@/components/ui/page";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/hooks/use-theme";
 import { signOut } from "@/lib/auth-client";
 import { formatError } from "@/lib/convex-error";
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { haptics } from "@/lib/haptics";
 import { fail, succeed, type FormState } from "@/lib/form-result";
 
 const initialState: FormState = {};
 
 export default function RestoreAccountScreen() {
-  const dfont = useDynamicFont();
+  const colors = useColors();
   const me = useQuery(api.users.getMe);
   const restoreMutation = useMutation(api.users.restoreAccount);
 
@@ -51,9 +43,9 @@ export default function RestoreAccountScreen() {
 
   if (!me?.deletedAt) {
     return (
-      <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-        <Spacer />
-      </Host>
+      <Screen>
+        <Spacer flexible />
+      </Screen>
     );
   }
 
@@ -66,54 +58,33 @@ export default function RestoreAccountScreen() {
   }).format(permanentDeleteAt);
 
   return (
-    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView modifiers={[defaultScrollAnchor("center")]}>
-        <VStack
-          spacing={24}
-          alignment="center"
-          modifiers={[padding({ horizontal: 24, vertical: 48 }), ...readableWidth]}
-        >
-          <BrandIcon size={72} />
+    <Page centered alignment="center" top={48} spacing={24}>
+      <BrandIcon size={72} />
 
-          <VStack spacing={12} alignment="center">
-            <Text
-              modifiers={[
-                dfont({ size: 24, weight: "bold" }),
-                foregroundStyle(Colors.foreground),
-                multilineTextAlignment("center"),
-                accessibilityAddTraits(["isHeader"]),
-              ]}
-            >
-              Account scheduled for deletion
-            </Text>
-            <Text
-              modifiers={[
-                dfont({ size: 15 }),
-                foregroundStyle(Colors.mutedForeground),
-                multilineTextAlignment("center"),
-              ]}
-            >
-              {`Your account is set to be permanently deleted on ${formattedDate}. Restore now to keep your account and all of its data.`}
-            </Text>
-          </VStack>
+      <Column spacing={12} alignment="center">
+        <Text header size={24} weight="bold" color={colors.foreground} align="center">
+          Account scheduled for deletion
+        </Text>
+        <Text size={15} color={colors.mutedForeground} align="center">
+          {`Your account is set to be permanently deleted on ${formattedDate}. Restore now to keep your account and all of its data.`}
+        </Text>
+      </Column>
 
-          <VStack spacing={12} alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
-            <ProminentButton
-              label={restorePending ? "Restoring..." : "Restore account"}
-              onPress={() => startTransition(() => restore())}
-              disabled={restorePending || signingOut}
-            />
-            <SecondaryButton
-              label={signingOut ? "Signing out..." : "Sign out"}
-              destructive
-              disabled={restorePending || signingOut}
-              onPress={handleSignOut}
-            />
-          </VStack>
+      <Column spacing={12} style={{ width: "100%" }}>
+        <ProminentButton
+          label={restorePending ? "Restoring..." : "Restore account"}
+          onPress={() => startTransition(() => restore())}
+          disabled={restorePending || signingOut}
+        />
+        <SecondaryButton
+          label={signingOut ? "Signing out..." : "Sign out"}
+          destructive
+          disabled={restorePending || signingOut}
+          onPress={handleSignOut}
+        />
+      </Column>
 
-          {restoreState.error ? <ErrorText>{restoreState.error}</ErrorText> : null}
-        </VStack>
-      </ScrollView>
-    </Host>
+      {restoreState.error ? <ErrorText>{restoreState.error}</ErrorText> : null}
+    </Page>
   );
 }

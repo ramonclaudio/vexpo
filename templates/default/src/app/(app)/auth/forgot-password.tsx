@@ -2,7 +2,7 @@ import { startTransition, useActionState, useState } from "react";
 import { useNavigation, useRouter } from "expo-router";
 
 import { authClient } from "@/lib/auth-client";
-import { firstError, forgotPasswordSchema } from "@/lib/schemas";
+import { parseForgotPassword } from "@/lib/validation";
 import BrandIcon from "@/components/ui/brand-icon";
 import { CenteredPlainButton, ProminentButton } from "@/components/ui/capsule-button";
 import { LabeledField } from "@/components/ui/labeled-field";
@@ -37,9 +37,9 @@ export default function ForgotPasswordScreen() {
   useRequireEmailFeatures();
 
   const [state, submit, isPending] = useActionState<FormState, void>(async () => {
-    const parsed = forgotPasswordSchema.safeParse({ email });
+    const parsed = parseForgotPassword({ email });
     if (!parsed.success) {
-      return fail(firstError(parsed)!);
+      return fail(parsed.error);
     }
 
     const result = await sendResetCode(parsed.data.email);
@@ -60,9 +60,9 @@ export default function ForgotPasswordScreen() {
 
       <LabeledField label="Email">
         <EmailField
-          onTextChange={setEmail}
-          onSubmit={() => startTransition(() => submit())}
-          submit="send"
+          onChangeText={setEmail}
+          onSubmitEditing={() => startTransition(() => submit())}
+          returnKeyType="send"
           disabled={isPending}
         />
       </LabeledField>

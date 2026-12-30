@@ -1,53 +1,44 @@
-import { HStack, Image, Text, Toggle } from "@expo/ui/swift-ui";
-import {
-  accessibilityHidden,
-  background,
-  foregroundStyle,
-  frame,
-  padding,
-  shapes,
-  tint,
-} from "@expo/ui/swift-ui/modifiers";
-import type { SFSymbol } from "sf-symbols-typescript";
+import { Row, Switch } from "@expo/ui";
+import { foregroundStyle, tint } from "@expo/ui/swift-ui/modifiers";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { Icon } from "@/components/ui/icon";
 import { ButtonTokens } from "@/constants/layout";
-import { Colors } from "@/constants/theme";
+import type { IconName } from "@/constants/material-icons";
+import { useColors } from "@/hooks/use-theme";
+import { dynamicFont } from "@/lib/dynamic-font";
 
-export function CapsuleToggleRow({
-  systemImage,
-  label,
-  value,
-  onChange,
-}: {
-  systemImage: SFSymbol;
+export type CapsuleToggleRowProps = {
+  systemImage: IconName;
   label: string;
   value: boolean;
   onChange: (value: boolean) => void;
-}) {
-  const dfont = useDynamicFont();
+};
+
+export function CapsuleToggleRow({ systemImage, label, value, onChange }: CapsuleToggleRowProps) {
+  const colors = useColors();
   return (
-    <HStack
+    <Row
       spacing={12}
       alignment="center"
-      modifiers={[
-        frame({ maxWidth: Infinity, minHeight: ButtonTokens.height }),
-        padding({ horizontal: 16 }),
-        background(Colors.muted, shapes.capsule()),
-      ]}
+      style={{
+        width: "100%",
+        paddingHorizontal: 16,
+        paddingVertical: 11,
+        backgroundColor: colors.muted,
+        borderRadius: ButtonTokens.height / 2,
+      }}
     >
-      <Image
-        systemName={systemImage}
-        color={Colors.foreground}
-        modifiers={[dfont({ size: 18 }), accessibilityHidden(true)]}
+      <Icon name={systemImage} size={18} />
+      <Switch
+        label={label}
+        value={value}
+        onValueChange={onChange}
+        modifiers={[
+          dynamicFont({ size: 16, weight: "medium" }),
+          foregroundStyle(colors.foreground),
+          tint(colors.primary),
+        ]}
       />
-      <Toggle isOn={value} onIsOnChange={onChange} modifiers={[tint(Colors.primary)]}>
-        <Text
-          modifiers={[dfont({ size: 16, weight: "medium" }), foregroundStyle(Colors.foreground)]}
-        >
-          {label}
-        </Text>
-      </Toggle>
-    </HStack>
+    </Row>
   );
 }

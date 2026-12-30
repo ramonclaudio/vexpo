@@ -3,10 +3,13 @@
     "name": "vexpo",
     "slug": "vexpo",
     "version": "1.0.0",
+    "ios": {
+      "useCocoaPods": false
+    },
     "extra": {
       "support": {
-        "githubUrl": "",
         "issuesUrl": "",
+        "privacyUrl": "",
         "email": ""
       }
     }

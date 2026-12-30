@@ -1,8 +1,3 @@
-export const ZIndex = {
-  updateBanner: 999,
-  offlineBanner: 1000,
-} as const;
-
 export const Duration = {
   fast: 150,
   normal: 200,
@@ -16,6 +11,8 @@ export const DynamicType = {
   control: "accessibility1",
   otp: "accessibility3",
 } as const;
+
+export const LARGE_TEXT_SCALE = 1.5;
 
 const OTP_KERNING = 8;
 export const otpKerning = (fontScale: number): number =>
