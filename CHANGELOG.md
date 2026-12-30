@@ -10,10 +10,10 @@ The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It
 
 ### Updating from 0.8.2
 
-1. Copy the `patches` folder, and the `scripts` and the `expo` section from `package.json`. Set the packages you have to the versions in the template's `package.json`, add `patch-package`, then run `npm install`.
+1. Copy the `patches` folder, and the `scripts`, `dependencies`, `devDependencies` and `expo` sections from the template's `package.json`. Run `npm install`, then add any packages of your own back with `npx expo install`, so you get the versions for SDK 59.
 2. Take `.dev` off the bundle ID on your dev backend with `npx convex env set APP_BUNDLE_ID com.yourcompany.myapp`, and delete the old **(Dev)** app from your phone and simulator. If you set up Sign in with Apple there, run `scripts/rotate-apple-secret.mjs` again too.
-3. Bring over the `convex` folder, the `src` folder, `tsconfig.json`, `eas.json`, the `assets/tab-icons` folder and `assets/notification-icon.png`, the `scripts` folder and the `.eas/workflows` folder, keeping your own changes.
-4. Bring over `app.config.ts`, `metro.config.js` and `react-native.config.js` the same way, and add `"useCocoaPods": false` to `ios` in `app.json`. Then run `npx expo prebuild --clean` so the `ios` folder gets made again without CocoaPods. If you don't want your app on iPad, leave out `supportsTablet`. If you don't want it on Android, leave `android` out of `platforms`. If you do, copy the three `adaptive-icon` files from `assets` and add your `android.package` to `app.json`.
+3. Bring over the `convex`, `src`, `tests`, `scripts`, `.maestro` and `.eas/workflows` folders, `tsconfig.json`, `eas.json`, `eslint.config.js`, the `assets/tab-icons` folder and `assets/notification-icon.png`, keeping your own changes.
+4. Bring over `app.config.ts`, `metro.config.js` and `react-native.config.js` the same way, and add `"useCocoaPods": false` to `ios` in `app.json`. Then run `npx expo prebuild --clean` so the `ios` folder gets made again without CocoaPods. If you don't want your app on iPad, leave out `supportsTablet`. If you don't want it on Android, leave `android` out of `platforms`. If you do, copy the three `adaptive-icon` files from `assets` and add your `android.package` to `app.json`, and add `/android/`, `*.jks` and `*.keystore` to `.gitignore`.
 5. If you added your own `Stack.Protected` screens, give them a `redirectTo`. Without one, opening a screen the person can't see yet does nothing on SDK 59.
 6. Check Expo's [SDK 59 post](https://expo.dev/changelog/sdk-59-beta) for breaking changes in anything else you added yourself.
 7. Deploy Convex, then ship a new build before you publish updates.
@@ -21,7 +21,8 @@ The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It
 ### Added
 
 - The app runs on Android. The screens come from the same code as the iPhone ones, and they're Jetpack Compose there instead of SwiftUI. It has its own icon, the widget, links, passkeys and tests, and `npm run android` starts it. Sign in with Apple only shows on iPhone and iPad, and the widget is always dark on Android.
-- `deploy.yml` can send the app to Google Play too. It leaves Android alone until you add it to `submit.production` in `eas.json`, and the README has the steps.
+- `deploy.yml` can send the app to Google Play too. It leaves Android alone until you add it to `submit.production` in `eas.json`, and the README has the steps. `pr-update.yml`, `development-builds.yml` and `observe-new-error.yml` cover Android now too.
+- Android release builds leave out resources the app doesn't use, and React Native's own GIF and WebP support, because every picture goes through `expo-image`. If you show those with the `Image` from `react-native`, set `gifEnabled` and `webpEnabled` to `true` in `app.config.ts`.
 - The app runs on iPad, upright or sideways. The tabs move to the top or into a sidebar, the content stays at a comfortable width, and Sessions calls the device an iPad. You'll need iPad screenshots for the App Store.
 - There's a `website` folder with a support page, a privacy policy and a page for deleting your account, and Expo Hosting puts them online with one command. The stores ask for all three. The Privacy screen links to your policy once you add `support.privacyUrl` to `app.json`, and `workflows/website.yml` updates the pages when you push.
 - Push notifications, with an alert when your account signs in on another device. It's off until you add your Apple and Firebase keys and set `PUSH_NOTIFICATIONS` on your backend, and then each person turns it on in Preferences. The README has the steps.
@@ -33,19 +34,19 @@ The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It
 
 ### Changed
 
-- Your app has one name and one ID now, and `npm start`, `npm run ios` and `npm run android` are Expo's normal commands. There used to be a separate dev version with `.dev` at the end of its ID, so running `npx expo` yourself gave you a different app. The one you run from your Mac now replaces the store version on your phone, and the README links to Expo's guide if you want to keep both. `npm run prebuild` is `npx expo prebuild` now.
+- **Breaking:** the template moved to Expo SDK 59 and React Native 0.89. It still needs Xcode 26.4 or newer.
+- **Breaking:** your app has one name and one ID now, and `npm start`, `npm run ios` and `npm run android` are Expo's normal commands. There used to be a separate dev version with `.dev` at the end of its ID, so running `npx expo` yourself gave you a different app. The one you run from your Mac now replaces the store version on your phone, and the README links to Expo's guide if you want to keep both. `npm run prebuild` is `npx expo prebuild` now.
+- **Breaking:** Reanimated, Gesture Handler, `expo-blur` and `zod` are gone, because nothing in the template needs them anymore. The JavaScript is about a third smaller on iPhone than it was in 0.8.2. Reanimated is still in `devDependencies`, but it isn't in your app. One of Expo Router's packages asks for it, and without that line npm picks a version that doesn't fit SDK 59 and `npm install` stops working. If you use one of them in your own code, add it with `npx expo install` and it works like before. For Gesture Handler, wrap your app in `GestureHandlerRootView` again too.
+- **Breaking:** `getEnabledProviders` returns `passkeys` as `{ ios, android }` instead of `true` or `false`, because each one needs its own settings. If you use it in your own code, check the one you need. It has `push` now too.
+- **Breaking:** Help shows the email button once, and `support.issuesUrl` in `app.json` is the only link it uses. If you only filled in `githubUrl`, move it to `issuesUrl`.
 - The screens use Expo UI's universal components, which are the ones that work on both iPhone and Android. They look the same as before on iPhone, except Home has a slightly wider side margin so it lines up with the other screens. Anything that still needs different code on each one is in `src/components/ui`, with the Android version in a file that ends in `.android.tsx`.
 - The offline and update banners are made with Expo UI now, with Liquid Glass on iPhone and iPad and a Material surface on Android, and so is the back button on Android in the intro and on the screens where you type a code.
-- Reanimated, Gesture Handler, `expo-blur`, `expo-symbols` and `zod` are gone, because nothing in the template needs them anymore. Together with the two changes to Android release builds below, one of those went from 41.6 MB to 35.2 MB, even with the push notifications package added, and the JavaScript is more than a quarter smaller on iPhone and Android. Reanimated is still in `devDependencies`, but it isn't in your app. One of Expo Router's packages asks for it, and without that line npm picks a version that doesn't fit SDK 59 and `npm install` stops working. If you use one of them in your own code, add it with `npx expo install` and it works like before. For Gesture Handler, wrap your app in `GestureHandlerRootView` again too.
 - The rules for the sign-in and profile forms moved from `src/lib/schemas.ts` to `src/lib/validation.ts`. They check the same things and show the same messages, without `zod`.
-- The tabs on Android use the images in `assets/tab-icons`. If you added a tab with `md`, run `npx expo install expo-symbols`.
-- Android release builds leave out resources the app doesn't use, and React Native's own GIF and WebP support, because every picture goes through `expo-image`. If you show those with the `Image` from `react-native`, set `gifEnabled` and `webpEnabled` to `true` in `app.config.ts`.
+- The tabs on Android use the images in `assets/tab-icons`. If you added your own tab, add a picture for it there too.
 - When you copy your two-factor setup key or backup codes, they're gone from the iPhone's clipboard after 5 minutes, and Android hides them in its preview.
 - The Privacy screen says that Share Diagnostics covers how you use the app too, because Observe sends which screens you open.
 - `fingerprint.config.js` uses Expo's own defaults instead of a copy of them, so you don't have to compare it when you move to a new SDK. It gives the same result, so this one doesn't change your runtime version.
 - The download banner is easier to read on iPhone. Its text used to look faded because it was a disabled button.
-- `getEnabledProviders` returns `passkeys` as `{ ios, android }` instead of `true` or `false`, because each one needs its own settings. If you use it in your own code, check the one you need. It has `push` now too.
-- The template moved to Expo SDK 59 and React Native 0.89. It still needs Xcode 26.4 or newer.
 - iOS builds with Swift Package Manager instead of CocoaPods, the same as new Expo apps on SDK 59. If you need CocoaPods, set `useCocoaPods` to `true` in `app.json`.
 - `expo-widgets` is pinned to 59.0.6 with a patch, because the widget doesn't build without CocoaPods yet. It needs compiled files that `@expo/ui` 59.0.6 doesn't come with, so the patch builds `@expo/ui` from source instead.
 - `expo-observe` is pinned to 59.0.5 with a patch that fixes two things. That version doesn't compile with Xcode 27.3, and the fix for that is from [expo#56102](https://github.com/expo/expo/pull/56102). It also crashes the app when it opens on Android before you've connected it to Expo, and that pull request doesn't fix it, so keep the patch until both are fixed. The Android fix is also why `package.json` builds that package from source on Android.
@@ -56,7 +57,6 @@ The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It
 - When something is wrong on sign-up, the error shows right above the button. It used to be above the first field, so on a small phone it could end up off the screen.
 - The intro has two more screens, one for Convex and one for accounts and email.
 - Preferences doesn't have its own Reduce Motion setting anymore, because the phone already has one and the app follows it.
-- Help shows the email button once, and `support.issuesUrl` in `app.json` is the only link it uses. If you only filled in `githubUrl`, move it to `issuesUrl`.
 - `expo-asset` and `expo-status-bar` aren't in `package.json` anymore, because the template doesn't use them itself. If your own code does, keep them.
 - The developer menu and its floating button don't show up on their own anymore. Shake your phone or press Cmd+D in the simulator to open the menu.
 - If the same build is already running, the deploy and development build workflows wait for it instead of starting another one.
@@ -72,12 +72,9 @@ The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It
 - The `PRELOAD` error in the development log after the intro is gone.
 - The **Open in app** button in emails shows a short page when you open it on a computer or on a phone without the app. It used to be a 404.
 - The tabs stay on screen when you unfold an iPhone Duo. Native tabs lose them when a tab has a page that scrolls, so there's a small workaround in the tabs layout until that's fixed.
-- Scrolling a form on Android closes the keyboard, the same as on iPhone.
 - Observe counts the app as ready once your profile has loaded. It used to stop counting after 2 seconds, so a slow start looked fine.
-- The Android app doesn't ask for permission to show over other apps anymore, because it never used it.
-- `pr-update.yml` publishes the pull request for Android too. It used to only do iPhone.
-- Android builds don't look for the iPhone crash files anymore.
 - Home uses your name right after you sign in from a guest account. It kept saying "Hey, there" until the app restarted.
+- `node-forge` isn't installed anymore. The version that came with 0.8.2 has a security alert.
 
 ## [0.8.2] - 2026-12-28
 
