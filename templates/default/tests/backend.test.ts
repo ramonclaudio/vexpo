@@ -593,8 +593,7 @@ const getJson = async (t: Backend, path: string, cookie: string) => {
   return { body: (await r.json()) as { challenge: string }, cookie: cookiesAfter(r, cookie) };
 };
 
-async function addPasskey(t: Backend, cookie: string) {
-  const device = softwarePasskey(SITE);
+async function addPasskey(t: Backend, cookie: string, device = softwarePasskey(SITE)) {
   const options = await getJson(t, "/passkey/generate-register-options", cookie);
   const response = device.register(options.body.challenge);
   const saved = await post(t, "/passkey/verify-registration", { response }, { cookie: options.cookie });
@@ -616,6 +615,35 @@ test("passkeys: one signs in on its own, and a guest's profile comes along", asy
   expect(await signedInWith.json()).toMatchObject({ user: { email: "key@example.com" } });
   const users = await t.run((ctx) => ctx.db.query("users").collect());
   expect(users.map((u) => u.bio)).toEqual(["written as a guest"]);
+});
+
+test("passkeys: the Android app can add one and sign in with it", async () => {
+  const certificate = Buffer.alloc(32, 0xfb);
+  vi.stubEnv("ANDROID_PACKAGE", "com.example.app");
+  vi.stubEnv(
+    "ANDROID_SHA256_FINGERPRINTS",
+    certificate.toString("hex").match(/../g)!.join(":").toUpperCase(),
+  );
+  const t = backend();
+  const app = softwarePasskey(`android:apk-key-hash:${certificate.toString("base64url")}`, SITE);
+  await addPasskey(t, await signedIn(t, "android@example.com"), app);
+  const options = await getJson(t, "/passkey/generate-authenticate-options", "");
+  const response = app.signIn(options.body.challenge);
+  const r = await post(
+    t,
+    "/passkey/verify-authentication",
+    { response },
+    { cookie: options.cookie },
+  );
+  expect(await r.json()).toMatchObject({ user: { email: "android@example.com" } });
+  const [link] = await (await t.fetch("/.well-known/assetlinks.json")).json();
+  expect(link.target.package_name).toBe("com.example.app");
+});
+
+test("an email link opened without the app shows a page", async () => {
+  const r = await backend().fetch("/reset-password?email=a%40example.com&otp=123456");
+  expect(r.status).toBe(200);
+  expect(await r.text()).toContain("on your phone");
 });
 
 test("deleting an account deletes its two-factor secret and passkeys", async () => {
