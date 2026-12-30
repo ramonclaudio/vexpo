@@ -5,15 +5,15 @@
     "categories": ["DEVELOPER_TOOLS", "UTILITIES"],
     "info": {
       "en-US": {
-        "title": "Your App | Convex on Expo",
+        "title": "Your App",
         "subtitle": "Replace before submission",
         "description": "Replace this with your app's full description before submitting to App Store. Apple allows up to 4,000 characters.",
-        "keywords": ["expo", "convex", "ios"],
+        "keywords": ["replace", "these", "keywords"],
         "releaseNotes": "Initial release.",
         "promoText": "Replace with your app's promotional text before submission.",
-        "marketingUrl": "https://example.com",
-        "supportUrl": "https://example.com",
-        "privacyPolicyUrl": "https://example.com/privacy"
+        "marketingUrl": "https://your-app.expo.app",
+        "supportUrl": "https://your-app.expo.app",
+        "privacyPolicyUrl": "https://your-app.expo.app/privacy"
       }
     },
     "advisory": {
@@ -48,7 +48,7 @@
       "lastName": "YOUR_LAST_NAME",
       "email": "reviewer@example.com",
       "phone": "+15555555555",
-      "notes": "Replace every placeholder in this file with your app's real values before submitting.",
+      "notes": "Replace this with anything Apple needs to know to test your app, like where to find its main feature.",
       "demoRequired": true,
       "demoUsername": "review@example.com",
       "demoPassword": "REPLACE_BEFORE_SUBMIT"

@@ -1,0 +1,20 @@
+name: Website
+
+on:
+  push:
+    branches: ['main']
+    paths: ['website/**']
+  workflow_dispatch: {}
+
+concurrency:
+  group: website
+
+jobs:
+  deploy_website:
+    name: Put the website folder online
+    environment: production
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Deploy to Expo Hosting
+        run: npx --yes eas-cli@latest deploy --export-dir website --prod --non-interactive
