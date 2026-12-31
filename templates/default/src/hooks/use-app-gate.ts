@@ -13,6 +13,6 @@ export function useAppGate() {
     gate: resolveAppGate({ isPending, isAuthenticated, me, seen }),
     isGuest,
     hasAccount,
-    isSessionOrphaned: isAuthenticated && me === null,
+    isSessionOrphaned: hasAccount && me === null,
   };
 }
