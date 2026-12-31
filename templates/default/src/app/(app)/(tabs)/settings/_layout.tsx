@@ -1,17 +1,13 @@
 import { Stack } from "expo-router";
 
+import { EMPTY_HEADER } from "@/constants/header";
 import { useColors } from "@/hooks/use-theme";
 import { useMotionScreenOptions } from "@/hooks/use-motion-screen-options";
-import { FontFamily, isPad } from "@/constants/layout";
+import { FontFamily } from "@/constants/layout";
 
 export const unstable_settings = {
   anchor: "index",
 };
-
-// Native tabs bug: on iPad, a screen with a hidden header slides under the tab bar when you come back to it.
-const EMPTY_HEADER = isPad
-  ? { headerShown: true, headerTransparent: true, headerTitle: () => null }
-  : {};
 
 export default function SettingsLayout() {
   const colors = useColors();
