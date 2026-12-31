@@ -65,8 +65,9 @@ export function OtpField({
         autoComplete="one-time-code"
         textAlign="center"
         returnKeyType={returnKeyType}
-        onSubmitEditing={onVerify}
-        editable={!isVerifying}
+        onSubmitEditing={() => {
+          if (!isVerifying) onVerify?.();
+        }}
         accessibilityLabel="Verification code"
         hint={hint}
         modifiers={[
