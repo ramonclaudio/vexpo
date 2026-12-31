@@ -1,6 +1,6 @@
 {
   "name": "@ramonclaudio/vexpo",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "An Expo template for native iPhone, iPad and Android apps, with Expo UI, a Convex backend, Better Auth for accounts, Resend for email and Expo Services for shipping.",
   "license": "0BSD",
   "repository": {

@@ -20,7 +20,7 @@ npx create-expo-app my-app --template @ramonclaudio/vexpo
 cd my-app
 ```
 
-That gives you 0.8.2, which is on SDK 58. SDK 59 is still a beta, so 0.9.0 is under the `next` tag for now, and you can try it with this command instead.
+That gives you 0.8.2, which is on SDK 58. SDK 59 is still a beta, so 0.10.0 is under the `next` tag for now, and you can try it with this command instead.
 
 ```bash
 npx create-expo-app my-app --template @ramonclaudio/vexpo@next
