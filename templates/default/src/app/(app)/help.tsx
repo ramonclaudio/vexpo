@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Constants from "expo-constants";
 import { Observe } from "expo-observe";
 import { openURL } from "expo-linking";
-import { Column, useNativeState } from "@expo/ui";
+import { Column, type TextInputRef, useNativeState } from "@expo/ui";
 import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
@@ -36,7 +36,7 @@ const FAQ_ITEMS = [
   {
     question: "Do the links in emails open the app?",
     answer:
-      "Yes. The sign-in, verification and password reset emails have an Open in app button. It lands on the right screen with the code filled in.",
+      "Yes. The sign-in, verification and password reset emails have a button that opens the app on the right screen with the code filled in.",
   },
   {
     question: "How do I change my email?",
@@ -97,6 +97,7 @@ async function sendFeedback(message: string, rating: Rating): Promise<void> {
 }
 
 function FeedbackForm() {
+  const field = useRef<TextInputRef>(null);
   const messageState = useNativeState("");
   const [message, setMessage] = useState("");
   const [rating, setRating] = useState<Rating>("none");
@@ -110,6 +111,7 @@ function FeedbackForm() {
 
   const submit = async () => {
     if (!canSend) return;
+    field.current?.blur();
     setIsSending(true);
     setSent(false);
     await sendFeedback(trimmed, rating);
@@ -124,6 +126,7 @@ function FeedbackForm() {
     <Column spacing={8} style={{ width: "100%" }}>
       <SectionLabel>SEND FEEDBACK</SectionLabel>
       <CapsuleTextField
+        ref={field}
         value={messageState}
         placeholder="What's working, and what isn't?"
         onChangeText={(next) => {

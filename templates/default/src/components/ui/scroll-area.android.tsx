@@ -5,7 +5,6 @@ import {
   fillMaxSize,
   fillMaxWidth,
   imePadding,
-  scrollDismissesKeyboard,
 } from "@expo/ui/jetpack-compose/modifiers";
 
 import type { ScrollAreaProps } from "@/components/ui/scroll-area";
@@ -21,7 +20,7 @@ export function ScrollArea({ children, centered = false, onRefresh }: ScrollArea
       contentAlignment={centered ? "center" : "topCenter"}
       modifiers={[fillMaxSize(), imePadding()]}
     >
-      <ScrollView modifiers={[fillMaxWidth(), scrollDismissesKeyboard()]}>{children}</ScrollView>
+      <ScrollView modifiers={[fillMaxWidth()]}>{children}</ScrollView>
     </Box>
   );
   if (!onRefresh) return content;

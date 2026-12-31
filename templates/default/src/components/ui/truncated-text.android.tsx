@@ -10,7 +10,7 @@ export function TruncatedText({
   weight,
   color,
   lines,
-  modifiers,
+  modifiers = [],
   children,
 }: TruncatedTextProps) {
   const colors = useColors();
