@@ -52,7 +52,7 @@ export function TwoFactorChallenge({ method, onBack }: { method: AuthMethod; onB
     initialState,
   );
   const run = () => {
-    if (isComplete) startTransition(() => submit());
+    if (isComplete && !isPending) startTransition(() => submit());
   };
 
   return (
@@ -84,7 +84,6 @@ export function TwoFactorChallenge({ method, onBack }: { method: AuthMethod; onB
             autoCapitalize="none"
             returnKeyType="done"
             onSubmitEditing={run}
-            editable={!isPending}
             accessibilityLabel="Backup code"
           />
         ) : (
