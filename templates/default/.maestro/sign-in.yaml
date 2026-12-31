@@ -3,6 +3,7 @@ name: Sign-in screen
 ---
 - launchApp:
     clearState: true
+    clearKeychain: true
 - extendedWaitUntil:
     visible: 'Enter your credentials to access your account.'
     timeout: 30000
