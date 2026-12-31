@@ -24,6 +24,7 @@ export function Page({
   children,
   footer,
   top,
+  headerless = top === undefined,
   spacing = 20,
   alignment,
   scrollTo,
@@ -31,19 +32,27 @@ export function Page({
 }: ScrollAreaProps & {
   footer?: ReactNode;
   top?: number;
+  headerless?: boolean;
   spacing?: number;
   alignment?: ComponentProps<typeof Column>["alignment"];
 }) {
+  const colors = useColors();
   const insets = useEdgeInsets();
   return (
-    <Screen>
+    <Screen
+      style={{
+        flex: 1,
+        backgroundColor: colors.background,
+        marginTop: headerless ? insets.top : 0,
+      }}
+    >
       <ScrollArea scrollTo={scrollTo} {...scroll}>
         <ReadableColumn
           spacing={spacing}
           alignment={alignment}
           style={{
             paddingHorizontal: 24,
-            paddingTop: top ?? insets.top + 60,
+            paddingTop: top ?? 60,
             paddingBottom: insets.bottom + 40,
           }}
           modifiers={scrollTo ? [scrollTargetLayout()] : []}

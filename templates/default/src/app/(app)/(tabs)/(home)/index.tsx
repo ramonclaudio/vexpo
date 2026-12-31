@@ -7,18 +7,16 @@ import { Text } from "@/components/ui/text";
 import { GUEST_NAME } from "@/convex/constants";
 import { authClient } from "@/lib/auth-client";
 import { useColors } from "@/hooks/use-theme";
-import { useEdgeInsets } from "@/hooks/use-edge-insets";
 
 export default function HomeScreen() {
   const colors = useColors();
-  const { top } = useEdgeInsets();
   const { data: session, refetch } = authClient.useSession();
 
   const rawName = session?.user?.name;
   const name = !rawName || rawName === GUEST_NAME ? "there" : rawName.split(" ")[0];
 
   return (
-    <Page top={top + 16} spacing={24} anchored={false} onRefresh={async () => refetch()}>
+    <Page top={16} headerless spacing={24} anchored={false} onRefresh={async () => refetch()}>
       <Column spacing={4}>
         <Text size={14} color={colors.mutedForeground}>
           {new Date().toLocaleDateString(undefined, { dateStyle: "long" })}

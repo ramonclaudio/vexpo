@@ -23,7 +23,6 @@ import { Page } from "@/components/ui/page";
 import { Pressable } from "@/components/ui/pressable";
 import { useColors } from "@/hooks/use-theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
-import { useEdgeInsets } from "@/hooks/use-edge-insets";
 import { haptics } from "@/lib/haptics";
 import { grow } from "@/lib/modifiers";
 
@@ -62,7 +61,6 @@ export default function SettingsScreen() {
   const colors = useColors();
   const router = useRouter();
   const scenePrivacy = useScenePrivacy();
-  const { top } = useEdgeInsets();
   const me = useQuery(api.users.getMe);
   const { isGuest } = useAuthStatus();
   const { deleteAccount, deleteError, isDeleting } = useDeleteAccount();
@@ -85,7 +83,7 @@ export default function SettingsScreen() {
   }, []);
 
   return (
-    <Page top={top + 24} spacing={12} anchored={false} modifiers={scenePrivacy}>
+    <Page top={24} headerless spacing={12} anchored={false} modifiers={scenePrivacy}>
       <Pressable
         minHeight={80}
         hint="Opens your profile"
@@ -95,7 +93,7 @@ export default function SettingsScreen() {
         <Row
           spacing={16}
           alignment="center"
-          style={{ width: "100%", paddingLeft: 8, paddingRight: 16 }}
+          style={{ width: "100%", paddingLeft: 8, paddingRight: 16, paddingVertical: 8 }}
         >
           <Avatar url={me?.avatarUrl ?? null} size={HEADER_AVATAR_SIZE} />
           <Column spacing={2} modifiers={[grow]}>
