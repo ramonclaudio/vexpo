@@ -2,9 +2,11 @@
 
 I work on Expo a lot, and I wanted to make it simple for anyone to get started with it. So I took the stack I thought made the most sense and made vexpo, to help people get their apps in the app stores as fast as possible without having to redo everything every time. Now my friends and family have their own apps, wired up with everything I learned along the way.
 
-The app, the backend, sign-in, email and shipping already work together, so you just add your own accounts and keys. It runs on iPhone, iPad and Android from the same code, and the screens are native on all of them, so it's SwiftUI on iPhone and iPad and Jetpack Compose on Android.
+All you need is a vision, because everything else is already wired up. The app, the backend, sign-in, email and shipping work together from the start, so you just add your own accounts and keys and build the part that's yours.
 
-<img alt="The sign-in screen, the profile, Settings in dark mode and the widget on an iPhone" src="https://raw.githubusercontent.com/ramonclaudio/vexpo/main/.github/screens.webp">
+It's one app for iPhone, iPad and Android, and the UI is native on all three. You write a screen once with [Expo UI](https://docs.expo.dev/versions/v59.0.0/sdk/ui/universal/), and it's SwiftUI on iPhone and iPad and Jetpack Compose on Android.
+
+<img alt="The sign-in screen and Settings in dark mode, each on an iPhone and on an Android phone" src="https://raw.githubusercontent.com/ramonclaudio/vexpo/main/.github/screens.webp">
 
 ## What you get
 
@@ -74,10 +76,10 @@ You write it in TypeScript with [Expo](https://expo.dev), and what people see is
 
 ## Quick start
 
-1. Create the app.
+1. Create the app. This version is on SDK 59, which is still a beta, so it's under the `next` tag for now.
 
    ```bash
-   npx create-expo-app my-app --template @ramonclaudio/vexpo
+   npx create-expo-app my-app --template @ramonclaudio/vexpo@next
    cd my-app
    ```
 
@@ -236,7 +238,7 @@ The name comes from `app.json`, but the icon, the logo and the intro are still v
 | The splash screen | `assets/splash-image-light.png` and `assets/splash-image-dark.png` |
 | The colors | `src/constants/theme.ts` |
 | The intro | `STEPS` in `src/app/(app)/welcome.tsx` |
-| The questions on the Help screen | `FAQ_ITEMS` in `src/app/(app)/help.tsx` |
+| The questions on the Help screen | `FAQ_ITEMS` in `src/app/(app)/help.tsx`. The answers about email links, changing your email and Forgot password only work once you [set up email](#email-with-resend) |
 | The support email and links | `extra.support` in `app.json` |
 | The support, privacy and account deletion pages | The `website` folder |
 | The icon on Android notifications | `assets/notification-icon.png`, which has to be white on a transparent background |
