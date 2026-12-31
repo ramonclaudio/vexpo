@@ -70,7 +70,7 @@ The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It
 - If you roll back an update, the app notices when someone comes back to it and starts on the original version next time. It used to take one more restart.
 - The sign-in Maestro test passes on a new app. It used to look for "Forgot password?", which only shows up after you set up email, so `pr-preview.yml` doesn't run the forgot password test until you add it.
 - The `PRELOAD` error in the development log after the intro is gone.
-- The **Open in app** button in emails shows a short page when you open it on a computer or on a phone without the app. It used to be a 404.
+- The button in emails that opens the app shows a short page when you use it on a computer or on a phone without the app. It used to be a 404.
 - The tabs stay on screen when you unfold an iPhone Duo. Native tabs lose them when a tab has a page that scrolls, so there's a small workaround in the tabs layout until that's fixed.
 - Observe counts the app as ready once your profile has loaded. It used to stop counting after 2 seconds, so a slow start looked fine.
 - Home uses your name right after you sign in from a guest account. It kept saying "Hey, there" until the app restarted.
