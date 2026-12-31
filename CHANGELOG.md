@@ -74,6 +74,7 @@ The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It
 - The tabs stay on screen when you unfold an iPhone Duo. Native tabs lose them when a tab has a page that scrolls, so there's a small workaround in the tabs layout until that's fixed.
 - Observe counts the app as ready once your profile has loaded. It used to stop counting after 2 seconds, so a slow start looked fine.
 - Home uses your name right after you sign in from a guest account. It kept saying "Hey, there" until the app restarted.
+- If you create an account while you're using the app as a guest, you stay signed in. On some connections it could sign you out right after.
 - `node-forge` isn't installed anymore. The version that came with 0.8.2 has a security alert.
 
 ## [0.8.2] - 2026-12-28
