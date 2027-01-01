@@ -70,7 +70,7 @@ const DESTINATIONS: readonly Destination[] = [
   },
   {
     title: "Privacy",
-    subtitle: "How your data is handled",
+    subtitle: "What happens with your data",
     icon: "lock.shield.fill",
     href: "/(app)/privacy",
     keywords: "privacy data tracking apple labels",

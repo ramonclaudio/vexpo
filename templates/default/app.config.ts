@@ -184,7 +184,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             {
               name: "StatusWidget",
               displayName: config.name,
-              description: "Your account at a glance.",
+              description: "Shows who's signed in.",
               ios: {
                 supportedFamilies: ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"],
                 initialLayout: "src/widgets/status-widget.tsx",

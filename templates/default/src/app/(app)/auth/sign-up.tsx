@@ -122,7 +122,7 @@ type UsernameStatus = {
 };
 
 function UsernameStatusRow({ status }: { status: UsernameStatus | null }) {
-  if (!status) return <HelperText>A unique handle you can also sign in with.</HelperText>;
+  if (!status) return <HelperText>You can sign in with this too.</HelperText>;
   return (
     <IconText icon={status.icon} color={status.color} size={13}>
       {status.text}
@@ -153,7 +153,7 @@ export default function SignUpScreen() {
   const guest = useGuestSignIn();
   const showGuest = providers?.guest === true && !isGuest;
   const subtitle = isGuest
-    ? "Your guest data comes with you, and you get it back on your next device."
+    ? "Everything you did as a guest comes with you, and you'll have it on your other devices too."
     : emailFeatures
       ? "A verification code will be sent to confirm your email."
       : "Sign up and you're in. No email to confirm.";

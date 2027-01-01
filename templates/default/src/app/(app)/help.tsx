@@ -41,7 +41,7 @@ const FAQ_ITEMS = [
   {
     question: "How do I change my email?",
     answer:
-      "Open Profile, edit the email and save. A 6‑digit code goes to the new address, and the change lands once you enter it.",
+      "Open Profile, edit the email and save. We'll send a 6‑digit code to the new address, and your email changes once you enter it.",
   },
   {
     question: "How do I change my password?",
@@ -156,7 +156,7 @@ function FeedbackForm() {
         onPress={submit}
         disabled={!canSend}
       />
-      {sent ? <SuccessText>Thanks. Your feedback is on its way.</SuccessText> : null}
+      {sent ? <SuccessText>Thanks for the feedback.</SuccessText> : null}
       <HelperText style={{ paddingHorizontal: 8 }}>
         {!shareDiagnostics
           ? "Feedback is sent with diagnostics. Turn on Share Diagnostics in Privacy to send it."

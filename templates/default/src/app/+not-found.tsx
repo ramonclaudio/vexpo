@@ -9,15 +9,15 @@ export default function NotFoundScreen() {
   return (
     <>
       <Stack.Header />
-      <Stack.Title style={{ fontFamily: FontFamily.semiBold }}>Lost?</Stack.Title>
+      <Stack.Title style={{ fontFamily: FontFamily.semiBold }}>Not found</Stack.Title>
       <Stack.Screen.BackButton displayMode="minimal" />
       <Page centered top={32}>
         <ContentUnavailable
           title="This page doesn't exist"
           systemImage="questionmark.circle"
-          description="The page you were looking for moved or was never here."
+          description="It might have moved, or the link could be wrong."
         />
-        <ProminentButton label="Take me home" onPress={() => router.replace("/")} />
+        <ProminentButton label="Go home" onPress={() => router.replace("/")} />
       </Page>
     </>
   );
