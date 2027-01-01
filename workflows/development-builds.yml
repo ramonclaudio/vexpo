@@ -7,14 +7,16 @@ on:
         type: boolean
         description: Enroll a new iPhone before the device build
         default: false
+      android:
+        type: boolean
+        description: Build the Android app too
+        default: false
 
 jobs:
   fingerprint:
     name: Fingerprint
     type: fingerprint
     environment: development
-    env:
-      APP_VARIANT: development
 
   get_simulator_build:
     name: Check for an existing simulator build
@@ -60,3 +62,23 @@ jobs:
       platform: ios
       profile: development:device
       refresh_ad_hoc_provisioning_profile: true
+
+  get_android_build:
+    name: Check for an existing Android build
+    needs: [fingerprint]
+    if: ${{ inputs.android }}
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      platform: android
+      profile: development
+      wait_for_in_progress: true
+
+  android_development_build:
+    name: Build Android
+    needs: [get_android_build]
+    if: ${{ !needs.get_android_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: development

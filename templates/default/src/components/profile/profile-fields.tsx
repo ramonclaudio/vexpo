@@ -1,32 +1,16 @@
 import { useState } from "react";
-import { Text, TextField, type TextFieldRef } from "@expo/ui/swift-ui";
-import {
-  accessibilityElement,
-  accessibilityHint,
-  accessibilityLabel,
-  background,
-  disabled,
-  foregroundStyle,
-  frame,
-  lineLimit,
-  onSubmit,
-  padding,
-  privacySensitive,
-  shapes,
-  submitLabel,
-  textContentType,
-  textFieldStyle,
-  textInputAutocapitalization,
-} from "@expo/ui/swift-ui/modifiers";
+import type { TextInputRef } from "@expo/ui";
+import { accessibilityElement, privacySensitive } from "@expo/ui/swift-ui/modifiers";
 
 import { CapsuleTextField, type TextFieldState } from "@/components/ui/capsule-text-field";
 import { HelperText } from "@/components/ui/helper-text";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { LabeledField } from "@/components/ui/labeled-field";
-import { Colors } from "@/constants/theme";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/hooks/use-theme";
 import { BIO_MAX_LENGTH } from "@/convex/constants";
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { EmailField, UsernameField } from "@/components/auth/fields";
+import { lines } from "@/lib/modifiers";
 
 export function ProfileFields({
   nameState,
@@ -59,28 +43,26 @@ export function ProfileFields({
   hasChanges: boolean;
   onSave: () => void;
 }) {
-  const dfont = useDynamicFont();
-  const [usernameField, setUsernameField] = useState<TextFieldRef | null>(null);
-  const [emailField, setEmailField] = useState<TextFieldRef | null>(null);
-  const [bioField, setBioField] = useState<TextFieldRef | null>(null);
-  const focusBio = () => void bioField?.focus();
+  const colors = useColors();
+  const [usernameField, setUsernameField] = useState<TextInputRef | null>(null);
+  const [emailField, setEmailField] = useState<TextInputRef | null>(null);
+  const [bioField, setBioField] = useState<TextInputRef | null>(null);
+  const focusBio = () => bioField?.focus();
 
   return (
     <>
       <LabeledField label="Name">
         <CapsuleTextField
-          text={nameState}
+          value={nameState}
           placeholder="Name"
-          onTextChange={onNameChange}
-          modifiers={[
-            textInputAutocapitalization("words"),
-            textContentType("name"),
-            disabled(isSaving),
-            submitLabel("next"),
-            onSubmit(isGuest ? focusBio : () => void usernameField?.focus()),
-            accessibilityLabel("Name"),
-            accessibilityHint("Edit the display name for your account"),
-          ]}
+          onChangeText={onNameChange}
+          autoCapitalize="words"
+          autoComplete="name"
+          editable={!isSaving}
+          returnKeyType="next"
+          onSubmitEditing={isGuest ? focusBio : () => usernameField?.focus()}
+          accessibilityLabel="Name"
+          hint="Edit the display name for your account"
         />
       </LabeledField>
 
@@ -89,9 +71,9 @@ export function ProfileFields({
           <LabeledField label="Username">
             <UsernameField
               ref={setUsernameField}
-              text={usernameState}
+              value={usernameState}
               onChange={onUsernameChange}
-              onSubmit={emailFeatures ? () => void emailField?.focus() : focusBio}
+              onSubmitEditing={emailFeatures ? () => emailField?.focus() : focusBio}
               hint="Edit the username for your account"
               disabled={isSaving}
             />
@@ -101,10 +83,10 @@ export function ProfileFields({
           <LabeledField label="Email">
             <EmailField
               ref={setEmailField}
-              text={emailState}
-              onTextChange={onEmailChange}
-              onSubmit={focusBio}
-              contentType="emailAddress"
+              value={emailState}
+              onChangeText={onEmailChange}
+              onSubmitEditing={focusBio}
+              autoComplete="email"
               hint={
                 emailFeatures
                   ? "Edit the email address for your account"
@@ -127,28 +109,18 @@ export function ProfileFields({
       )}
 
       <LabeledField label="Bio">
-        <TextField
+        <CapsuleTextField
           ref={setBioField}
-          text={bioState}
+          value={bioState}
           placeholder="A few words about yourself"
-          onTextChange={onBioChange}
+          onChangeText={onBioChange}
           maxLength={BIO_MAX_LENGTH}
-          axis="vertical"
-          modifiers={[
-            textFieldStyle("plain"),
-            padding({ horizontal: 16, vertical: 12 }),
-            frame({ maxWidth: Infinity }),
-            background(
-              Colors.muted,
-              shapes.roundedRectangle({ cornerRadius: 20, roundedCornerStyle: "continuous" }),
-            ),
-            dfont({ size: 16 }),
-            lineLimit({ min: 1, max: 4 }),
-            disabled(isSaving),
-            submitLabel("done"),
-            accessibilityLabel("Bio"),
-            accessibilityHint(`Up to ${BIO_MAX_LENGTH} characters describing yourself`),
-          ]}
+          multiline
+          editable={!isSaving}
+          returnKeyType="done"
+          accessibilityLabel="Bio"
+          hint={`Up to ${BIO_MAX_LENGTH} characters describing yourself`}
+          modifiers={[lines(1, 4)]}
         />
         <HelperText>
           {isGuest
@@ -161,7 +133,7 @@ export function ProfileFields({
         label={isGuest ? "Browsing since" : "Member since"}
         modifiers={[accessibilityElement("combine")]}
       >
-        <Text modifiers={[dfont({ size: 16 }), foregroundStyle(Colors.mutedForeground)]}>
+        <Text size={16} color={colors.mutedForeground}>
           {formatDate(createdAt)}
         </Text>
       </LabeledField>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type { FunctionReference } from "convex/server";
 import { useMutation } from "convex/react";
 
@@ -23,7 +23,7 @@ export function useSignOutMutation(
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
-  const submit = useCallback(async () => {
+  const submit = async () => {
     const raise = (message: string) => setError(fail(message).error);
     setError(null);
     if (gate) {
@@ -45,7 +45,7 @@ export function useSignOutMutation(
     onSuccess();
     await endSession();
     setIsPending(false);
-  }, [run, gate, pendingAnnouncement, onSuccess]);
+  };
 
   return [submit, error, isPending];
 }

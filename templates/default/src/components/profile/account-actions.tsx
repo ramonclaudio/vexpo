@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { Button, ConfirmationDialog, Text } from "@expo/ui/swift-ui";
 
 import { SecondaryButton } from "@/components/ui/capsule-button";
+import { ActionDialog } from "@/components/ui/dialogs";
 import { HelperText } from "@/components/ui/helper-text";
 import { haptics } from "@/lib/haptics";
 
@@ -50,30 +50,22 @@ export function AccountActions({
         />
       )}
 
-      <ConfirmationDialog
+      <ActionDialog
         title="Sign out?"
+        message="You will need to sign in again to access your account."
         isPresented={signOutConfirm}
-        onIsPresentedChange={setSignOutConfirm}
-        titleVisibility="visible"
+        onPresentedChange={setSignOutConfirm}
+        actions={[{ label: "Sign Out", destructive: true, onPress: onSignOut }]}
       >
-        <ConfirmationDialog.Trigger>
-          <SecondaryButton
-            label="Sign out"
-            destructive
-            onPress={() => {
-              haptics.warning();
-              setSignOutConfirm(true);
-            }}
-          />
-        </ConfirmationDialog.Trigger>
-        <ConfirmationDialog.Actions>
-          <Button label="Sign Out" role="destructive" onPress={onSignOut} />
-          <Button label="Cancel" role="cancel" />
-        </ConfirmationDialog.Actions>
-        <ConfirmationDialog.Message>
-          <Text>You will need to sign in again to access your account.</Text>
-        </ConfirmationDialog.Message>
-      </ConfirmationDialog>
+        <SecondaryButton
+          label="Sign out"
+          destructive
+          onPress={() => {
+            haptics.warning();
+            setSignOutConfirm(true);
+          }}
+        />
+      </ActionDialog>
     </>
   );
 }

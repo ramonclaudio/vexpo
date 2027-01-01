@@ -1,39 +1,16 @@
-import {
-  Button,
-  ConfirmationDialog,
-  HStack,
-  Image,
-  ProgressView,
-  Spacer,
-  Text,
-  VStack,
-} from "@expo/ui/swift-ui";
-import {
-  accessibilityHidden,
-  accessibilityHint,
-  accessibilityInputLabels,
-  accessibilityLabel,
-  buttonStyle,
-  clipShape,
-  contentShape,
-  disabled,
-  dynamicTypeSize,
-  foregroundStyle,
-  frame,
-  lineLimit,
-  privacySensitive,
-  progressViewStyle,
-  shapes,
-  strokeBorder,
-  truncationMode,
-} from "@expo/ui/swift-ui/modifiers";
+import { Column, Row, Spacer } from "@expo/ui";
+import { privacySensitive, strokeBorder, truncationMode } from "@expo/ui/swift-ui/modifiers";
 
+import { ActionDialog } from "@/components/ui/dialogs";
+import { Icon } from "@/components/ui/icon";
+import { Pressable } from "@/components/ui/pressable";
+import { Spinner } from "@/components/ui/progress";
 import { Avatar } from "@/components/ui/remote-avatar";
-import { DynamicType } from "@/constants/ui";
-import { TouchTarget } from "@/constants/layout";
-import { Colors } from "@/constants/theme";
+import { Text } from "@/components/ui/text";
+import { TruncatedText } from "@/components/ui/truncated-text";
+import { useColors } from "@/hooks/use-theme";
 import type { AuthUser } from "@/convex/auth";
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { grow } from "@/lib/modifiers";
 
 const AVATAR_SIZE = 96;
 
@@ -56,89 +33,76 @@ export function AvatarPickerRow({
   onPick: (source: AvatarSource) => void;
   onRemove: () => void;
 }) {
-  const dfont = useDynamicFont();
+  const colors = useColors();
+  const photo = <AvatarView avatarUrl={me.avatarUrl} loading={avatarUpdating} />;
+  const details = (
+    <Column spacing={4} modifiers={[grow]}>
+      <Text size={17} weight="semibold">
+        {me.name}
+      </Text>
+      <TruncatedText
+        size={14}
+        color={colors.mutedForeground}
+        lines={1}
+        modifiers={[truncationMode("middle"), privacySensitive()]}
+      >
+        {isGuest ? "Tap to add a photo" : me.email}
+      </TruncatedText>
+    </Column>
+  );
+  const camera = <Icon name="camera.circle.fill" size={28} color={colors.primary} />;
+
   return (
-    <ConfirmationDialog
+    <ActionDialog
       title="Profile photo"
       isPresented={avatarPicker}
-      onIsPresentedChange={setAvatarPicker}
-      titleVisibility="visible"
+      onPresentedChange={setAvatarPicker}
+      actions={[
+        { label: "Choose Photo", onPress: () => onPick("library") },
+        { label: "Take Photo", onPress: () => onPick("camera") },
+        ...(me.hasUploadedAvatar
+          ? [{ label: "Remove Photo", destructive: true, onPress: onRemove }]
+          : []),
+      ]}
     >
-      <ConfirmationDialog.Trigger>
-        <Button
-          modifiers={[
-            buttonStyle("plain"),
-            frame({ maxWidth: Infinity, minHeight: TouchTarget.min }),
-            contentShape(shapes.rectangle()),
-            accessibilityHint("Change your profile photo"),
-            accessibilityInputLabels(["Change profile photo", "Profile photo", "Add a photo"]),
-            disabled(avatarUpdating),
-          ]}
-          onPress={() => {
-            if (!avatarUpdating) setAvatarPicker(true);
-          }}
-        >
-          <HStack spacing={16} alignment="center" modifiers={[frame({ maxWidth: Infinity })]}>
-            <AvatarView avatarUrl={me.avatarUrl} loading={avatarUpdating} />
-            <VStack alignment="leading" spacing={4}>
-              <Text modifiers={[dfont({ size: 17, weight: "semibold" })]}>{me.name}</Text>
-              <Text
-                modifiers={[
-                  dfont({ size: 14 }),
-                  foregroundStyle(Colors.mutedForeground),
-                  lineLimit(1),
-                  truncationMode("middle"),
-                  privacySensitive(),
-                ]}
-              >
-                {isGuest ? "Tap to add a photo" : me.email}
-              </Text>
-            </VStack>
-            <Spacer />
-            <Image
-              systemName="camera.circle.fill"
-              color={Colors.primary}
-              modifiers={[
-                dfont({ size: 28 }),
-                dynamicTypeSize({ max: DynamicType.control }),
-                accessibilityHidden(true),
-              ]}
-            />
-          </HStack>
-        </Button>
-      </ConfirmationDialog.Trigger>
-      <ConfirmationDialog.Actions>
-        <Button label="Choose Photo" onPress={() => onPick("library")} />
-        <Button label="Take Photo" onPress={() => onPick("camera")} />
-        {me.hasUploadedAvatar && (
-          <Button label="Remove Photo" role="destructive" onPress={onRemove} />
-        )}
-        <Button label="Cancel" role="cancel" />
-      </ConfirmationDialog.Actions>
-    </ConfirmationDialog>
+      <Pressable
+        disabled={avatarUpdating}
+        label={
+          process.env.EXPO_OS === "android" ? `${me.name}, change your profile photo` : undefined
+        }
+        hint="Change your profile photo"
+        inputLabels={["Change profile photo", "Profile photo", "Add a photo"]}
+        style={{ width: "100%" }}
+        onPress={() => setAvatarPicker(true)}
+      >
+        <Row spacing={16} alignment="center" style={{ width: "100%" }}>
+          {photo}
+          {details}
+          {camera}
+        </Row>
+      </Pressable>
+    </ActionDialog>
   );
 }
 
 function AvatarView({ avatarUrl, loading }: { avatarUrl: string | null; loading: boolean }) {
-  if (loading) {
-    return (
-      <VStack
-        alignment="center"
-        modifiers={[
-          frame({ width: AVATAR_SIZE, height: AVATAR_SIZE }),
-          clipShape("circle"),
-          strokeBorder({
-            content: Colors.mutedForeground,
-            shape: "circle",
-            style: { lineWidth: 2, lineCap: "round", dash: [4, 6] },
-          }),
-        ]}
-      >
-        <ProgressView
-          modifiers={[progressViewStyle("circular"), accessibilityLabel("Updating profile photo")]}
-        />
-      </VStack>
-    );
-  }
-  return <Avatar url={avatarUrl} size={AVATAR_SIZE} />;
+  const colors = useColors();
+  if (!loading) return <Avatar url={avatarUrl} size={AVATAR_SIZE} />;
+  return (
+    <Row
+      alignment="center"
+      style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
+      modifiers={[
+        strokeBorder({
+          content: colors.mutedForeground,
+          shape: "circle",
+          style: { lineWidth: 2, lineCap: "round", dash: [4, 6] },
+        }),
+      ]}
+    >
+      <Spacer flexible />
+      <Spinner label="Updating profile photo" />
+      <Spacer flexible />
+    </Row>
+  );
 }

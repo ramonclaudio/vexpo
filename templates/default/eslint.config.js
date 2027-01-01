@@ -7,8 +7,8 @@ const restrictedImports = (extraPaths = []) => [
     paths: [
       {
         name: 'react-native',
-        importNames: ['ActivityIndicator', 'Button', 'FlatList', 'Image', 'Modal', 'Pressable', 'ScrollView', 'SectionList', 'Switch', 'Text', 'TextInput', 'TouchableHighlight', 'TouchableOpacity', 'TouchableWithoutFeedback'],
-        message: 'Screens are SwiftUI. Use @expo/ui/swift-ui inside a Host, or the components in src/components/ui.',
+        importNames: ['ActivityIndicator', 'Animated', 'Button', 'FlatList', 'Image', 'KeyboardAvoidingView', 'Modal', 'Pressable', 'SafeAreaView', 'ScrollView', 'SectionList', 'Switch', 'Text', 'TextInput', 'TouchableHighlight', 'TouchableOpacity', 'TouchableWithoutFeedback', 'View'],
+        message: 'Screens are native on iPhone and Android. Use @expo/ui inside a Host, or the components in src/components/ui.',
       },
       {
         name: 'expo-router',

@@ -1,22 +1,18 @@
-import { Host, ProgressView, Spacer, VStack } from "@expo/ui/swift-ui";
-import { accessibilityLabel, progressViewStyle } from "@expo/ui/swift-ui/modifiers";
+import { Column, Spacer } from "@expo/ui";
 
 import BrandIcon from "@/components/ui/brand-icon";
-import { Colors } from "@/constants/theme";
+import { Screen } from "@/components/ui/page";
+import { Spinner } from "@/components/ui/progress";
 
 export function LoadingScreen() {
   return (
-    <Host
-      seedColor={Colors.primary}
-      style={{ flex: 1, backgroundColor: Colors.background }}
-      useViewportSizeMeasurement
-    >
-      <VStack alignment="center" spacing={20}>
-        <Spacer />
+    <Screen useViewportSizeMeasurement>
+      <Column alignment="center" spacing={20} style={{ width: "100%" }}>
+        <Spacer flexible />
         <BrandIcon size={80} />
-        <ProgressView modifiers={[progressViewStyle("circular"), accessibilityLabel("Loading")]} />
-        <Spacer />
-      </VStack>
-    </Host>
+        <Spinner label="Loading" />
+        <Spacer flexible />
+      </Column>
+    </Screen>
   );
 }

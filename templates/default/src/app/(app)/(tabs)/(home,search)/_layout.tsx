@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 
-import { Colors } from "@/constants/theme";
+import { EMPTY_HEADER } from "@/constants/header";
+import { useColors } from "@/hooks/use-theme";
 import { useMotionScreenOptions } from "@/hooks/use-motion-screen-options";
 import { FontFamily } from "@/constants/layout";
 
@@ -10,6 +11,7 @@ export const unstable_settings = {
 };
 
 export default function SharedLayout({ segment }: { segment: string }) {
+  const colors = useColors();
   const motion = useMotionScreenOptions();
   const isSearch = segment === "(search)";
 
@@ -30,8 +32,9 @@ export default function SharedLayout({ segment }: { segment: string }) {
         options={{
           title: isSearch ? "Search" : "Home",
           headerShown: isSearch,
+          ...(isSearch ? {} : EMPTY_HEADER),
           headerLargeTitleEnabled: false,
-          contentStyle: { backgroundColor: Colors.background },
+          contentStyle: { backgroundColor: colors.background },
         }}
       />
     </Stack>

@@ -1,7 +1,6 @@
 import { useWindowDimensions } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
-import { VStack, RNHostView } from "@expo/ui/swift-ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import { Column, RNHostView } from "@expo/ui";
 
 import { ButtonTokens } from "@/constants/layout";
 import { useColorScheme } from "@/hooks/use-theme";
@@ -21,7 +20,7 @@ export function AppleButton({
   const { fontScale } = useWindowDimensions();
   const height = ButtonTokens.height * Math.min(Math.max(fontScale, 1), MAX_SCALE);
   return (
-    <VStack alignment="center" modifiers={[frame({ height }), frame({ maxWidth: Infinity })]}>
+    <Column style={{ width: "100%", height }}>
       <RNHostView>
         <AppleAuthentication.AppleAuthenticationButton
           buttonType={type}
@@ -36,6 +35,6 @@ export function AppleButton({
           onPress={disabled ? () => {} : onPress}
         />
       </RNHostView>
-    </VStack>
+    </Column>
   );
 }

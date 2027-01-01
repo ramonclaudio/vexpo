@@ -1,33 +1,17 @@
 import { startTransition, useActionState, useState } from "react";
-import { Host, Image, ScrollView, Text, VStack, useNativeState } from "@expo/ui/swift-ui";
-import {
-  accessibilityAddTraits,
-  accessibilityHidden,
-  accessibilityLabel,
-  autocorrectionDisabled,
-  defaultScrollAnchorForRole,
-  disabled,
-  dynamicTypeSize,
-  foregroundStyle,
-  frame,
-  multilineTextAlignment,
-  onSubmit,
-  padding,
-  scrollDismissesKeyboard,
-  submitLabel,
-  textInputAutocapitalization,
-} from "@expo/ui/swift-ui/modifiers";
+import { Column, useNativeState } from "@expo/ui";
 
 import { PlainButton, ProminentButton } from "@/components/ui/capsule-button";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { OtpField } from "@/components/ui/otp-field";
 import { ErrorText } from "@/components/ui/status-text";
-import { readableWidth } from "@/components/ui/page";
-import { Colors } from "@/constants/theme";
-import { DynamicType } from "@/constants/ui";
+import { Icon } from "@/components/ui/icon";
+import { Page } from "@/components/ui/page";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/hooks/use-theme";
 import { useAuthStatus } from "@/hooks/use-auth-status";
+import { BackHandler } from "@/components/ui/back-handler";
 import { authClient } from "@/lib/auth-client";
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { logSignIn, type AuthMethod } from "@/lib/events";
 import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { twoFactorError } from "@/lib/two-factor";
@@ -54,7 +38,7 @@ async function verify(
 }
 
 export function TwoFactorChallenge({ method, onBack }: { method: AuthMethod; onBack: () => void }) {
-  const dfont = useDynamicFont();
+  const colors = useColors();
   const { isGuest, hasAccount } = useAuthStatus();
   const totpState = useNativeState("");
   const [totp, setTotp] = useState("");
@@ -68,94 +52,63 @@ export function TwoFactorChallenge({ method, onBack }: { method: AuthMethod; onB
     initialState,
   );
   const run = () => {
-    if (isComplete) startTransition(() => submit());
+    if (isComplete && !isPending) startTransition(() => submit());
   };
 
   return (
-    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView
-        modifiers={[
-          scrollDismissesKeyboard("interactively"),
-          defaultScrollAnchorForRole("center", "sizeChanges"),
-        ]}
-      >
-        <VStack
-          spacing={16}
-          alignment="center"
-          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 }), ...readableWidth]}
-        >
-          <Image
-            systemName="lock.shield"
-            color={Colors.primary}
-            modifiers={[
-              dfont({ size: 56 }),
-              dynamicTypeSize({ max: DynamicType.control }),
-              accessibilityHidden(true),
-            ]}
+    <Page spacing={16} alignment="center">
+      <BackHandler
+        onBack={() => {
+          if (!isPending) onBack();
+        }}
+      />
+      <Icon name="lock.shield" size={56} color={colors.primary} />
+      <Text header size={28} weight="bold" align="center">
+        Two-factor code
+      </Text>
+      <Text size={15} color={colors.mutedForeground} align="center">
+        {isBackup
+          ? "Enter one of the backup codes you saved. Each works once."
+          : "Enter the 6‑digit code from your authenticator app."}
+      </Text>
+
+      {state.error && <ErrorText>{state.error}</ErrorText>}
+
+      <Column spacing={12} style={{ width: "100%" }}>
+        {isBackup ? (
+          <CapsuleTextField
+            placeholder="xxxxx-xxxxx"
+            onChangeText={setBackupCode}
+            autoFocus
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="done"
+            onSubmitEditing={run}
+            accessibilityLabel="Backup code"
           />
-          <Text
-            modifiers={[
-              dfont({ size: 28, weight: "bold" }),
-              multilineTextAlignment("center"),
-              accessibilityAddTraits(["isHeader"]),
-            ]}
-          >
-            Two-factor code
-          </Text>
-          <Text
-            modifiers={[
-              dfont({ size: 15 }),
-              foregroundStyle(Colors.mutedForeground),
-              multilineTextAlignment("center"),
-            ]}
-          >
-            {isBackup
-              ? "Enter one of the backup codes you saved. Each works once."
-              : "Enter the 6‑digit code from your authenticator app."}
-          </Text>
-
-          {state.error && <ErrorText>{state.error}</ErrorText>}
-
-          <VStack spacing={12} modifiers={[frame({ maxWidth: Infinity })]}>
-            {isBackup ? (
-              <CapsuleTextField
-                placeholder="xxxxx-xxxxx"
-                onTextChange={setBackupCode}
-                autoFocus
-                modifiers={[
-                  autocorrectionDisabled(),
-                  textInputAutocapitalization("never"),
-                  onSubmit(run),
-                  submitLabel("done"),
-                  disabled(isPending),
-                  accessibilityLabel("Backup code"),
-                ]}
-              />
-            ) : (
-              <OtpField
-                text={totpState}
-                hint="Enter the 6 digit code from your authenticator app"
-                onChange={setTotp}
-                onVerify={run}
-                isVerifying={isPending}
-                invalidCode={!!state.error}
-              />
-            )}
-            <ProminentButton
-              label={isPending ? "Signing in..." : "Sign in"}
-              onPress={run}
-              disabled={isPending || hasAccount || !isComplete}
-            />
-          </VStack>
-
-          <PlainButton
-            label={isBackup ? "Use your authenticator app" : "Use a backup code"}
-            onPress={() => setIsBackup(!isBackup)}
-            disabled={isPending}
+        ) : (
+          <OtpField
+            text={totpState}
+            hint="Enter the 6 digit code from your authenticator app"
+            onChange={setTotp}
+            onVerify={run}
+            isVerifying={isPending}
+            invalidCode={!!state.error}
           />
-          <PlainButton label="Back to sign in" onPress={onBack} disabled={isPending} />
-        </VStack>
-      </ScrollView>
-    </Host>
+        )}
+        <ProminentButton
+          label={isPending ? "Signing in..." : "Sign in"}
+          onPress={run}
+          disabled={isPending || hasAccount || !isComplete}
+        />
+      </Column>
+
+      <PlainButton
+        label={isBackup ? "Use your authenticator app" : "Use a backup code"}
+        onPress={() => setIsBackup(!isBackup)}
+        disabled={isPending}
+      />
+      <PlainButton label="Back to sign in" onPress={onBack} disabled={isPending} />
+    </Page>
   );
 }

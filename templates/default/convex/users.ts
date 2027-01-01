@@ -289,23 +289,21 @@ async function purgeUnprovenClaims(
 
 const HARD_DELETE_BATCH = 50;
 
+export async function scheduleDeletion(ctx: MutationCtx, user: UserDoc): Promise<number> {
+  if (user.deletedAt) return user.deletedAt;
+  const now = Date.now();
+  await deleteAuthDocs(ctx, "session", [{ field: "userId", value: user.authId }]);
+  await ctx.db.patch("users", user._id, { deletedAt: now, updatedAt: now });
+  return now;
+}
+
 export const deleteAccount = authMutationIncludingDeleted({
   args: {},
   returns: v.object({ success: v.boolean(), deletedAt: v.number() }),
   handler: async (ctx) => {
     if (ctx.user.isAnonymous) throw new ConvexError("Guest sessions are discarded, not deleted");
     await rateLimiter.limit(ctx, "criticalAction", { key: ctx.user._id.toString(), throws: true });
-    const now = Date.now();
-
-    if (ctx.user.deletedAt) {
-      return { success: true, deletedAt: ctx.user.deletedAt };
-    }
-
-    await deleteAuthDocs(ctx, "session", [{ field: "userId", value: ctx.user.authUserId }]);
-
-    await ctx.db.patch("users", ctx.user._id, { deletedAt: now, updatedAt: now });
-
-    return { success: true, deletedAt: now };
+    return { success: true, deletedAt: await scheduleDeletion(ctx, ctx.user) };
   },
 });
 

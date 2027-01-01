@@ -1,11 +1,24 @@
-import { useReducedMotion as useSystemReducedMotion } from "react-native-reanimated";
+import { useSyncExternalStore } from "react";
+import { AccessibilityInfo } from "react-native";
 
-import { useReduceMotionPref } from "@/lib/preferences";
+let systemReducesMotion = false;
+const listeners = new Set<() => void>();
+
+function update(enabled: boolean) {
+  systemReducesMotion = enabled;
+  listeners.forEach((listener) => listener());
+}
+
+AccessibilityInfo.isReduceMotionEnabled().then(update, () => {});
+AccessibilityInfo.addEventListener("reduceMotionChanged", update);
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 export function useReducedMotion(): boolean {
-  const [pref] = useReduceMotionPref();
-  const systemOn = useSystemReducedMotion();
-  if (pref === "always") return true;
-  if (pref === "never") return false;
-  return systemOn;
+  return useSyncExternalStore(subscribe, () => systemReducesMotion);
 }

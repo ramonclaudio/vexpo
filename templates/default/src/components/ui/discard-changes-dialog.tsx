@@ -1,5 +1,4 @@
-import { Button, ConfirmationDialog, Spacer, Text } from "@expo/ui/swift-ui";
-import { frame } from "@expo/ui/swift-ui/modifiers";
+import { ActionDialog } from "@/components/ui/dialogs";
 
 export function DiscardChangesDialog({
   message,
@@ -13,24 +12,15 @@ export function DiscardChangesDialog({
   onDismiss: () => void;
 }) {
   return (
-    <ConfirmationDialog
+    <ActionDialog
       title="Discard changes?"
+      message={message}
       isPresented={pendingNavAction !== null}
-      onIsPresentedChange={(v) => {
-        if (!v) onDismiss();
+      onPresentedChange={(shown) => {
+        if (!shown) onDismiss();
       }}
-      titleVisibility="visible"
-    >
-      <ConfirmationDialog.Trigger>
-        <Spacer modifiers={[frame({ width: 0, height: 0 })]} />
-      </ConfirmationDialog.Trigger>
-      <ConfirmationDialog.Actions>
-        <Button label="Discard" role="destructive" onPress={onDiscard} />
-        <Button label="Keep Editing" role="cancel" />
-      </ConfirmationDialog.Actions>
-      <ConfirmationDialog.Message>
-        <Text>{message}</Text>
-      </ConfirmationDialog.Message>
-    </ConfirmationDialog>
+      actions={[{ label: "Discard", destructive: true, onPress: onDiscard }]}
+      cancelLabel="Keep Editing"
+    />
   );
 }

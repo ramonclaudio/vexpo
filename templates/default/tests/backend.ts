@@ -1,3 +1,4 @@
+import { register as pushNotifications } from "@convex-dev/expo-push-notifications/test";
 import { register as rateLimiter } from "@convex-dev/rate-limiter/test";
 import { register as resend } from "@convex-dev/resend/test";
 import { convexTest } from "convex-test";
@@ -15,6 +16,8 @@ export function backend() {
   t.registerComponent("betterAuth", betterAuthSchema, betterAuthModules);
   rateLimiter(t);
   resend(t);
+  pushNotifications(t);
+  rateLimiter(t, "pushNotifications/rateLimiter");
   return t;
 }
 

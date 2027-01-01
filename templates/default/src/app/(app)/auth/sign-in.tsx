@@ -3,40 +3,26 @@ import { Keyboard } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useQuery } from "convex/react";
-import { Button, useNativeState } from "@expo/ui/swift-ui";
-import {
-  foregroundStyle,
-  buttonStyle,
-  frame,
-  contentShape,
-  shapes,
-  id,
-} from "@expo/ui/swift-ui/modifiers";
-import { useDynamicFont } from "@/lib/dynamic-font";
-import { TouchTarget } from "@/constants/layout";
+import { useNativeState } from "@expo/ui";
+import { id } from "@expo/ui/swift-ui/modifiers";
 
 import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
 import { holdClaimPassword, releaseClaimPassword } from "@/lib/claim-password";
-import {
-  firstError,
-  forgotPasswordSchema,
-  signInEmailSchema,
-  signInUsernameSchema,
-} from "@/lib/schemas";
+import { parseForgotPassword, parseSignInEmail, parseSignInUsername } from "@/lib/validation";
 import BrandIcon from "@/components/ui/brand-icon";
-import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
+import { PlainButton, ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
 import { OtpVerification, type OtpFlow } from "@/components/auth/otp-verification";
 import { GuestOptions } from "@/components/auth/guest-options";
 import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
-import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
+import { PasswordField, type TextInputRef } from "@/components/auth/password-field";
 import { AuthModeToggle } from "@/components/auth/auth-mode-toggle";
 import { SegmentedToggle, type SegmentedOption } from "@/components/ui/segmented-toggle";
 import { ErrorText } from "@/components/ui/status-text";
 import { lastSignIn, logSignIn, type AuthMethod } from "@/lib/events";
 import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { recordOtpRequest, wasOtpRequested } from "@/lib/otp-requests";
-import { Colors } from "@/constants/theme";
+import { passkeysAvailable } from "@/lib/passkeys";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useGuestSignIn } from "@/hooks/use-guest-sign-in";
@@ -45,6 +31,7 @@ import { AppleButton } from "@/components/auth/apple-button";
 import { HelperText } from "@/components/ui/helper-text";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { Page, PageTitle } from "@/components/ui/page";
+import { useScrollTarget } from "@/components/ui/scroll-area";
 import { EmailField, UsernameField } from "@/components/auth/fields";
 
 const initialState: FormState = {};
@@ -147,26 +134,6 @@ function methodOptions(emailFeatures: boolean): SegmentedOption<SignInMethod>[] 
   return emailFeatures ? [...base, { value: "otp", label: "Email OTP" }] : base;
 }
 
-function ForgotPasswordLink() {
-  const router = useRouter();
-  const dfont = useDynamicFont();
-  return (
-    <Button
-      label="Forgot password?"
-      modifiers={[
-        buttonStyle("plain"),
-        foregroundStyle(Colors.mutedForeground),
-        dfont({ size: 13 }),
-        frame({ minHeight: TouchTarget.min }),
-        contentShape(shapes.rectangle()),
-      ]}
-      onPress={() => {
-        router.push("/auth/forgot-password");
-      }}
-    />
-  );
-}
-
 type LinkParams = { email?: string; otp?: string; flow?: string };
 
 type Verification = { email: string; flow: OtpFlow; code: string };
@@ -181,6 +148,7 @@ function linkPrefill(link: LinkParams): Verification | null {
 }
 
 export default function SignInScreen() {
+  const router = useRouter();
   const link = useLocalSearchParams<LinkParams>();
 
   const [signInMethod, setSignInMethod] = useState<SignInMethod>("email");
@@ -193,8 +161,8 @@ export default function SignInScreen() {
   const [twoFactorFor, setTwoFactorFor] = useState<AuthMethod | null>(null);
   const [lastAction, setLastAction] = useState<SignInAction | null>(null);
   const [lastUsed] = useState(lastSignIn.get);
-  const passwordRef = useRef<PasswordFieldRef>(null);
-  const scrollTarget = useNativeState<string | null>(null);
+  const passwordRef = useRef<TextInputRef>(null);
+  const scrollTarget = useScrollTarget();
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardDidShow", () => scrollTarget.set("field-password"));
     const hidden = Keyboard.addListener("keyboardDidHide", () => scrollTarget.set(null));
@@ -250,9 +218,9 @@ export default function SignInScreen() {
 
   const [emailState, signInWithEmail, isEmailPending] = useActionState<FormState, void>(
     async () => {
-      const parsed = signInEmailSchema.safeParse({ email: emailValue, password });
+      const parsed = parseSignInEmail({ email: emailValue, password });
       if (!parsed.success) {
-        return fail(firstError(parsed)!);
+        return fail(parsed.error);
       }
       const result = await emailSignIn(parsed.data.email, parsed.data.password, isGuest);
       if (result.unverified) {
@@ -267,9 +235,9 @@ export default function SignInScreen() {
 
   const [usernameState, signInWithUsername, isUsernamePending] = useActionState<FormState, void>(
     async () => {
-      const parsed = signInUsernameSchema.safeParse({ username: usernameValue, password });
+      const parsed = parseSignInUsername({ username: usernameValue, password });
       if (!parsed.success) {
-        return fail(firstError(parsed)!);
+        return fail(parsed.error);
       }
       const result = await usernameSignIn(parsed.data.username, parsed.data.password, isGuest);
       if (result.twoFactor) setTwoFactorFor("username");
@@ -280,9 +248,9 @@ export default function SignInScreen() {
 
   const [otpRequestState, sendSignInOtp, isSendingOtp] = useActionState<FormState, void>(
     async () => {
-      const parsed = forgotPasswordSchema.safeParse({ email: otpEmail });
+      const parsed = parseForgotPassword({ email: otpEmail });
       if (!parsed.success) {
-        return fail(firstError(parsed)!);
+        return fail(parsed.error);
       }
       const sent = await sendSignInCode(parsed.data.email);
       if (sent.error) return sent;
@@ -380,8 +348,8 @@ export default function SignInScreen() {
       {signInMethod === "email" && (
         <LabeledField label="Email">
           <EmailField
-            onTextChange={setEmailValue}
-            onSubmit={() => passwordRef.current?.focus()}
+            onChangeText={setEmailValue}
+            onSubmitEditing={() => passwordRef.current?.focus()}
             disabled={isLoading}
           />
         </LabeledField>
@@ -390,9 +358,9 @@ export default function SignInScreen() {
       {signInMethod === "username" && (
         <LabeledField label="Username">
           <UsernameField
-            text={usernameFieldState}
+            value={usernameFieldState}
             onChange={setUsernameValue}
-            onSubmit={() => passwordRef.current?.focus()}
+            onSubmitEditing={() => passwordRef.current?.focus()}
             hint="Enter the username for your account"
             disabled={isLoading}
           />
@@ -402,9 +370,9 @@ export default function SignInScreen() {
       {isOtp ? (
         <LabeledField label="Email">
           <EmailField
-            onTextChange={setOtpEmail}
-            onSubmit={onSubmit}
-            submit="send"
+            onChangeText={setOtpEmail}
+            onSubmitEditing={onSubmit}
+            returnKeyType="send"
             disabled={isLoading}
           />
         </LabeledField>
@@ -413,19 +381,28 @@ export default function SignInScreen() {
           <LabeledField label="Password" modifiers={[id("field-password")]}>
             <PasswordField
               ref={passwordRef}
-              onTextChange={setPassword}
-              onSubmit={onSubmit}
+              onChangeText={setPassword}
+              onSubmitEditing={onSubmit}
               disabled={isLoading}
               accessibilityLabel="Password"
             />
           </LabeledField>
-          {emailFeatures && <ForgotPasswordLink />}
+          {emailFeatures && (
+            <PlainButton
+              label="Forgot password?"
+              size={13}
+              weight="regular"
+              onPress={() => {
+                router.push("/auth/forgot-password");
+              }}
+            />
+          )}
         </Fragment>
       )}
 
       <ProminentButton label={primaryLabel} onPress={onSubmit} disabled={isLoading} />
 
-      {!isOtp && providers?.passkeys === true && (
+      {!isOtp && passkeysAvailable(providers?.passkeys) && (
         <SecondaryButton
           label={passkey.isPending ? "Waiting for your passkey..." : "Sign in with a passkey"}
           onPress={() => start("passkey", passkey.signIn)}

@@ -1,35 +1,17 @@
 import { useEffect } from "react";
-import Animated from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Host, Text } from "@expo/ui/swift-ui";
-import {
-  accessibilityAddTraits,
-  accessibilityHint,
-  accessibilityLabel,
-  buttonStyle,
-  contentShape,
-  disabled as disabledModifier,
-  foregroundStyle,
-  frame,
-  multilineTextAlignment,
-  padding,
-  shapes,
-} from "@expo/ui/swift-ui/modifiers";
+import { accessibilityAddTraits } from "@expo/ui/swift-ui/modifiers";
 
-import { Material } from "@/components/ui/material";
+import { Banner } from "@/components/ui/banner";
+import { Pressable } from "@/components/ui/pressable";
+import { Text } from "@/components/ui/text";
 import { useAppUpdates } from "@/hooks/use-updates";
-import { useBannerMotion } from "@/hooks/use-banner-motion";
-import { ContentWidth, TouchTarget } from "@/constants/layout";
-import { ZIndex } from "@/constants/ui";
-import { Colors } from "@/constants/theme";
+import { TouchTarget } from "@/constants/layout";
+import { useColors } from "@/hooks/use-theme";
 import { announce } from "@/lib/a11y";
-import { useDynamicFont } from "@/lib/dynamic-font";
 
 export function UpdateBanner() {
+  const colors = useColors();
   const updates = useAppUpdates();
-  const insets = useSafeAreaInsets();
-  const dfont = useDynamicFont();
-  const motion = useBannerMotion("bottom");
 
   const showProgress = updates.isDownloading;
   const showError = !!updates.downloadError && !updates.isDownloading;
@@ -38,69 +20,41 @@ export function UpdateBanner() {
     if (showError) announce("Update failed. Tap to retry.");
   }, [showError]);
 
-  if (!showProgress && !showError) return null;
-
-  const tint = showError ? Colors.destructive : Colors.primary;
-  const fg = showError ? Colors.destructiveForeground : Colors.primaryForeground;
+  const tint = showError ? colors.destructive : colors.primary;
+  const fg = showError ? colors.destructiveForeground : colors.primaryForeground;
   const pct =
     showProgress && updates.downloadProgress != null
       ? ` ${Math.round(updates.downloadProgress * 100)}%`
       : "";
   const label = showError ? "Update failed. Tap to retry." : `Downloading update${pct}`;
 
-  return (
-    <Animated.View
-      entering={motion.entering}
-      exiting={motion.exiting}
-      pointerEvents={showError ? "auto" : "none"}
-      style={{
-        position: "absolute",
-        bottom: insets.bottom + 4,
-        left: insets.left + 12,
-        right: insets.right + 12,
-        alignItems: "center",
-        zIndex: ZIndex.updateBanner,
-      }}
+  const text = (
+    <Text
+      size={18}
+      weight="bold"
+      color={fg}
+      align="center"
+      style={{ paddingHorizontal: 16, paddingVertical: 8 }}
+      modifiers={showProgress ? [accessibilityAddTraits(["updatesFrequently"])] : []}
     >
-      <Material
-        accessibilityLiveRegion="polite"
-        accessibilityRole="alert"
-        tintColor={tint}
-        isInteractive={showError}
-        style={{
-          width: "100%",
-          maxWidth: ContentWidth,
-          borderRadius: 9999,
-          overflow: "hidden",
-          alignItems: "center",
-        }}
-      >
-        <Host matchContents={{ vertical: true }} alignment="center" style={{ width: "100%" }}>
-          <Button
-            modifiers={[
-              buttonStyle("plain"),
-              padding({ vertical: 8, horizontal: 16 }),
-              frame({ minHeight: TouchTarget.min }),
-              contentShape(shapes.rectangle()),
-              disabledModifier(!showError),
-              accessibilityLabel(label),
-              ...(showProgress ? [accessibilityAddTraits(["updatesFrequently"])] : []),
-              ...(showError ? [accessibilityHint("Re-attempts the update download")] : []),
-            ]}
-            onPress={showError ? () => updates.downloadAndApply() : () => {}}
-          >
-            <Text
-              modifiers={[
-                dfont({ size: 18, weight: "bold" }),
-                foregroundStyle(fg),
-                multilineTextAlignment("center"),
-              ]}
-            >
-              {label}
-            </Text>
-          </Button>
-        </Host>
-      </Material>
-    </Animated.View>
+      {label}
+    </Text>
+  );
+
+  return (
+    <Banner edge="bottom" visible={showProgress || showError} color={tint} interactive={showError}>
+      {showError ? (
+        <Pressable
+          minHeight={TouchTarget.min}
+          label={label}
+          hint="Re-attempts the update download"
+          onPress={() => updates.downloadAndApply()}
+        >
+          {text}
+        </Pressable>
+      ) : (
+        text
+      )}
+    </Banner>
   );
 }

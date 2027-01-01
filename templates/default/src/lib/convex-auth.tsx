@@ -28,11 +28,9 @@ let tokenSeq = 0;
 let inflight: { key: string; promise: Promise<string | null> } | null = null;
 
 async function requestToken(): Promise<{ token: string | null; retry: boolean }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TOKEN_TIMEOUT_MS);
   try {
     const { data, error } = await authClient.convex.token({
-      fetchOptions: { throw: false, signal: controller.signal },
+      fetchOptions: { throw: false, signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS) },
     });
     if (data?.token) return { token: data.token, retry: false };
     const status = error?.status ?? 0;
@@ -40,8 +38,6 @@ async function requestToken(): Promise<{ token: string | null; retry: boolean }>
     return { token: null, retry: status === 429 || status < 400 || status >= 500 };
   } catch {
     return { token: null, retry: true };
-  } finally {
-    clearTimeout(timer);
   }
 }
 

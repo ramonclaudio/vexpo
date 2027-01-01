@@ -16,7 +16,7 @@ import {
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 import { PlatformColor } from "react-native";
 
-type StatusWidgetProps = {
+export type StatusWidgetProps = {
   headline: string;
   detail: string;
   avatar?: string;

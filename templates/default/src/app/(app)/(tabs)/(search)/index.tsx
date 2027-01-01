@@ -1,33 +1,24 @@
 import { useState } from "react";
 import { useRouter, Stack, type Href } from "expo-router";
-import { Host, ScrollView, Button, Text, VStack, HStack, Spacer, Image } from "@expo/ui/swift-ui";
-import {
-  accessibilityHidden,
-  background,
-  buttonStyle,
-  contentShape,
-  foregroundStyle,
-  frame,
-  imageScale,
-  padding,
-  scrollDismissesKeyboard,
-  scrollTargetBehavior,
-  scrollTargetLayout,
-  shapes,
-} from "@expo/ui/swift-ui/modifiers";
-import type { SFSymbol } from "sf-symbols-typescript";
+import { Column, Row } from "@expo/ui";
+import { frame, scrollTargetBehavior, scrollTargetLayout } from "@expo/ui/swift-ui/modifiers";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { useAuthStatus } from "@/hooks/use-auth-status";
-import { Colors } from "@/constants/theme";
+import { useColors } from "@/hooks/use-theme";
 import { ContentUnavailable } from "@/components/ui/content-unavailable";
+import { HelperText } from "@/components/ui/helper-text";
+import { Icon } from "@/components/ui/icon";
+import { Page } from "@/components/ui/page";
+import { Pressable } from "@/components/ui/pressable";
 import { SectionLabel } from "@/components/ui/section-label";
-import { readableWidth } from "@/components/ui/page";
+import { Text } from "@/components/ui/text";
+import type { IconName } from "@/constants/material-icons";
+import { grow } from "@/lib/modifiers";
 
 type Destination = {
   title: string;
   subtitle: string;
-  icon: SFSymbol;
+  icon: IconName;
   href: Href;
   keywords: string;
   accountOnly?: true;
@@ -50,10 +41,10 @@ const DESTINATIONS: readonly Destination[] = [
   },
   {
     title: "Preferences",
-    subtitle: "Theme, motion, and haptics",
+    subtitle: "Theme and haptics",
     icon: "slider.horizontal.3",
     href: "/(app)/(tabs)/settings/preferences",
-    keywords: "preferences theme dark light motion reduced haptics accessibility",
+    keywords: "preferences theme dark light haptics accessibility",
   },
   {
     title: "Profile",
@@ -79,7 +70,7 @@ const DESTINATIONS: readonly Destination[] = [
   },
   {
     title: "Privacy",
-    subtitle: "How your data is handled",
+    subtitle: "What happens with your data",
     icon: "lock.shield.fill",
     href: "/(app)/privacy",
     keywords: "privacy data tracking apple labels",
@@ -106,10 +97,37 @@ function score(d: Destination, query: string): number {
   return 0;
 }
 
-export default function SearchScreen() {
+function DestinationRow({ title, subtitle, icon, href }: Destination) {
+  const colors = useColors();
   const router = useRouter();
-  const dfont = useDynamicFont();
+  return (
+    <Pressable
+      style={{ width: "100%", backgroundColor: colors.muted, borderRadius: 32 }}
+      onPress={() => router.push(href)}
+    >
+      <Row
+        spacing={14}
+        alignment="center"
+        style={{ width: "100%", paddingHorizontal: 16, paddingVertical: 12 }}
+      >
+        <Icon name={icon} size={20} modifiers={[frame({ minWidth: 28 })]} />
+        <Column spacing={2} modifiers={[grow]}>
+          <Text size={16} weight="medium" color={colors.foreground}>
+            {title}
+          </Text>
+          <Text size={13} color={colors.mutedForeground}>
+            {subtitle}
+          </Text>
+        </Column>
+        <Icon name="chevron.right" size={13} color={colors.mutedForeground} />
+      </Row>
+    </Pressable>
+  );
+}
+
+export default function SearchScreen() {
   const [query, setQuery] = useState("");
+  const colors = useColors();
   const { isGuest } = useAuthStatus();
 
   const destinations = isGuest
@@ -130,106 +148,38 @@ export default function SearchScreen() {
         placement="automatic"
         hideNavigationBar={false}
         placeholder="Search screens"
+        textColor={colors.foreground}
+        hintTextColor={colors.mutedForeground}
+        headerIconColor={colors.foreground}
         onChangeText={(e) => setQuery(e.nativeEvent.text)}
       />
-      <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-        <ScrollView
-          modifiers={[
-            scrollDismissesKeyboard("interactively"),
-            scrollTargetBehavior("viewAligned"),
-          ]}
-        >
-          <VStack
-            spacing={12}
-            alignment="leading"
-            modifiers={[padding({ horizontal: 24, top: 16, bottom: 40 }), ...readableWidth]}
-          >
-            {results.length === 0 ? (
-              <ContentUnavailable
-                title="No results"
-                systemImage="magnifyingglass"
-                description={`Nothing matches "${trimmed}"`}
-              />
-            ) : (
-              <VStack
-                spacing={8}
-                alignment="leading"
-                modifiers={[frame({ maxWidth: Infinity }), scrollTargetLayout()]}
-              >
-                <SectionLabel>{trimmed ? "RESULTS" : "JUMP TO"}</SectionLabel>
-                {results.map((d) => (
-                  <Button
-                    key={d.href as string}
-                    modifiers={[
-                      buttonStyle("plain"),
-                      frame({ maxWidth: Infinity }),
-                      background(Colors.muted, shapes.capsule()),
-                    ]}
-                    onPress={() => router.push(d.href)}
-                  >
-                    <HStack
-                      spacing={14}
-                      alignment="center"
-                      modifiers={[
-                        frame({ maxWidth: Infinity }),
-                        padding({ horizontal: 16, vertical: 12 }),
-                        contentShape(shapes.capsule()),
-                      ]}
-                    >
-                      <Image
-                        systemName={d.icon}
-                        color={Colors.foreground}
-                        modifiers={[
-                          dfont({ size: 20 }),
-                          frame({ minWidth: 28 }),
-                          accessibilityHidden(true),
-                        ]}
-                      />
-                      <VStack alignment="leading" spacing={2}>
-                        <Text
-                          modifiers={[
-                            dfont({ size: 16, weight: "medium" }),
-                            foregroundStyle(Colors.foreground),
-                          ]}
-                        >
-                          {d.title}
-                        </Text>
-                        <Text
-                          modifiers={[dfont({ size: 13 }), foregroundStyle(Colors.mutedForeground)]}
-                        >
-                          {d.subtitle}
-                        </Text>
-                      </VStack>
-                      <Spacer />
-                      <Image
-                        systemName="chevron.right"
-                        color={Colors.mutedForeground}
-                        modifiers={[
-                          dfont({ size: 16 }),
-                          imageScale("small"),
-                          accessibilityHidden(true),
-                        ]}
-                      />
-                    </HStack>
-                  </Button>
-                ))}
-              </VStack>
-            )}
+      <Page
+        top={16}
+        spacing={12}
+        anchored={false}
+        modifiers={[scrollTargetBehavior("viewAligned")]}
+      >
+        {results.length === 0 ? (
+          <ContentUnavailable
+            title="No results"
+            systemImage="magnifyingglass"
+            description={`Nothing matches "${trimmed}"`}
+          />
+        ) : (
+          <Column spacing={8} style={{ width: "100%" }} modifiers={[scrollTargetLayout()]}>
+            <SectionLabel>{trimmed ? "RESULTS" : "JUMP TO"}</SectionLabel>
+            {results.map((d) => (
+              <DestinationRow key={d.title} {...d} />
+            ))}
+          </Column>
+        )}
 
-            {trimmed ? null : (
-              <Text
-                modifiers={[
-                  dfont({ size: 13 }),
-                  foregroundStyle(Colors.mutedForeground),
-                  padding({ horizontal: 8, top: 4 }),
-                ]}
-              >
-                Type to find any screen.
-              </Text>
-            )}
-          </VStack>
-        </ScrollView>
-      </Host>
+        {trimmed ? null : (
+          <HelperText style={{ paddingHorizontal: 8, paddingTop: 4 }}>
+            Type to find any screen.
+          </HelperText>
+        )}
+      </Page>
     </>
   );
 }

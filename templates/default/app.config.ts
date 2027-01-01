@@ -1,26 +1,27 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
-const IS_DEV = process.env.APP_VARIANT === "development";
+import { APP_LINK_PATHS } from "./convex/constants.ts";
+
 const CONVEX_SITE_HOST =
   process.env.EXPO_PUBLIC_CONVEX_SITE_URL?.replace(/^https?:\/\//, "") ?? "example.convex.site";
 
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const APP_NAME = config.name ?? "";
-  const SCHEME = config.scheme ?? config.slug;
   const BUNDLE_ID = config.ios?.bundleIdentifier;
-  const IOS_BUNDLE_ID = IS_DEV && BUNDLE_ID ? `${BUNDLE_ID}.dev` : BUNDLE_ID;
+  const PACKAGE = config.android?.package;
 
   if (process.env.EAS_BUILD === "true") {
+    const isAndroidBuild = process.env.EAS_BUILD_PLATFORM === "android";
     const missing = [
       !process.env.EXPO_PUBLIC_CONVEX_URL && "EXPO_PUBLIC_CONVEX_URL",
       !process.env.EXPO_PUBLIC_CONVEX_SITE_URL && "EXPO_PUBLIC_CONVEX_SITE_URL",
-      !BUNDLE_ID && "ios.bundleIdentifier",
-      !config.ios?.appleTeamId && "ios.appleTeamId",
+      isAndroidBuild && !PACKAGE && "android.package",
+      !isAndroidBuild && !BUNDLE_ID && "ios.bundleIdentifier",
+      !isAndroidBuild && !config.ios?.appleTeamId && "ios.appleTeamId",
     ].filter(Boolean);
     if (missing.length > 0) {
       throw new Error(
         `Expo build is missing required config: ${missing.join(", ")}. ` +
-          "Add the Convex URLs as Expo environment variables (`npx eas-cli@latest env:set`) and set ios.bundleIdentifier and ios.appleTeamId in app.json, then rebuild. " +
+          "Add the Convex URLs as Expo environment variables (`npx eas-cli@latest env:set`) and set the ids in app.json, then rebuild. " +
           "Shipping without them crashes the app on launch.",
       );
     }
@@ -31,13 +32,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
-    name: IS_DEV ? `${APP_NAME} (Dev)` : APP_NAME,
+    name: config.name ?? "",
     slug: config.slug ?? "",
     orientation: "portrait",
     userInterfaceStyle: "automatic",
     backgroundColor: "#0A0A0A",
-    platforms: ["ios"],
-    scheme: IS_DEV ? `${SCHEME}dev` : SCHEME,
+    platforms: ["ios", "android"],
+    scheme: config.scheme ?? config.slug,
     icon: "./assets/icon.png",
     runtimeVersion: { policy: "fingerprint" },
     updates: {
@@ -47,18 +48,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     ios: {
       ...config.ios,
-      useCocoaPods: false,
       icon: "./assets/vexpo.icon",
-      bundleIdentifier: IOS_BUNDLE_ID,
       supportsTablet: true,
       usesAppleSignIn: true,
       config: { usesNonExemptEncryption: false },
-      infoPlist: {
-        LSApplicationQueriesSchemes: ["mailto"],
-      },
       associatedDomains: [
         `applinks:${CONVEX_SITE_HOST}`,
-        `webcredentials:${CONVEX_SITE_HOST}${IS_DEV ? "?mode=developer" : ""}`,
+        `webcredentials:${CONVEX_SITE_HOST}`,
       ],
       privacyManifests: {
         NSPrivacyTracking: false,
@@ -117,6 +113,24 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ],
       },
     },
+    android: {
+      ...config.android,
+      adaptiveIcon: {
+        foregroundImage: "./assets/adaptive-icon.png",
+        backgroundImage: "./assets/adaptive-icon-background.png",
+        monochromeImage: "./assets/adaptive-icon-monochrome.png",
+      },
+      predictiveBackGestureEnabled: true,
+      blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW"],
+      intentFilters: [
+        {
+          action: "VIEW",
+          autoVerify: true,
+          category: ["BROWSABLE", "DEFAULT"],
+          data: APP_LINK_PATHS.map((path) => ({ scheme: "https", host: CONVEX_SITE_HOST, path })),
+        },
+      ],
+    },
     plugins: [
       [
         "expo-router",
@@ -135,9 +149,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             image: "./assets/splash-image-dark.png",
             backgroundColor: "#0A0A0A",
           },
+          android: { exitAnimation: "system-on-android-12-13" },
         },
       ],
       ["expo-font", { fonts: ["./assets/fonts"] }],
+      ["expo-build-properties", { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, gifEnabled: false, webpEnabled: false } }],
       [
         "expo-image-picker",
         {
@@ -152,23 +168,33 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           faceIDPermission: "Allow $(PRODUCT_NAME) to use Face ID to confirm sensitive actions.",
         },
       ],
+      ["expo-secure-store", { faceIDPermission: false }],
+      ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#0A0A0A" }],
       [
         "expo-widgets",
         {
-          ...(IOS_BUNDLE_ID
+          ...(BUNDLE_ID
             ? {
-                bundleIdentifier: `${IOS_BUNDLE_ID}.ExpoWidgetsTarget`,
-                groupIdentifier: `group.${IOS_BUNDLE_ID}`,
+                bundleIdentifier: `${BUNDLE_ID}.ExpoWidgetsTarget`,
+                groupIdentifier: `group.${BUNDLE_ID}`,
               }
             : {}),
+          enableAndroid: true,
           widgets: [
             {
               name: "StatusWidget",
-              displayName: APP_NAME,
-              description: "Your account at a glance.",
+              displayName: config.name,
+              description: "Shows who's signed in.",
               ios: {
                 supportedFamilies: ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"],
                 initialLayout: "src/widgets/status-widget.tsx",
+              },
+              android: {
+                minWidth: 180,
+                minHeight: 60,
+                targetCellWidth: 3,
+                targetCellHeight: 1,
+                initialLayout: "src/widgets/status-widget.android.tsx",
               },
             },
           ],
@@ -177,8 +203,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         "expo-dev-client",
         {
-          launchMode: "most-recent",
-          addGeneratedScheme: IS_DEV,
           skipOnboarding: true,
           showMenuAtLaunch: false,
           toolsButton: false,

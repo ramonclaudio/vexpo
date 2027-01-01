@@ -5,7 +5,7 @@ on:
   observe:
     new_error:
       environments: [production]
-      platforms: [ios]
+      platforms: [ios, android]
       if: ${{ observe.event.severity == 'fatal' }}
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
         role: runner
     steps:
       - name: Print the occurrences
-        run: npx --yes eas-cli@latest observe:errors --fingerprint "${{ observe.event.fingerprint.value }}" --project-id "${{ observe.event.appId }}" --platform ios --environment production --non-interactive
+        run: npx --yes eas-cli@latest observe:errors --fingerprint "${{ observe.event.fingerprint.value }}" --project-id "${{ observe.event.appId }}" --platform "${{ observe.event.platform }}" --environment production --non-interactive
 
   review:
     name: Review the error

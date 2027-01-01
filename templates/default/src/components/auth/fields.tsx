@@ -1,23 +1,16 @@
 import { useEffect, useRef, type ComponentProps, type Ref } from "react";
-import { useNativeState } from "@expo/ui/swift-ui";
-import {
-  accessibilityHint,
-  accessibilityLabel,
-  autocorrectionDisabled,
-  disabled as disabledModifier,
-  foregroundStyle,
-  keyboardType,
-  submitLabel,
-  textContentType,
-  textInputAutocapitalization,
-} from "@expo/ui/swift-ui/modifiers";
+import { useNativeState } from "@expo/ui";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { PasswordField, type PasswordFieldRef } from "@/components/auth/password-field";
+import {
+  PasswordField,
+  withoutStrongPassword,
+  type TextInputRef,
+} from "@/components/auth/password-field";
 import { CapsuleTextField, type TextFieldState } from "@/components/ui/capsule-text-field";
 import { HelperText } from "@/components/ui/helper-text";
 import { LabeledField } from "@/components/ui/labeled-field";
-import { Colors } from "@/constants/theme";
+import { useColors } from "@/hooks/use-theme";
 import { PASSWORD_MIN_LENGTH } from "@/convex/constants";
 import { maskUsername } from "@/lib/masks";
 
@@ -25,74 +18,59 @@ type FieldProps = ComponentProps<typeof CapsuleTextField>;
 
 export function EmailField({
   hint = "Enter the email address for your account",
-  contentType = "username",
-  submit = "next",
   disabled,
-  modifiers,
   ...props
-}: FieldProps & {
-  hint?: string;
-  contentType?: "username" | "emailAddress";
-  submit?: Parameters<typeof submitLabel>[0];
-  disabled: boolean;
-}) {
+}: FieldProps & { disabled: boolean }) {
   return (
     <CapsuleTextField
       placeholder="you@example.com"
+      keyboardType="email-address"
+      autoCorrect={false}
+      autoCapitalize="none"
+      autoComplete="username"
+      returnKeyType="next"
+      editable={!disabled}
+      accessibilityLabel="Email address"
+      hint={hint}
       {...props}
-      modifiers={[
-        keyboardType("email-address"),
-        autocorrectionDisabled(),
-        textInputAutocapitalization("never"),
-        textContentType(contentType),
-        ...(modifiers ?? []),
-        disabledModifier(disabled),
-        submitLabel(submit),
-        accessibilityLabel("Email address"),
-        accessibilityHint(hint),
-      ]}
     />
   );
 }
 
 export function UsernameField({
-  text,
+  value,
   onChange,
-  hint,
   disabled,
   ...props
-}: Pick<FieldProps, "ref" | "onSubmit"> & {
-  text: TextFieldState;
+}: Pick<FieldProps, "ref" | "hint" | "onSubmitEditing"> & {
+  value: TextFieldState;
   onChange: (username: string) => void;
-  hint: string;
   disabled: boolean;
 }) {
   return (
     <CapsuleTextField
       {...props}
-      text={text}
+      value={value}
       placeholder="johndoe"
-      onTextChange={(raw) => {
+      onChangeText={(raw) => {
         "worklet";
         const next = maskUsername(raw);
-        text.set(next);
+        value.set(next);
         scheduleOnRN(onChange, next);
       }}
-      modifiers={[
-        keyboardType("ascii-capable"),
-        autocorrectionDisabled(),
-        textInputAutocapitalization("never"),
-        textContentType("username"),
-        disabledModifier(disabled),
-        submitLabel("next"),
-        accessibilityLabel("Username"),
-        accessibilityHint(hint),
-      ]}
+      keyboardType="ascii-capable"
+      autoCorrect={false}
+      autoCapitalize="none"
+      autoComplete="username"
+      returnKeyType="next"
+      editable={!disabled}
+      accessibilityLabel="Username"
     />
   );
 }
 
 export function AccountField({ email }: { email: string }) {
+  const colors = useColors();
   const text = useNativeState(email);
   useEffect(() => {
     text.set(email);
@@ -100,13 +78,11 @@ export function AccountField({ email }: { email: string }) {
   return (
     <LabeledField label="Account">
       <CapsuleTextField
-        text={text}
-        modifiers={[
-          foregroundStyle(Colors.mutedForeground),
-          textContentType("username"),
-          disabledModifier(true),
-          accessibilityLabel("Account email"),
-        ]}
+        value={text}
+        autoComplete="username"
+        editable={false}
+        accessibilityLabel="Account email"
+        color={colors.mutedForeground}
       />
     </LabeledField>
   );
@@ -120,38 +96,38 @@ export function NewPasswordFields({
   onSubmit,
   disabled,
 }: {
-  ref: Ref<PasswordFieldRef>;
+  ref: Ref<TextInputRef>;
   confirmLabel: string;
   onChange: (password: string) => void;
   onConfirmChange: (password: string) => void;
   onSubmit: () => void;
   disabled: boolean;
 }) {
-  const confirmRef = useRef<PasswordFieldRef>(null);
+  const confirmRef = useRef<TextInputRef>(null);
   return (
     <>
       <LabeledField label="New password">
         <PasswordField
           ref={ref}
-          onTextChange={onChange}
-          onSubmit={() => confirmRef.current?.focus()}
-          contentType="newPassword"
+          onChangeText={onChange}
+          onSubmitEditing={() => confirmRef.current?.focus()}
+          autoComplete={withoutStrongPassword("new-password")}
           disabled={disabled}
-          submitLabelType="next"
+          returnKeyType="next"
           accessibilityLabel="New password"
-          accessibilityHint={`Choose a new password with at least ${PASSWORD_MIN_LENGTH} characters`}
+          hint={`Choose a new password with at least ${PASSWORD_MIN_LENGTH} characters`}
         />
         <HelperText>{`At least ${PASSWORD_MIN_LENGTH} characters.`}</HelperText>
       </LabeledField>
       <LabeledField label={confirmLabel}>
         <PasswordField
           ref={confirmRef}
-          onTextChange={onConfirmChange}
-          onSubmit={onSubmit}
-          contentType="newPassword"
+          onChangeText={onConfirmChange}
+          onSubmitEditing={onSubmit}
+          autoComplete={withoutStrongPassword("new-password")}
           disabled={disabled}
           accessibilityLabel="Confirm new password"
-          accessibilityHint="Re-enter the new password to confirm"
+          hint="Re-enter the new password to confirm"
         />
       </LabeledField>
     </>

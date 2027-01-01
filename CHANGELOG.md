@@ -4,45 +4,78 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-29
+## [0.10.0] - 2027-01-01
 
-The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It also runs on iPad now and has the new vexpo logo. The native code changed, so you need a new build.
+The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It runs on Android and iPad now too, and it has the new vexpo logo. The native code changed, so you need a new build.
 
 ### Updating from 0.8.2
 
-1. Copy the `patches` folder and the `postinstall` script from `package.json`. Set the packages you have to the versions in the template's `package.json`, add `patch-package`, then run `npm install`.
-2. Bring over `convex/auth.ts`, the `src` folder, `tsconfig.json`, `scripts/drive/sign-in.yaml` and `.eas/workflows/deploy.yml`, keeping your own changes.
-3. Bring over `app.config.ts` the same way, then run `npm run prebuild -- --clean` so the `ios` folder gets made again without CocoaPods. If you don't want your app on iPad, leave out `supportsTablet`.
-4. If you added your own `Stack.Protected` screens, give them a `redirectTo`. Without one, opening a screen the person can't see yet does nothing on SDK 59.
-5. Check Expo's [SDK 59 post](https://expo.dev/changelog/sdk-59-beta) for breaking changes in anything else you added yourself.
-6. Deploy Convex, then ship a new build before you publish updates.
+1. Copy the `patches` folder, and the `scripts`, `dependencies`, `devDependencies` and `expo` sections from the template's `package.json`. Run `npm install`, then add any packages of your own back with `npx expo install`, so you get the versions for SDK 59.
+2. Take `.dev` off the bundle ID on your dev backend with `npx convex env set APP_BUNDLE_ID com.yourcompany.myapp`, and delete the old **(Dev)** app from your phone and simulator. If you set up Sign in with Apple there, run `scripts/rotate-apple-secret.mjs` again too.
+3. Bring over the `convex`, `src`, `tests`, `scripts`, `.maestro` and `.eas/workflows` folders, `tsconfig.json`, `eas.json`, `eslint.config.js`, the `assets/tab-icons` folder and `assets/notification-icon.png`, keeping your own changes.
+4. Bring over `app.config.ts`, `metro.config.js` and `react-native.config.js` the same way, and add `"useCocoaPods": false` to `ios` in `app.json`. Then run `npx expo prebuild --clean` so the `ios` folder gets made again without CocoaPods. If you don't want your app on iPad, leave out `supportsTablet`. If you don't want it on Android, leave `android` out of `platforms`. If you do, copy the three `adaptive-icon` files from `assets` and add your `android.package` to `app.json`, and add `/android/`, `*.jks` and `*.keystore` to `.gitignore`.
+5. If you added your own `Stack.Protected` screens, give them a `redirectTo`. Without one, opening a screen the person can't see yet does nothing on SDK 59.
+6. Check Expo's [SDK 59 post](https://expo.dev/changelog/sdk-59-beta) for breaking changes in anything else you added yourself.
+7. Deploy Convex, then ship a new build before you publish updates.
 
 ### Added
 
+- The app runs on Android. The screens come from the same code as the iPhone ones, and they're Jetpack Compose there instead of SwiftUI. It has its own icon, the widget, links, passkeys and tests, and `npm run android` starts it. Sign in with Apple only shows on iPhone and iPad, and the widget is always dark on Android.
+- `deploy.yml` can send the app to Google Play too. It leaves Android alone until you add it to `submit.production` in `eas.json`, and the README has the steps. `pr-update.yml`, `development-builds.yml` and `observe-new-error.yml` cover Android now too.
+- Android release builds leave out resources the app doesn't use, and React Native's own GIF and WebP support, because every picture goes through `expo-image`. If you show those with the `Image` from `react-native`, set `gifEnabled` and `webpEnabled` to `true` in `app.config.ts`.
 - The app runs on iPad, upright or sideways. The tabs move to the top or into a sidebar, the content stays at a comfortable width, and Sessions calls the device an iPad. You'll need iPad screenshots for the App Store.
+- There's a `website` folder with a support page, a privacy policy and a page for deleting your account, and Expo Hosting puts them online with one command. The stores ask for all three. The Privacy screen links to your policy once you add `support.privacyUrl` to `app.json`, and `workflows/website.yml` updates the pages when you push.
+- Push notifications, with an alert when your account signs in on another device. It's off until you add your Apple and Firebase keys and set `PUSH_NOTIFICATIONS` on your backend, and then each person turns it on in Preferences. The README has the steps.
+- `npx convex run admin:deleteAccount` deletes an account by its email, for when someone writes to you because they can't get into the app. It works like the button in Settings, so they still get 30 days to change their mind.
 - Tapping the widget as a guest opens sign-up.
 - The README has a walkthrough for building your first feature, with a table, server code and a screen. It also says what Expo, Convex, Better Auth, Resend and Expo Services each do, and what to swap out to make the app yours.
-- Expo Observe reports it when the app freezes, and a photo that fails to upload says which step went wrong. It doesn't report update checks that couldn't reach the server.
+- Expo Observe reports it when the app freezes, and a photo that fails to upload says which step went wrong. It doesn't report update checks that couldn't reach the server. It also tells you how long Profile, Sessions and Passkeys take to be ready, so you can see which screen is slow.
+- `eas.json` uploads what Observe needs to show readable names for Android crashes, the same as it does for iPhone. That needs EAS CLI 28.3.0 or newer.
 
 ### Changed
 
-- The template moved to Expo SDK 59, React Native 0.89, Reanimated 4.8 and Gesture Handler 3.5. It still needs Xcode 26.4 or newer.
-- iOS builds with Swift Package Manager instead of CocoaPods, the same as new Expo apps on SDK 59. If you need CocoaPods, set `useCocoaPods` to `true` in `app.config.ts`.
+- **Breaking:** the template moved to Expo SDK 59 and React Native 0.89. It still needs Xcode 26.4 or newer.
+- **Breaking:** your app has one name and one ID now, and `npm start`, `npm run ios` and `npm run android` are Expo's normal commands. There used to be a separate dev version with `.dev` at the end of its ID, so running `npx expo` yourself gave you a different app. The one you run from your Mac now replaces the store version on your phone, and the README links to Expo's guide if you want to keep both. `npm run prebuild` is `npx expo prebuild` now.
+- **Breaking:** Reanimated, Gesture Handler, `expo-blur` and `zod` are gone, because nothing in the template needs them anymore. The JavaScript is about a third smaller on iPhone than it was in 0.8.2. Reanimated is still in `devDependencies`, but it isn't in your app. One of Expo Router's packages asks for it, and without that line npm picks a version that doesn't fit SDK 59 and `npm install` stops working. If you use one of them in your own code, add it with `npx expo install` and it works like before. For Gesture Handler, wrap your app in `GestureHandlerRootView` again too.
+- **Breaking:** `getEnabledProviders` returns `passkeys` as `{ ios, android }` instead of `true` or `false`, because each one needs its own settings. If you use it in your own code, check the one you need. It has `push` now too.
+- **Breaking:** Help shows the email button once, and `support.issuesUrl` in `app.json` is the only link it uses. If you only filled in `githubUrl`, move it to `issuesUrl`.
+- The screens use Expo UI's universal components, which are the ones that work on both iPhone and Android. They look the same as before on iPhone, except Home has a slightly wider side margin so it lines up with the other screens. Anything that still needs different code on each one is in `src/components/ui`, with the Android version in a file that ends in `.android.tsx`.
+- The offline and update banners are made with Expo UI now, with Liquid Glass on iPhone and iPad and a Material surface on Android, and so is the back button on Android in the intro and on the screens where you type a code.
+- The rules for the sign-in and profile forms moved from `src/lib/schemas.ts` to `src/lib/validation.ts`. They check the same things and show the same messages, without `zod`.
+- The tabs on Android use the images in `assets/tab-icons`. If you added your own tab, add a picture for it there too.
+- When you copy your two-factor setup key or backup codes, they're gone from the iPhone's clipboard after 5 minutes, and Android hides them in its preview.
+- The Privacy screen says that Share Diagnostics covers how you use the app too, because Observe sends which screens you open.
+- `fingerprint.config.js` uses Expo's own defaults instead of a copy of them, so you don't have to compare it when you move to a new SDK. It gives the same result, so this one doesn't change your runtime version.
+- The download banner is easier to read on iPhone. Its text used to look faded because it was a disabled button.
+- iOS builds with Swift Package Manager instead of CocoaPods, the same as new Expo apps on SDK 59. If you need CocoaPods, set `useCocoaPods` to `true` in `app.json`.
 - `expo-widgets` is pinned to 59.0.6 with a patch, because the widget doesn't build without CocoaPods yet. It needs compiled files that `@expo/ui` 59.0.6 doesn't come with, so the patch builds `@expo/ui` from source instead.
-- `expo-observe` is pinned to 59.0.5 with a patch, because that version doesn't compile with Xcode 27.3. The patch is the fix from [expo#56102](https://github.com/expo/expo/pull/56102), and it goes away once a version with the fix is out.
+- `expo-observe` is pinned to 59.0.5 with a patch that fixes two things. That version doesn't compile with Xcode 27.3, and the fix for that is from [expo#56102](https://github.com/expo/expo/pull/56102). It also crashes the app when it opens on Android before you've connected it to Expo, and that pull request doesn't fix it, so keep the patch until both are fixed. The Android fix is also why `package.json` builds that package from source on Android.
+- The template doesn't come with its own `AGENTS.md` and `.claude/settings.json` anymore. Expo adds its own when you create an app, so you get the ones they keep up to date.
 - `convex/auth.ts` gets the user's type from `schema.doc()`. `doc` from `convex-helpers` is deprecated.
 - The screens that hide your details in the app switcher use React Native's new `useAppState` hook.
 - The icon, the splash screen and the logo in the app are the new vexpo ones.
+- When something is wrong on sign-up, the error shows right above the button. It used to be above the first field, so on a small phone it could end up off the screen.
 - The intro has two more screens, one for Convex and one for accounts and email.
+- Preferences doesn't have its own Reduce Motion setting anymore, because the phone already has one and the app follows it.
+- `expo-asset` and `expo-status-bar` aren't in `package.json` anymore, because the template doesn't use them itself. If your own code does, keep them.
 - The developer menu and its floating button don't show up on their own anymore. Shake your phone or press Cmd+D in the simulator to open the menu.
 - If the same build is already running, the deploy and development build workflows wait for it instead of starting another one.
 - The privacy manifest in `app.config.ts` lists the reasons from the template's packages too, because Apple doesn't always read the ones inside packages.
 
 ### Fixed
 
+- If you're signed in and open the app without a connection, it waits on the loading screen and opens once you're back online. It used to show the sign-in screen, like you had been signed out.
+- After a link opens the app, reloading it or restarting for an update keeps you on the screen you're on. It used to open that link again.
+- Apple's Use Strong Password sheet no longer comes up when you sign up, change your password or reset it. On Change password it came up after the first letter, jumped to the next box and lost what you were typing. iOS still offers to save your password when you sign in.
 - If you roll back an update, the app notices when someone comes back to it and starts on the original version next time. It used to take one more restart.
+- The sign-in Maestro test passes on a new app. It used to look for "Forgot password?", which only shows up after you set up email, so `pr-preview.yml` doesn't run the forgot password test until you add it.
 - The `PRELOAD` error in the development log after the intro is gone.
+- The button in emails that opens the app shows a short page when you use it on a computer or on a phone without the app. It used to be a 404.
+- The tabs stay on screen when you unfold an iPhone Duo. Native tabs lose them when a tab has a page that scrolls, so there's a small workaround in the tabs layout until that's fixed.
+- Observe counts the app as ready once your profile has loaded. It used to stop counting after 2 seconds, so a slow start looked fine.
 - Home uses your name right after you sign in from a guest account. It kept saying "Hey, there" until the app restarted.
+- If you create an account while you're using the app as a guest, you stay signed in. On some connections it could sign you out right after.
+- `node-forge` isn't installed anymore. The version that came with 0.8.2 has a security alert.
 
 ## [0.8.2] - 2026-12-28
 
@@ -824,8 +857,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.9.0...HEAD
-[0.9.0]: https://github.com/ramonclaudio/vexpo/compare/v0.8.2...v0.9.0
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/ramonclaudio/vexpo/compare/v0.8.2...v0.10.0
 [0.8.2]: https://github.com/ramonclaudio/vexpo/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...v0.8.0

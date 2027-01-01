@@ -5,7 +5,7 @@ export const isPad = Platform.OS === "ios" && Platform.isPad;
 export const ContentWidth = 680;
 
 export const TouchTarget = {
-  min: 44,
+  min: process.env.EXPO_OS === "android" ? 48 : 44,
 } as const;
 
 export const ButtonTokens = {

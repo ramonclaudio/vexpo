@@ -5,6 +5,7 @@ import {
   APP_LINK_PATHS,
   OTP_EXPIRY_MINUTES,
   PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
   UNVERIFIED_ACCOUNT_TTL_MS,
   UNVERIFIED_CLAIM_HOLD_MS,
   USERNAME_MAX_LENGTH,
@@ -19,7 +20,7 @@ import { resolveDeepLink } from "@/lib/deep-link";
 import { maskOtp, maskUsername } from "@/lib/masks";
 import { otpErrorInfo } from "@/lib/otp-errors";
 import { recordOtpRequest, wasOtpRequested } from "@/lib/otp-requests";
-import { signUpSchema } from "@/lib/schemas";
+import { parseSignUp } from "@/lib/validation";
 import { clearStorage, createStorage, isBoolean } from "@/lib/storage";
 
 const links = vi.hoisted(() => ({
@@ -71,20 +72,23 @@ beforeEach(() => {
 afterEach(() => void vi.useRealTimers());
 
 test("app gate: every input lands on one screen, and nothing hides a pending deletion", () => {
-  for (const isAuthenticated of [true, false])
-    for (const seen of [true, false])
-      for (const me of [undefined, null, {}, { deletedAt: 1 }]) {
-        const want = !isAuthenticated
-          ? "signed-out"
-          : me === undefined
-            ? "loading"
-            : me && "deletedAt" in me
-              ? "restore"
-              : seen
-                ? "app"
-                : "welcome";
-        expect(resolveAppGate({ isAuthenticated, me, seen })).toBe(want);
-      }
+  for (const isPending of [true, false])
+    for (const isAuthenticated of [true, false])
+      for (const seen of [true, false])
+        for (const me of [undefined, null, {}, { deletedAt: 1 }]) {
+          const want = !isAuthenticated
+            ? isPending
+              ? "loading"
+              : "signed-out"
+            : me === undefined
+              ? "loading"
+              : me && "deletedAt" in me
+                ? "restore"
+                : seen
+                  ? "app"
+                  : "welcome";
+          expect(resolveAppGate({ isPending, isAuthenticated, me, seen })).toBe(want);
+        }
 });
 
 test("storage: the cache always equals the database", async () => {
@@ -171,16 +175,25 @@ describe("codes", () => {
   });
 });
 
+const signUp = {
+  name: "Ada",
+  username: "",
+  email: "ada@example.com",
+  password: "x".repeat(PASSWORD_MIN_LENGTH),
+};
+
 test("usernames: typed text becomes something the server accepts, or fails the form first", async () => {
   await fc.assert(
     fc.property(text, (typed) => {
       const masked = maskUsername(typed);
       expect(maskUsername(masked)).toBe(masked);
       expect(masked.length).toBeLessThanOrEqual(USERNAME_MAX_LENGTH);
-      const form = signUpSchema.shape.username.safeParse(typed);
-      if (form.success && form.data)
-        expect(isValidUsernameFormat(form.data) && !isReservedUsername(form.data)).toBe(true);
-      const direct = signUpSchema.shape.username.safeParse(masked);
+      const form = parseSignUp({ ...signUp, username: typed });
+      if (form.success && form.data.username)
+        expect(
+          isValidUsernameFormat(form.data.username) && !isReservedUsername(form.data.username),
+        ).toBe(true);
+      const direct = parseSignUp({ ...signUp, username: masked });
       if (masked)
         expect(direct.success).toBe(isValidUsernameFormat(masked) && !isReservedUsername(masked));
     }),
@@ -191,7 +204,7 @@ test("usernames: typed text becomes something the server accepts, or fails the f
 test("passwords: the form and the server agree at every length", () => {
   for (let length = 0; length <= PASSWORD_MAX_LENGTH + 5; length++) {
     const password = "x".repeat(length);
-    expect(signUpSchema.shape.password.safeParse(password).success, `${length} characters`).toBe(
+    expect(parseSignUp({ ...signUp, password }).success, `${length} characters`).toBe(
       isAcceptablePassword(password),
     );
   }
@@ -213,7 +226,7 @@ test("deep links: every published path opens from every kind of link, with its v
   await fc.assert(
     fc.property(
       fc.constantFrom(...APP_LINK_PATHS),
-      fc.constantFrom("https://x.convex.site", "vexpo:/", "vexpodev:/", ""),
+      fc.constantFrom("https://x.convex.site", "vexpo:/", ""),
       email,
       fc.stringMatching(/^[0-9]{6}$/),
       (path, base, address, otp) => {
@@ -297,7 +310,14 @@ test("Search lists every screen people can open", async () => {
     import: "default",
   });
   const search = await files["../src/app/(app)/(tabs)/(search)/index.tsx"]!();
-  const unlisted = ["(tabs)/(search)", "welcome", "restore-account", "profile/change-password", "profile/two-factor", "profile/passkeys"];
+  const unlisted = [
+    "(tabs)/(search)",
+    "welcome",
+    "restore-account",
+    "profile/change-password",
+    "profile/two-factor",
+    "profile/passkeys",
+  ];
   const missing = Object.keys(files)
     .filter((f) => f.startsWith("../src/app/(app)/") && !/_layout|\/auth\//.test(f))
     .map((f) => f.slice("../src/app/(app)/".length).replace(/(\/index)?\.tsx$/, ""))

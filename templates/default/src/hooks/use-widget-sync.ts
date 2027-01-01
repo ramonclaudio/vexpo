@@ -8,7 +8,9 @@ import { api } from "@/convex/_generated/api";
 import StatusWidget from "@/widgets/status-widget";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 
-const SIGNED_OUT = { headline: "Signed out", detail: "Tap to sign in" };
+const openApp = process.env.EXPO_OS === "android" ? { url: createURL("/") } : {};
+
+const SIGNED_OUT = { headline: "Signed out", detail: "Tap to sign in", ...openApp };
 
 let savedAvatarUrl: string | null = null;
 let downloadCount = 0;
@@ -64,7 +66,7 @@ export function useWidgetSync(): void {
     }
     if (!meLoaded) return;
     const base = hasAccount
-      ? { headline: name || "Signed in", detail: "Tap to open" }
+      ? { headline: name || "Signed in", detail: "Tap to open", ...openApp }
       : { headline: "Browsing as guest", detail: "Tap to sign up", url: createURL("sign-up") };
     if (!avatarUrl) {
       deleteAvatar();

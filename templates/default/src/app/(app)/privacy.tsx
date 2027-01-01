@@ -1,18 +1,19 @@
 import { useState } from "react";
-import { openSettings } from "expo-linking";
-import { Host, ScrollView, VStack } from "@expo/ui/swift-ui";
-import { frame, padding } from "@expo/ui/swift-ui/modifiers";
+import Constants from "expo-constants";
+import { openSettings, openURL } from "expo-linking";
+import { Column } from "@expo/ui";
 
 import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
 import { CapsuleToggleRow } from "@/components/ui/capsule-toggle-row";
 import { HelperText } from "@/components/ui/helper-text";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { ErrorText, SuccessText } from "@/components/ui/status-text";
-import { readableWidth } from "@/components/ui/page";
-import { Colors } from "@/constants/theme";
+import { Page } from "@/components/ui/page";
 import { setShareDiagnostics, useShareDiagnostics } from "@/lib/diagnostics";
 import { fail, succeed } from "@/lib/form-result";
 import { haptics } from "@/lib/haptics";
+
+const { privacyUrl } = (Constants.expoConfig?.extra?.support ?? {}) as { privacyUrl?: string };
 
 export default function PrivacyScreen() {
   const { isGuest } = useAuthStatus();
@@ -20,6 +21,16 @@ export default function PrivacyScreen() {
   const [consentError, setConsentError] = useState<string | null>(null);
   const [restartNeeded, setRestartNeeded] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [policyError, setPolicyError] = useState<string | null>(null);
+
+  const handleOpenPolicy = async (url: string) => {
+    setPolicyError(null);
+    try {
+      await openURL(url);
+    } catch {
+      setPolicyError(fail("Couldn't open the privacy policy. Please try again.").error);
+    }
+  };
 
   const handleOpenSettings = async () => {
     setSettingsError(null);
@@ -46,46 +57,48 @@ export default function PrivacyScreen() {
   };
 
   return (
-    <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-      <ScrollView>
-        <VStack
-          spacing={12}
-          alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 }), ...readableWidth]}
-        >
-          <CapsuleRowButton
-            label="Camera & Photos"
-            hint="Opens this app's page in the Settings app"
-            inputLabels={["camera and photos", "camera"]}
-            systemImage="camera.fill"
-            onPress={handleOpenSettings}
-          />
-          {settingsError ? <ErrorText>{settingsError}</ErrorText> : null}
+    <Page top={24} spacing={12} anchored={false}>
+      {privacyUrl ? (
+        <CapsuleRowButton
+          label="Privacy Policy"
+          hint="Opens the policy in your browser"
+          systemImage="doc.text.fill"
+          onPress={() => handleOpenPolicy(privacyUrl)}
+        />
+      ) : null}
+      {policyError ? <ErrorText>{policyError}</ErrorText> : null}
 
-          <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
-            <CapsuleToggleRow
-              systemImage="stethoscope"
-              label="Share Diagnostics"
-              value={shareDiagnostics}
-              onChange={changeDiagnostics}
-            />
-            <HelperText modifiers={[padding({ horizontal: 8 })]}>
-              Sends crash reports, performance data and feedback to the developer so problems get
-              fixed.
-            </HelperText>
-            {restartNeeded ? (
-              <SuccessText>Sharing resumes the next time you open the app.</SuccessText>
-            ) : null}
-            {consentError ? <ErrorText>{consentError}</ErrorText> : null}
-          </VStack>
+      <CapsuleRowButton
+        label="Camera & Photos"
+        hint="Opens this app's page in the Settings app"
+        inputLabels={["camera and photos", "camera"]}
+        systemImage="camera.fill"
+        onPress={handleOpenSettings}
+      />
+      {settingsError ? <ErrorText>{settingsError}</ErrorText> : null}
 
-          <HelperText modifiers={[padding({ horizontal: 8, top: 4 })]}>
-            {isGuest
-              ? "You can discard your guest data at any time from Settings."
-              : "You can delete your account at any time from Settings."}
-          </HelperText>
-        </VStack>
-      </ScrollView>
-    </Host>
+      <Column spacing={8} style={{ width: "100%" }}>
+        <CapsuleToggleRow
+          systemImage="stethoscope"
+          label="Share Diagnostics"
+          value={shareDiagnostics}
+          onChange={changeDiagnostics}
+        />
+        <HelperText style={{ paddingHorizontal: 8 }}>
+          Sends crash reports, performance data, how you use the app and your feedback to the
+          developer so problems get fixed.
+        </HelperText>
+        {restartNeeded ? (
+          <SuccessText>Sharing resumes the next time you open the app.</SuccessText>
+        ) : null}
+        {consentError ? <ErrorText>{consentError}</ErrorText> : null}
+      </Column>
+
+      <HelperText style={{ paddingHorizontal: 8, paddingTop: 4 }}>
+        {isGuest
+          ? "You can discard your guest data at any time from Settings."
+          : "You can delete your account at any time from Settings."}
+      </HelperText>
+    </Page>
   );
 }

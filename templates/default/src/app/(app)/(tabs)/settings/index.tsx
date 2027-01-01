@@ -5,47 +5,26 @@ import { useDeleteAccount } from "@/hooks/use-delete-account";
 import { useSignOutMutation } from "@/hooks/use-sign-out-mutation";
 import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
-import {
-  Host,
-  ScrollView,
-  Button,
-  Text,
-  HStack,
-  VStack,
-  Spacer,
-  Image,
-  Alert,
-} from "@expo/ui/swift-ui";
-import {
-  background,
-  buttonStyle,
-  contentShape,
-  foregroundStyle,
-  frame,
-  imageScale,
-  padding,
-  accessibilityHidden,
-  accessibilityHint,
-  lineLimit,
-  privacySensitive,
-  truncationMode,
-  textSelection,
-  scrollDismissesKeyboard,
-  shapes,
-} from "@expo/ui/swift-ui/modifiers";
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { Column, Row } from "@expo/ui";
+import { privacySensitive, textSelection, truncationMode } from "@expo/ui/swift-ui/modifiers";
 
 import { api } from "@/convex/_generated/api";
 import { ACCOUNT_DELETION_GRACE_MS, GUEST_NAME } from "@/convex/constants";
 import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
+import { ConfirmAlert } from "@/components/ui/dialogs";
+import { HelperText } from "@/components/ui/helper-text";
+import { Icon } from "@/components/ui/icon";
 import { Avatar } from "@/components/ui/remote-avatar";
 import { SectionLabel } from "@/components/ui/section-label";
 import { ErrorText } from "@/components/ui/status-text";
-import { readableWidth } from "@/components/ui/page";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { useAuthStatus } from "@/hooks/use-auth-status";
-import { Colors } from "@/constants/theme";
+import { Page } from "@/components/ui/page";
+import { Pressable } from "@/components/ui/pressable";
+import { useColors } from "@/hooks/use-theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { haptics } from "@/lib/haptics";
+import { grow } from "@/lib/modifiers";
 
 const HEADER_AVATAR_SIZE = 56;
 const GRACE_DAYS = Math.round(ACCOUNT_DELETION_GRACE_MS / (24 * 60 * 60 * 1000));
@@ -79,8 +58,8 @@ function guestSubtitle(name: string | undefined, hasPhoto: boolean): string {
 }
 
 export default function SettingsScreen() {
+  const colors = useColors();
   const router = useRouter();
-  const dfont = useDynamicFont();
   const scenePrivacy = useScenePrivacy();
   const me = useQuery(api.users.getMe);
   const { isGuest } = useAuthStatus();
@@ -104,195 +83,133 @@ export default function SettingsScreen() {
   }, []);
 
   return (
-    <Host
-      seedColor={Colors.primary}
-      style={{ flex: 1, backgroundColor: Colors.background }}
-      modifiers={scenePrivacy}
-    >
-      <ScrollView modifiers={[scrollDismissesKeyboard("interactively")]}>
-        <VStack
-          spacing={12}
-          alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 }), ...readableWidth]}
+    <Page top={24} headerless spacing={12} anchored={false} modifiers={scenePrivacy}>
+      <Pressable
+        minHeight={80}
+        hint="Opens your profile"
+        style={{ width: "100%", backgroundColor: colors.muted, borderRadius: 40 }}
+        onPress={() => router.push("/profile")}
+      >
+        <Row
+          spacing={16}
+          alignment="center"
+          style={{ width: "100%", paddingLeft: 8, paddingRight: 16, paddingVertical: 8 }}
         >
-          <Button
-            modifiers={[
-              buttonStyle("plain"),
-              frame({ maxWidth: Infinity }),
-              background(Colors.muted, shapes.capsule()),
-              accessibilityHint("Opens your profile"),
-            ]}
-            onPress={() => router.push("/profile")}
-          >
-            <HStack
-              spacing={16}
-              alignment="center"
-              modifiers={[
-                frame({ maxWidth: Infinity, minHeight: 80 }),
-                padding({ leading: 8, trailing: 16 }),
-                contentShape(shapes.capsule()),
-              ]}
-            >
-              <Avatar url={me?.avatarUrl ?? null} size={HEADER_AVATAR_SIZE} />
-              <VStack alignment="leading" spacing={2}>
-                <Text
-                  modifiers={[
-                    dfont({ size: 17, weight: "semibold" }),
-                    foregroundStyle(Colors.foreground),
-                    lineLimit(2),
-                    truncationMode("tail"),
-                  ]}
-                >
-                  {me?.name ?? "Loading..."}
-                </Text>
-                {isGuest ? (
-                  <Text
-                    modifiers={[
-                      dfont({ size: 14 }),
-                      foregroundStyle(Colors.mutedForeground),
-                      lineLimit(2),
-                    ]}
-                  >
-                    {guestSubtitle(me?.name, me?.hasUploadedAvatar === true)}
-                  </Text>
-                ) : me?.email ? (
-                  <Text
-                    modifiers={[
-                      dfont({ size: 14 }),
-                      foregroundStyle(Colors.mutedForeground),
-                      lineLimit(1),
-                      truncationMode("middle"),
-                      textSelection(true),
-                      privacySensitive(),
-                    ]}
-                  >
-                    {me.email}
-                  </Text>
-                ) : null}
-              </VStack>
-              <Spacer />
-              <Image
-                systemName="chevron.right"
-                color={Colors.mutedForeground}
-                modifiers={[dfont({ size: 17 }), imageScale("small"), accessibilityHidden(true)]}
-              />
-            </HStack>
-          </Button>
-
-          <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
-            <SectionLabel>ACCOUNT</SectionLabel>
+          <Avatar url={me?.avatarUrl ?? null} size={HEADER_AVATAR_SIZE} />
+          <Column spacing={2} modifiers={[grow]}>
+            <TruncatedText size={17} weight="semibold" color={colors.foreground} lines={2}>
+              {me?.name ?? "Loading..."}
+            </TruncatedText>
             {isGuest ? (
-              <CapsuleRowButton
-                label="Create an account"
-                inputLabels={["Create an account", "Sign up"]}
-                systemImage="person.crop.circle.badge.plus"
-                onPress={() => router.push("/auth/sign-up")}
-              />
-            ) : (
-              <CapsuleRowButton
-                label="Sessions"
-                systemImage="list.bullet.rectangle.portrait"
-                onPress={() => router.push("/sessions")}
-              />
-            )}
-            <CapsuleRowButton
-              label="Preferences"
-              systemImage="slider.horizontal.3"
-              onPress={() => router.push("/settings/preferences")}
-            />
-          </VStack>
-
-          <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
-            <SectionLabel>SUPPORT</SectionLabel>
-            <CapsuleRowButton
-              label="Help & Feedback"
-              inputLabels={["Help and Feedback", "Help", "Feedback"]}
-              systemImage="questionmark.bubble.fill"
-              onPress={() => router.push("/help")}
-            />
-            <CapsuleRowButton
-              label="Privacy"
-              systemImage="lock.shield.fill"
-              onPress={() => router.push("/privacy")}
-            />
-          </VStack>
-
-          <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
-            <SectionLabel>DANGER ZONE</SectionLabel>
-            {isGuest ? (
-              <Alert
-                title="Discard guest data?"
-                isPresented={showDiscardGuest}
-                onIsPresentedChange={setShowDiscardGuest}
+              <TruncatedText size={14} color={colors.mutedForeground} lines={2}>
+                {guestSubtitle(me?.name, me?.hasUploadedAvatar === true)}
+              </TruncatedText>
+            ) : me?.email ? (
+              <TruncatedText
+                size={14}
+                color={colors.mutedForeground}
+                lines={1}
+                modifiers={[truncationMode("middle"), textSelection(true), privacySensitive()]}
               >
-                <Alert.Trigger>
-                  <CapsuleRowButton
-                    label={isDiscarding ? "Discarding..." : "Discard guest data"}
-                    systemImage="trash"
-                    onPress={() => {
-                      haptics.warning();
-                      setShowDiscardGuest(true);
-                    }}
-                    role="destructive"
-                    disabled={isDiscarding}
-                  />
-                </Alert.Trigger>
-                <Alert.Actions>
-                  <Button label="Discard" role="destructive" onPress={discardGuest} />
-                  <Button label="Cancel" role="cancel" />
-                </Alert.Actions>
-                <Alert.Message>
-                  <Text>
-                    This deletes everything from this guest session right away. There is no account
-                    to sign back into, so it cannot be undone.
-                  </Text>
-                </Alert.Message>
-              </Alert>
+                {me.email}
+              </TruncatedText>
             ) : null}
+          </Column>
+          <Icon name="chevron.right" size={13} color={colors.mutedForeground} />
+        </Row>
+      </Pressable>
 
-            {isGuest ? null : (
-              <Alert
-                title="Delete account?"
-                isPresented={showDeleteAccount}
-                onIsPresentedChange={setShowDeleteAccount}
-              >
-                <Alert.Trigger>
-                  <CapsuleRowButton
-                    label={isDeleting ? "Deleting..." : "Delete account"}
-                    systemImage="trash"
-                    onPress={() => {
-                      haptics.warning();
-                      setShowDeleteAccount(true);
-                    }}
-                    role="destructive"
-                    disabled={isDeleting}
-                  />
-                </Alert.Trigger>
-                <Alert.Actions>
-                  <Button label="Delete Account" role="destructive" onPress={deleteAccount} />
-                  <Button label="Cancel" role="cancel" />
-                </Alert.Actions>
-                <Alert.Message>
-                  <Text>
-                    {`Your account is scheduled for permanent deletion in ${GRACE_DAYS} days. Sign in within that window to restore it.`}
-                  </Text>
-                </Alert.Message>
-              </Alert>
-            )}
-          </VStack>
+      <Column spacing={8} style={{ width: "100%" }}>
+        <SectionLabel>ACCOUNT</SectionLabel>
+        {isGuest ? (
+          <CapsuleRowButton
+            label="Create an account"
+            inputLabels={["Create an account", "Sign up"]}
+            systemImage="person.crop.circle.badge.plus"
+            onPress={() => router.push("/auth/sign-up")}
+          />
+        ) : (
+          <CapsuleRowButton
+            label="Sessions"
+            systemImage="list.bullet.rectangle.portrait"
+            onPress={() => router.push("/sessions")}
+          />
+        )}
+        <CapsuleRowButton
+          label="Preferences"
+          systemImage="slider.horizontal.3"
+          onPress={() => router.push("/settings/preferences")}
+        />
+      </Column>
 
-          {deleteError ? <ErrorText>{deleteError}</ErrorText> : null}
-          {discardError ? <ErrorText>{discardError}</ErrorText> : null}
+      <Column spacing={8} style={{ width: "100%" }}>
+        <SectionLabel>SUPPORT</SectionLabel>
+        <CapsuleRowButton
+          label="Help & Feedback"
+          inputLabels={["Help and Feedback", "Help", "Feedback"]}
+          systemImage="questionmark.bubble.fill"
+          onPress={() => router.push("/help")}
+        />
+        <CapsuleRowButton
+          label="Privacy"
+          systemImage="lock.shield.fill"
+          onPress={() => router.push("/privacy")}
+        />
+      </Column>
 
-          <HStack modifiers={[frame({ maxWidth: Infinity }), padding({ top: 16 })]}>
-            <Spacer />
-            <Text modifiers={[dfont({ size: 12 }), foregroundStyle(Colors.mutedForeground)]}>
-              {testFlight ? `${VERSION_LABEL} · TestFlight` : VERSION_LABEL}
-            </Text>
-            <Spacer />
-          </HStack>
-        </VStack>
-      </ScrollView>
-    </Host>
+      <Column spacing={8} style={{ width: "100%" }}>
+        <SectionLabel>DANGER ZONE</SectionLabel>
+        {isGuest ? (
+          <ConfirmAlert
+            title="Discard guest data?"
+            message="This deletes everything from this guest session right away. There is no account to sign back into, so it cannot be undone."
+            confirmLabel="Discard"
+            onConfirm={discardGuest}
+            isPresented={showDiscardGuest}
+            onPresentedChange={setShowDiscardGuest}
+          >
+            <CapsuleRowButton
+              label={isDiscarding ? "Discarding..." : "Discard guest data"}
+              systemImage="trash"
+              onPress={() => {
+                haptics.warning();
+                setShowDiscardGuest(true);
+              }}
+              destructive
+              disabled={isDiscarding}
+            />
+          </ConfirmAlert>
+        ) : (
+          <ConfirmAlert
+            title="Delete account?"
+            message={`Your account is scheduled for permanent deletion in ${GRACE_DAYS} days. Sign in within that window to restore it.`}
+            confirmLabel="Delete Account"
+            onConfirm={deleteAccount}
+            isPresented={showDeleteAccount}
+            onPresentedChange={setShowDeleteAccount}
+          >
+            <CapsuleRowButton
+              label={isDeleting ? "Deleting..." : "Delete account"}
+              systemImage="trash"
+              onPress={() => {
+                haptics.warning();
+                setShowDeleteAccount(true);
+              }}
+              destructive
+              disabled={isDeleting}
+            />
+          </ConfirmAlert>
+        )}
+      </Column>
+
+      {deleteError ? <ErrorText>{deleteError}</ErrorText> : null}
+      {discardError ? <ErrorText>{discardError}</ErrorText> : null}
+
+      <Column alignment="center" style={{ width: "100%", paddingTop: 16 }}>
+        <HelperText size={12}>
+          {testFlight ? `${VERSION_LABEL} · TestFlight` : VERSION_LABEL}
+        </HelperText>
+      </Column>
+    </Page>
   );
 }

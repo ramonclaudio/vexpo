@@ -5,6 +5,7 @@ import { httpAction, type ActionCtx } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
 import { APP_LINK_PATHS, AVATAR_CONTENT_TYPES, CLIENT_IP_HEADER, MAX_AVATAR_BYTES } from "./constants";
 import { resend } from "./email";
+import { env } from "./env";
 
 const http = httpRouter();
 
@@ -62,6 +63,25 @@ http.route({
   handler: httpAction((ctx, req) => resend.handleResendEventWebhook(ctx, req)),
 });
 
+const openInAppPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${env.appName}</title></head><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:480px;margin:0 auto;padding:32px;color:#111"><h1 style="font-size:20px;margin:0 0 16px">Open ${env.appName} on your phone</h1><p style="margin:0">This link only works on a phone that has the app. If you got it in an email, you can also open the app yourself and type the code.</p></body></html>`;
+
+for (const path of APP_LINK_PATHS) {
+  http.route({
+    path,
+    method: "GET",
+    handler: httpAction(
+      async () =>
+        new Response(openInAppPage, {
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+          },
+        }),
+    ),
+  });
+}
+
 http.route({
   path: "/.well-known/apple-app-site-association",
   method: "GET",
@@ -87,6 +107,34 @@ http.route({
         headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
       },
     );
+  }),
+});
+
+http.route({
+  path: "/.well-known/assetlinks.json",
+  method: "GET",
+  handler: httpAction(async () => {
+    const { package: packageName, certificates } = env.android;
+    if (!packageName || certificates.length === 0) {
+      return json(503, { error: "ANDROID_PACKAGE and ANDROID_SHA256_FINGERPRINTS must be set" });
+    }
+    const statements = [
+      {
+        relation: [
+          "delegate_permission/common.handle_all_urls",
+          "delegate_permission/common.get_login_creds",
+        ],
+        target: {
+          namespace: "android_app",
+          package_name: packageName,
+          sha256_cert_fingerprints: certificates,
+        },
+      },
+    ];
+    return new Response(JSON.stringify(statements), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+    });
   }),
 });
 

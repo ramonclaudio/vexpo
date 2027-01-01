@@ -10,9 +10,12 @@ expo-env.d.ts
 *.orig.*
 
 /ios/
+/android/
 *.p8
 *.p12
 *.mobileprovision
+*.jks
+*.keystore
 *.cer
 *.pem
 *.key

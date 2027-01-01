@@ -1,24 +1,21 @@
+import { Column } from "@expo/ui";
 import {
-  accessibilityHint,
-  accessibilityLabel,
-  disabled,
   dynamicTypeSize,
   kerning,
-  keyboardType,
   monospacedDigit,
-  multilineTextAlignment,
-  onSubmit,
   strokeBorder,
-  submitLabel,
-  textContentType,
 } from "@expo/ui/swift-ui/modifiers";
 import { useWindowDimensions } from "react-native";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { CapsuleTextField, type TextFieldState } from "@/components/ui/capsule-text-field";
+import {
+  CapsuleTextField,
+  type TextFieldState,
+  type TextInputProps,
+} from "@/components/ui/capsule-text-field";
 import { DynamicType, otpKerning } from "@/constants/ui";
-import { Colors } from "@/constants/theme";
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { useColors } from "@/hooks/use-theme";
+import { dynamicFont } from "@/lib/dynamic-font";
 import { maskOtp } from "@/lib/masks";
 
 export function OtpField({
@@ -26,54 +23,60 @@ export function OtpField({
   hint,
   onChange,
   onVerify,
-  submit = "done",
+  returnKeyType = "done",
   isVerifying,
   invalidCode,
-}: {
+}: Pick<TextInputProps, "returnKeyType"> & {
   text: TextFieldState;
   hint: string;
   onChange: (digits: string) => void;
   onVerify?: () => void;
-  submit?: Parameters<typeof submitLabel>[0];
   isVerifying: boolean;
   invalidCode: boolean;
 }) {
-  const dfont = useDynamicFont();
+  const colors = useColors();
   const { fontScale } = useWindowDimensions();
   return (
-    <CapsuleTextField
-      text={text}
-      placeholder="000000"
-      onTextChange={(raw) => {
-        "worklet";
-        const digits = maskOtp(raw);
-        text.set(digits);
-        scheduleOnRN(onChange, digits);
-      }}
-      autoFocus
-      modifiers={[
-        dfont({ size: 24, design: "monospaced" }),
-        monospacedDigit(),
-        kerning(otpKerning(fontScale)),
-        multilineTextAlignment("center"),
-        dynamicTypeSize({ max: DynamicType.otp }),
-        keyboardType("ascii-capable-number-pad"),
-        textContentType("oneTimeCode"),
-        ...(onVerify ? [onSubmit(onVerify)] : []),
-        submitLabel(submit),
-        disabled(isVerifying),
-        accessibilityLabel("Verification code"),
-        accessibilityHint(hint),
-        ...(invalidCode
+    <Column
+      style={{ width: "100%" }}
+      modifiers={
+        invalidCode
           ? [
               strokeBorder({
-                content: Colors.destructive,
+                content: colors.destructive,
                 shape: "capsule",
                 style: { lineWidth: 2 },
               }),
             ]
-          : []),
-      ]}
-    />
+          : []
+      }
+    >
+      <CapsuleTextField
+        value={text}
+        placeholder="000000"
+        onChangeText={(raw) => {
+          "worklet";
+          const digits = maskOtp(raw);
+          text.set(digits);
+          scheduleOnRN(onChange, digits);
+        }}
+        autoFocus
+        keyboardType={process.env.EXPO_OS === "android" ? "number-pad" : "ascii-capable-number-pad"}
+        autoComplete="one-time-code"
+        textAlign="center"
+        returnKeyType={returnKeyType}
+        onSubmitEditing={() => {
+          if (!isVerifying) onVerify?.();
+        }}
+        accessibilityLabel="Verification code"
+        hint={hint}
+        modifiers={[
+          dynamicFont({ size: 24, mono: true }),
+          monospacedDigit(),
+          kerning(otpKerning(fontScale)),
+          dynamicTypeSize({ max: DynamicType.otp }),
+        ]}
+      />
+    </Column>
   );
 }

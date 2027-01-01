@@ -1,38 +1,25 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { Host, VStack, Button, Text, Image, Spacer, useNativeState } from "@expo/ui/swift-ui";
-import {
-  foregroundStyle,
-  buttonStyle,
-  dynamicTypeSize,
-  padding,
-  frame,
-  contentShape,
-  shapes,
-  multilineTextAlignment,
-  accessibilityAddTraits,
-  accessibilityHidden,
-} from "@expo/ui/swift-ui/modifiers";
-import { useDynamicFont } from "@/lib/dynamic-font";
-import { TouchTarget } from "@/constants/layout";
-import { DynamicType } from "@/constants/ui";
+import { Column, useNativeState } from "@expo/ui";
 
 import { authClient } from "@/lib/auth-client";
-import { firstError, resetPasswordSchema } from "@/lib/schemas";
+import { parseResetPassword } from "@/lib/validation";
 import BrandIcon from "@/components/ui/brand-icon";
-import { type PasswordFieldRef } from "@/components/auth/password-field";
+import type { TextInputRef } from "@/components/auth/password-field";
 import { OtpField } from "@/components/ui/otp-field";
 import { DiscardChangesDialog } from "@/components/ui/discard-changes-dialog";
-import { CenteredPlainButton, ProminentButton } from "@/components/ui/capsule-button";
+import { CenteredPlainButton, PlainButton, ProminentButton } from "@/components/ui/capsule-button";
+import { Icon } from "@/components/ui/icon";
+import { Text } from "@/components/ui/text";
 import { ErrorText } from "@/components/ui/status-text";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { otpErrorInfo } from "@/lib/otp-errors";
 import { wasOtpRequested } from "@/lib/otp-requests";
-import { Colors } from "@/constants/theme";
+import { useColors } from "@/hooks/use-theme";
 
-import { Page, PageTitle, readableWidth } from "@/components/ui/page";
+import { Page, PageTitle } from "@/components/ui/page";
 import { AccountField, NewPasswordFields } from "@/components/auth/fields";
 import { useRequireEmailFeatures } from "@/hooks/use-require-email-features";
 
@@ -62,8 +49,8 @@ async function resetPassword(email: string, otp: string, password: string): Prom
 }
 
 export default function ResetPasswordScreen() {
+  const colors = useColors();
   const router = useRouter();
-  const dfont = useDynamicFont();
   const { email = "", otp: rawLinkOtp = "" } = useLocalSearchParams<{
     email: string;
     otp?: string;
@@ -83,16 +70,16 @@ export default function ResetPasswordScreen() {
   }, [linkOtp, otpState]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const newPasswordRef = useRef<PasswordFieldRef>(null);
+  const newPasswordRef = useRef<TextInputRef>(null);
 
   const [state, submit, isPending] = useActionState<ResetState, void>(async () => {
     if (!email) {
       return { ...fail("Missing email. Start over from forgot password."), expired: true };
     }
 
-    const parsed = resetPasswordSchema.safeParse({ email, otp, password, confirmPassword });
+    const parsed = parseResetPassword({ email, otp, password, confirmPassword });
     if (!parsed.success) {
-      return fail(firstError(parsed)!);
+      return fail(parsed.error);
     }
 
     return resetPassword(parsed.data.email, parsed.data.otp, parsed.data.password);
@@ -103,47 +90,26 @@ export default function ResetPasswordScreen() {
 
   if (state.ok) {
     return (
-      <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-        <VStack spacing={16} alignment="center" modifiers={[padding({ horizontal: 24 }), ...readableWidth]}>
-          <Spacer />
-          <Image
-            systemName="checkmark.circle.fill"
-            color={Colors.success}
-            modifiers={[
-              dfont({ size: 56 }),
-              dynamicTypeSize({ max: DynamicType.control }),
-              accessibilityHidden(true),
-            ]}
-          />
-          <Text
-            modifiers={[dfont({ size: 28, weight: "bold" }), accessibilityAddTraits(["isHeader"])]}
-          >
-            Password reset!
-          </Text>
-          <Text
-            modifiers={[
-              dfont({ size: 15 }),
-              foregroundStyle(Colors.mutedForeground),
-              multilineTextAlignment("center"),
-            ]}
-          >
-            Your password has been reset. You can now sign in with your new password.
-          </Text>
-          <ProminentButton
-            label="Sign in"
-            onPress={() => {
-              router.dismissTo("/auth/sign-in");
-            }}
-          />
-          <Spacer />
-        </VStack>
-      </Host>
+      <Page centered alignment="center" spacing={16}>
+        <Icon name="checkmark.circle.fill" size={56} color={colors.success} />
+        <Text header size={28} weight="bold" align="center">
+          Password reset!
+        </Text>
+        <Text size={15} color={colors.mutedForeground} align="center">
+          Your password has been reset. You can now sign in with your new password.
+        </Text>
+        <ProminentButton
+          label="Sign in"
+          onPress={() => {
+            router.dismissTo("/auth/sign-in");
+          }}
+        />
+      </Page>
     );
   }
 
   return (
     <Page
-      alignment="center"
       footer={
         <DiscardChangesDialog
           message="Your password entries will be lost."
@@ -161,23 +127,19 @@ export default function ResetPasswordScreen() {
       <AccountField email={email} />
 
       {state.error && (
-        <VStack spacing={8} alignment="leading">
+        <Column spacing={8}>
           <ErrorText>{state.error}</ErrorText>
           {state.expired && (
-            <Button
+            <PlainButton
               label="Request a new code"
-              modifiers={[
-                buttonStyle("plain"),
-                dfont({ size: 14 }),
-                frame({ minHeight: TouchTarget.min }),
-                contentShape(shapes.rectangle()),
-              ]}
+              weight="regular"
+              color={colors.foreground}
               onPress={() => {
                 router.dismissTo("/auth/forgot-password");
               }}
             />
           )}
-        </VStack>
+        </Column>
       )}
 
       <LabeledField label="Verification code">
@@ -186,7 +148,7 @@ export default function ResetPasswordScreen() {
           hint="Enter the 6 digit code sent to your email"
           onChange={setOtp}
           onVerify={() => newPasswordRef.current?.focus()}
-          submit="next"
+          returnKeyType="next"
           isVerifying={isPending}
           invalidCode={state.badCode === true}
         />

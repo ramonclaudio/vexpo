@@ -1,55 +1,30 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Constants from "expo-constants";
 import { Observe } from "expo-observe";
-import { Stack } from "expo-router";
-import { openURL, canOpenURL } from "expo-linking";
-import {
-  Host,
-  ScrollView,
-  VStack,
-  Text,
-  TextField,
-  DisclosureGroup,
-  useNativeState,
-} from "@expo/ui/swift-ui";
-import {
-  accessibilityHint,
-  accessibilityLabel,
-  background,
-  disabled,
-  foregroundStyle,
-  frame,
-  lineLimit,
-  multilineTextAlignment,
-  padding,
-  scrollDismissesKeyboard,
-  shapes,
-  submitLabel,
-  textFieldStyle,
-} from "@expo/ui/swift-ui/modifiers";
-import { useDynamicFont } from "@/lib/dynamic-font";
+import { openURL } from "expo-linking";
+import { Column, type TextInputRef, useNativeState } from "@expo/ui";
 import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
 import { ProminentButton } from "@/components/ui/capsule-button";
+import { CapsuleTextField } from "@/components/ui/capsule-text-field";
+import { Disclosure } from "@/components/ui/disclosure";
 import { HelperText } from "@/components/ui/helper-text";
 import { SegmentedToggle, type SegmentedOption } from "@/components/ui/segmented-toggle";
 import { SectionLabel } from "@/components/ui/section-label";
-import { TouchTarget } from "@/constants/layout";
-
 import { ErrorText, SuccessText } from "@/components/ui/status-text";
-import { readableWidth } from "@/components/ui/page";
 import { ACCOUNT_DELETION_GRACE_MS } from "@/convex/constants";
 import { useDiagnosticsRevokedThisLaunch, useShareDiagnostics } from "@/lib/diagnostics";
 import { fail, succeed } from "@/lib/form-result";
 import { haptics } from "@/lib/haptics";
-import { Colors } from "@/constants/theme";
+import { lines } from "@/lib/modifiers";
+import { Page } from "@/components/ui/page";
 
 type SupportConfig = {
-  githubUrl?: string;
   issuesUrl?: string;
   email?: string;
 };
 
 const support = (Constants.expoConfig?.extra?.support ?? {}) as SupportConfig;
+const { issuesUrl } = support;
 const GRACE_DAYS = Math.round(ACCOUNT_DELETION_GRACE_MS / (24 * 60 * 60 * 1000));
 
 const FAQ_ITEMS = [
@@ -61,12 +36,12 @@ const FAQ_ITEMS = [
   {
     question: "Do the links in emails open the app?",
     answer:
-      "Yes. The sign-in, verification and password reset emails have an Open in app button. It lands on the right screen with the code filled in.",
+      "Yes. The sign-in, verification and password reset emails have a button that opens the app on the right screen with the code filled in.",
   },
   {
     question: "How do I change my email?",
     answer:
-      "Open Profile, edit the email and save. A 6‑digit code goes to the new address, and the change lands once you enter it.",
+      "Open Profile, edit the email and save. We'll send a 6‑digit code to the new address, and your email changes once you enter it.",
   },
   {
     question: "How do I change my password?",
@@ -80,11 +55,12 @@ const FAQ_ITEMS = [
   },
   {
     question: "How do I turn off haptics or animations?",
-    answer: "Settings, then Preferences. Theme, reduced motion and haptics are all there.",
+    answer:
+      "Haptics are in Settings, then Preferences. For animations, turn on Reduce Motion in your phone's accessibility settings, or Remove animations on Android, and the app follows it.",
   },
   {
     question: "How do I delete my account?",
-    answer: `Settings, then Delete account. Face ID or your passcode confirms it. You have ${GRACE_DAYS} days to sign back in and restore it. After that it's permanent.`,
+    answer: `Settings, then Delete account. Your face, fingerprint or passcode confirms it. You have ${GRACE_DAYS} days to sign back in and restore it. After that it's permanent.`,
   },
 ];
 
@@ -121,10 +97,10 @@ async function sendFeedback(message: string, rating: Rating): Promise<void> {
 }
 
 function FeedbackForm() {
+  const field = useRef<TextInputRef>(null);
   const messageState = useNativeState("");
   const [message, setMessage] = useState("");
   const [rating, setRating] = useState<Rating>("none");
-  const dfont = useDynamicFont();
   const shareDiagnostics = useShareDiagnostics();
   const revokedThisLaunch = useDiagnosticsRevokedThisLaunch();
   const canReport = shareDiagnostics && !revokedThisLaunch;
@@ -135,6 +111,7 @@ function FeedbackForm() {
 
   const submit = async () => {
     if (!canSend) return;
+    field.current?.blur();
     setIsSending(true);
     setSent(false);
     await sendFeedback(trimmed, rating);
@@ -146,32 +123,23 @@ function FeedbackForm() {
   };
 
   return (
-    <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
+    <Column spacing={8} style={{ width: "100%" }}>
       <SectionLabel>SEND FEEDBACK</SectionLabel>
-      <TextField
-        text={messageState}
+      <CapsuleTextField
+        ref={field}
+        value={messageState}
         placeholder="What's working, and what isn't?"
-        onTextChange={(next) => {
+        onChangeText={(next) => {
           setMessage(next);
           setSent(false);
         }}
-        axis="vertical"
+        multiline
         maxLength={4096}
-        modifiers={[
-          textFieldStyle("plain"),
-          padding({ horizontal: 16, vertical: 12 }),
-          frame({ maxWidth: Infinity }),
-          background(
-            Colors.muted,
-            shapes.roundedRectangle({ cornerRadius: 20, roundedCornerStyle: "continuous" }),
-          ),
-          dfont({ size: 16 }),
-          lineLimit({ min: 3, max: 6 }),
-          disabled(isSending || !canReport),
-          submitLabel("done"),
-          accessibilityLabel("Feedback"),
-          accessibilityHint("Describe what you like or what went wrong"),
-        ]}
+        editable={!isSending && canReport}
+        returnKeyType="done"
+        accessibilityLabel="Feedback"
+        hint="Describe what you like or what went wrong"
+        modifiers={[lines(3, 6)]}
       />
       <SectionLabel>RATING (OPTIONAL)</SectionLabel>
       <SegmentedToggle
@@ -188,20 +156,19 @@ function FeedbackForm() {
         onPress={submit}
         disabled={!canSend}
       />
-      {sent ? <SuccessText>Thanks. Your feedback is on its way.</SuccessText> : null}
-      <HelperText modifiers={[padding({ horizontal: 8 })]}>
+      {sent ? <SuccessText>Thanks for the feedback.</SuccessText> : null}
+      <HelperText style={{ paddingHorizontal: 8 }}>
         {!shareDiagnostics
           ? "Feedback is sent with diagnostics. Turn on Share Diagnostics in Privacy to send it."
           : revokedThisLaunch
             ? "Feedback resumes the next time you open the app."
             : "Feedback goes to the developer with the app version and device model. Leave out personal details."}
       </HelperText>
-    </VStack>
+    </Column>
   );
 }
 
 export default function HelpScreen() {
-  const dfont = useDynamicFont();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [linkError, setLinkError] = useState<string | null>(null);
   const raiseLinkError = (message: string) => setLinkError(fail(message).error);
@@ -209,8 +176,6 @@ export default function HelpScreen() {
     haptics.selection();
     setExpanded((m) => ({ ...m, [question]: next }));
   };
-
-  const issuesUrl = support.issuesUrl || support.githubUrl;
 
   const handleOpenIssues = async () => {
     if (!issuesUrl) return;
@@ -222,108 +187,51 @@ export default function HelpScreen() {
     if (!support.email) return;
     setLinkError(null);
     const url = `mailto:${support.email}?subject=${encodeURIComponent("App Support")}`;
-    if (!(await canOpenURL(url)) || !(await tryOpenURL(url))) {
+    if (!(await tryOpenURL(url))) {
       raiseLinkError(`No email app configured. Contact ${support.email} directly.`);
     }
   };
 
   return (
-    <>
-      {support.email ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            icon="envelope.fill"
-            onPress={handleOpenEmail}
-            tintColor={Colors.primary}
-            accessibilityLabel="Email support"
-          />
-        </Stack.Toolbar>
-      ) : null}
-      <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-        <ScrollView modifiers={[scrollDismissesKeyboard("interactively")]}>
-          <VStack
-            spacing={12}
-            alignment="leading"
-            modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 }), ...readableWidth]}
+    <Page top={24} spacing={12} anchored={false}>
+      {linkError ? <ErrorText>{linkError}</ErrorText> : null}
+
+      {(support.email || issuesUrl) && (
+        <Column spacing={8} style={{ width: "100%" }}>
+          {support.email ? (
+            <CapsuleRowButton
+              label="Email Support"
+              hint="Opens a new message in your email app"
+              systemImage="envelope.fill"
+              onPress={handleOpenEmail}
+            />
+          ) : null}
+          {issuesUrl ? (
+            <CapsuleRowButton
+              label="Report an Issue"
+              hint="Opens the issue tracker in your browser"
+              systemImage="exclamationmark.bubble.fill"
+              onPress={handleOpenIssues}
+            />
+          ) : null}
+        </Column>
+      )}
+
+      <Column spacing={8} style={{ width: "100%" }}>
+        <SectionLabel>FREQUENTLY ASKED</SectionLabel>
+        {FAQ_ITEMS.map((item) => (
+          <Disclosure
+            key={item.question}
+            label={item.question}
+            isOpen={!!expanded[item.question]}
+            onOpenChange={(next) => toggleExpanded(item.question, next)}
           >
-            {linkError ? <ErrorText>{linkError}</ErrorText> : null}
+            {item.answer}
+          </Disclosure>
+        ))}
+      </Column>
 
-            {(support.email || issuesUrl) && (
-              <VStack spacing={8} modifiers={[frame({ maxWidth: Infinity })]}>
-                {support.email ? (
-                  <CapsuleRowButton
-                    label="Email Support"
-                    hint="Opens a new message in your email app"
-                    systemImage="envelope.fill"
-                    onPress={handleOpenEmail}
-                  />
-                ) : null}
-                {issuesUrl ? (
-                  <CapsuleRowButton
-                    label="Report an Issue"
-                    hint="Opens the issue tracker in your browser"
-                    systemImage="exclamationmark.bubble.fill"
-                    onPress={handleOpenIssues}
-                  />
-                ) : null}
-              </VStack>
-            )}
-
-            <VStack spacing={8} alignment="leading" modifiers={[frame({ maxWidth: Infinity })]}>
-              <SectionLabel>FREQUENTLY ASKED</SectionLabel>
-              {FAQ_ITEMS.map((item) => (
-                <VStack
-                  key={item.question}
-                  alignment="leading"
-                  modifiers={[
-                    frame({ maxWidth: Infinity }),
-                    padding({ horizontal: 20, vertical: 4 }),
-                    background(
-                      Colors.muted,
-                      shapes.roundedRectangle({
-                        cornerRadius: 20,
-                        roundedCornerStyle: "continuous",
-                      }),
-                    ),
-                  ]}
-                >
-                  <DisclosureGroup
-                    isExpanded={!!expanded[item.question]}
-                    onIsExpandedChange={(v) => toggleExpanded(item.question, v)}
-                    modifiers={[
-                      frame({ minHeight: TouchTarget.min }),
-                      dfont({ size: 16, weight: "medium" }),
-                    ]}
-                  >
-                    <DisclosureGroup.Label>
-                      <Text
-                        modifiers={[
-                          multilineTextAlignment("leading"),
-                          frame({ maxWidth: Infinity, alignment: "leading" }),
-                        ]}
-                      >
-                        {item.question}
-                      </Text>
-                    </DisclosureGroup.Label>
-                    <Text
-                      modifiers={[
-                        dfont({ size: 14 }),
-                        foregroundStyle(Colors.mutedForeground),
-                        padding({ vertical: 8 }),
-                        frame({ maxWidth: Infinity, alignment: "leading" }),
-                      ]}
-                    >
-                      {item.answer}
-                    </Text>
-                  </DisclosureGroup>
-                </VStack>
-              ))}
-            </VStack>
-
-            <FeedbackForm />
-          </VStack>
-        </ScrollView>
-      </Host>
-    </>
+      <FeedbackForm />
+    </Page>
   );
 }

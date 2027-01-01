@@ -16,6 +16,12 @@ const bool = (key: string, fallback: boolean): boolean => {
   return v === "true" || v === "1";
 };
 
+const list = (key: string): string[] =>
+  (process.env[key] ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+
 export const env = {
   get convexSiteUrl() {
     return required("CONVEX_SITE_URL");
@@ -32,4 +38,11 @@ export const env = {
   },
   requireEmailVerification: bool("REQUIRE_EMAIL_VERIFICATION", false),
   guestMode: bool("GUEST_MODE", true),
+  pushNotifications: bool("PUSH_NOTIFICATIONS", false),
+  get android() {
+    return {
+      package: optional("ANDROID_PACKAGE", ""),
+      certificates: list("ANDROID_SHA256_FINGERPRINTS"),
+    };
+  },
 } as const;

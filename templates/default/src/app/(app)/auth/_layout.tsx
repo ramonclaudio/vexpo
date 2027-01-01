@@ -1,18 +1,14 @@
 import { Stack } from "expo-router";
 
-import { Colors } from "@/constants/theme";
+import { useColors } from "@/hooks/use-theme";
 import { useMotionScreenOptions } from "@/hooks/use-motion-screen-options";
-import { LoadingScreen } from "@/components/ui/loading-screen";
 
 import { AppErrorBoundary } from "@/components/ui/error-boundary";
 
 export { AppErrorBoundary as ErrorBoundary } from "@/components/ui/error-boundary";
 
-export function SuspenseFallback() {
-  return <LoadingScreen />;
-}
-
 export default function AuthLayout() {
+  const colors = useColors();
   const motion = useMotionScreenOptions();
   return (
     <Stack
@@ -20,7 +16,7 @@ export default function AuthLayout() {
       screenOptions={{
         ...motion,
         headerShown: false,
-        contentStyle: { backgroundColor: Colors.background },
+        contentStyle: { backgroundColor: colors.background },
       }}
     >
       <Stack.Screen name="sign-in" />

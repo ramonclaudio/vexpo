@@ -5,11 +5,11 @@ const sha256 = (data: string | Buffer) => createHash("sha256").update(data).dige
 const hex = (text: string) => Buffer.from(text, "hex");
 const text = (value: string) => Buffer.concat([Buffer.from([0x60 + value.length]), Buffer.from(value)]);
 
-export function softwarePasskey(origin: string) {
+export function softwarePasskey(origin: string, site = origin) {
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const { x, y } = publicKey.export({ format: "jwk" }) as { x: string; y: string };
   const id = randomBytes(16);
-  const rpHash = sha256(new URL(origin).hostname);
+  const rpHash = sha256(new URL(site).hostname);
   let counter = 0;
 
   const authData = (flags: number) => {

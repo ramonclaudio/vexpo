@@ -1,27 +1,9 @@
 import { type ComponentProps } from "react";
-import { Text } from "@expo/ui/swift-ui";
-import { foregroundStyle } from "@expo/ui/swift-ui/modifiers";
 
-import { useDynamicFont } from "@/lib/dynamic-font";
-import { Colors } from "@/constants/theme";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/hooks/use-theme";
 
-export function HelperText({
-  children,
-  modifiers,
-}: {
-  children: string;
-  modifiers?: ComponentProps<typeof Text>["modifiers"];
-}) {
-  const dfont = useDynamicFont();
-  return (
-    <Text
-      modifiers={[
-        dfont({ size: 13 }),
-        foregroundStyle(Colors.mutedForeground),
-        ...(modifiers ?? []),
-      ]}
-    >
-      {children}
-    </Text>
-  );
+export function HelperText(props: Omit<ComponentProps<typeof Text>, "size"> & { size?: number }) {
+  const colors = useColors();
+  return <Text size={13} color={colors.mutedForeground} {...props} />;
 }

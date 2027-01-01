@@ -1,54 +1,27 @@
 import { useState } from "react";
-import {
-  Host,
-  VStack,
-  Spacer,
-  Text,
-  Button,
-  Image,
-  ProgressView,
-  TabView,
-} from "@expo/ui/swift-ui";
-import {
-  animation,
-  Animation,
-  foregroundStyle,
-  buttonStyle,
-  contentShape,
-  clipped,
-  multilineTextAlignment,
-  opacity,
-  disabled,
-  progressViewStyle,
-  frame,
-  padding,
-  shapes,
-  kerning,
-  scaleEffect,
-  accessibilityAddTraits,
-  accessibilityHidden,
-  accessibilityLabel,
-  accessibilityValue,
-  tabViewStyle,
-  dynamicTypeSize,
-} from "@expo/ui/swift-ui/modifiers";
-import type { SFSymbol } from "sf-symbols-typescript";
-import { useDynamicFont } from "@/lib/dynamic-font";
-import { ButtonTokens, TouchTarget } from "@/constants/layout";
-import { DynamicType, Duration, toSeconds } from "@/constants/ui";
+import { Column, Spacer } from "@expo/ui";
+import { clipped, frame, opacity, scaleEffect } from "@expo/ui/swift-ui/modifiers";
 import BrandIcon from "@/components/ui/brand-icon";
-import { ProminentButton } from "@/components/ui/capsule-button";
-import { readableWidth } from "@/components/ui/page";
+import { PlainButton, ProminentButton } from "@/components/ui/capsule-button";
+import { Icon } from "@/components/ui/icon";
+import { Pager } from "@/components/ui/pager";
+import { StepProgress } from "@/components/ui/progress";
+import { Text } from "@/components/ui/text";
+import { ButtonTokens } from "@/constants/layout";
+import type { IconName } from "@/constants/material-icons";
 
 import { announce } from "@/lib/a11y";
 import { haptics } from "@/lib/haptics";
-import { Colors } from "@/constants/theme";
+import { accessibilityHidden } from "@/lib/modifiers";
+import { Screen } from "@/components/ui/page";
+import { ReadableColumn } from "@/components/ui/readable-column";
+import { BackHandler } from "@/components/ui/back-handler";
+import { useColors } from "@/hooks/use-theme";
 import { useOnboarding } from "@/hooks/use-onboarding";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useEdgeInsets } from "@/hooks/use-edge-insets";
 
 type WelcomeStep = { id: string; title: string; subtitle: string } & (
-  | { brand: true }
-  | { icon: SFSymbol }
+  { brand: true } | { icon: IconName }
 );
 
 const STEPS: readonly WelcomeStep[] = [
@@ -57,7 +30,7 @@ const STEPS: readonly WelcomeStep[] = [
     id: "built",
     icon: "hammer.fill",
     title: "Built with Expo",
-    subtitle: "SwiftUI screens, written in TypeScript.",
+    subtitle: "Native screens, written in TypeScript.",
   },
   {
     id: "backend",
@@ -79,11 +52,57 @@ const STEPS: readonly WelcomeStep[] = [
   },
 ];
 
+function StepPage({ step }: { step: WelcomeStep }) {
+  const colors = useColors();
+  return (
+    <Column
+      spacing={20}
+      alignment="center"
+      style={{ paddingHorizontal: 24 }}
+      modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}
+    >
+      <Spacer flexible />
+      {"brand" in step ? (
+        <BrandIcon size={96} />
+      ) : (
+        <Column alignment="center">
+          <Icon
+            name={step.icon}
+            size={48}
+            color={colors.primary}
+            style={{ width: 80, height: 80 }}
+          />
+          {/* Expo bug: graphicsLayer can't flip this on Android. expo/expo#55781 */}
+          {process.env.EXPO_OS === "ios" ? (
+            <Icon
+              name={step.icon}
+              size={48}
+              color={colors.primary}
+              modifiers={[
+                scaleEffect({ x: 1, y: -1 }),
+                opacity(0.12),
+                frame({ width: 80, height: 28, alignment: "top" }),
+                clipped(),
+              ]}
+            />
+          ) : null}
+        </Column>
+      )}
+      <Text header size={34} weight="bold" letterSpacing={-0.5} align="center">
+        {step.title}
+      </Text>
+      <Text size={17} color={colors.mutedForeground} align="center">
+        {step.subtitle}
+      </Text>
+      <Spacer flexible />
+    </Column>
+  );
+}
+
 export default function WelcomeScreen() {
-  const dfont = useDynamicFont();
   const [step, setStep] = useState(0);
   const { markSeen } = useOnboarding();
-  const reduceMotion = useReducedMotion();
+  const insets = useEdgeInsets();
 
   const handleContinue = () => {
     haptics.medium();
@@ -92,134 +111,48 @@ export default function WelcomeScreen() {
 
   const goTo = (idx: number) => {
     const next = STEPS[idx];
-    if (!next) return;
+    if (!next || idx === step) return;
     haptics.selection();
     setStep(idx);
     announce(`${next.title}. ${next.subtitle}`);
   };
 
-  const handleNext = () => goTo(step + 1);
-
-  const handlePageChange = (nextID: string) => {
-    const idx = STEPS.findIndex((s) => s.id === nextID);
-    if (idx === step) return;
-    goTo(idx);
-  };
-
   const isLast = step === STEPS.length - 1;
 
   return (
-    <Host seedColor={Colors.primary} style={{ flex: 1 }}>
-      <VStack spacing={0}>
-        <VStack spacing={12} modifiers={[padding({ horizontal: 24, top: 24 }), ...readableWidth]}>
-          <ProgressView
-            value={(step + 1) / STEPS.length}
-            modifiers={[
-              progressViewStyle("linear"),
-              ...(reduceMotion
-                ? []
-                : [animation(Animation.smooth({ duration: toSeconds(Duration.normal) }), step)]),
-              accessibilityLabel("Onboarding progress"),
-              accessibilityValue(`Step ${step + 1} of ${STEPS.length}`),
-            ]}
-          />
-        </VStack>
+    <Screen>
+      <BackHandler enabled={step > 0} onBack={() => goTo(step - 1)} />
+      <Column style={{ width: "100%" }}>
+        <ReadableColumn style={{ paddingHorizontal: 24, paddingTop: insets.top + 24 }}>
+          <StepProgress step={step} count={STEPS.length} />
+        </ReadableColumn>
 
-        <TabView
-          selection={STEPS[step]?.id}
-          onSelectionChange={handlePageChange}
-          modifiers={[
-            frame({ maxWidth: Infinity, maxHeight: Infinity }),
-            tabViewStyle({ type: "page", indexDisplayMode: "never" }),
-            ...(reduceMotion
-              ? []
-              : [animation(Animation.smooth({ duration: toSeconds(Duration.normal) }), step)]),
-          ]}
+        <Pager
+          index={step}
+          onChange={goTo}
+          pages={STEPS.map((s) => ({ id: s.id, content: <StepPage key={s.id} step={s} /> }))}
+        />
+
+        <ReadableColumn
+          spacing={12}
+          alignment="center"
+          style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 24 }}
         >
-          {STEPS.map((s) => (
-            <TabView.Tab key={s.id} value={s.id}>
-              <VStack
-                spacing={20}
-                alignment="center"
-                modifiers={[
-                  frame({ maxWidth: Infinity, maxHeight: Infinity }),
-                  padding({ horizontal: 24 }),
-                ]}
-              >
-                <Spacer />
-                {"brand" in s ? (
-                  <BrandIcon size={96} />
-                ) : (
-                  <VStack spacing={0} modifiers={[accessibilityHidden(true)]}>
-                    <Image
-                      systemName={s.icon}
-                      color={Colors.primary}
-                      modifiers={[
-                        frame({ width: 80, height: 80 }),
-                        dfont({ size: 48 }),
-                        dynamicTypeSize({ max: DynamicType.control }),
-                      ]}
-                    />
-                    <Image
-                      systemName={s.icon}
-                      color={Colors.primary}
-                      modifiers={[
-                        dfont({ size: 48 }),
-                        dynamicTypeSize({ max: DynamicType.control }),
-                        scaleEffect({ x: 1, y: -1 }),
-                        opacity(0.12),
-                        frame({ width: 80, height: 28, alignment: "top" }),
-                        clipped(),
-                      ]}
-                    />
-                  </VStack>
-                )}
-                <Text
-                  modifiers={[
-                    dfont({ size: 34, weight: "bold" }),
-                    kerning(-0.5),
-                    multilineTextAlignment("center"),
-                    accessibilityAddTraits(["isHeader"]),
-                  ]}
-                >
-                  {s.title}
-                </Text>
-                <Text
-                  modifiers={[
-                    dfont({ size: 17 }),
-                    foregroundStyle(Colors.mutedForeground),
-                    multilineTextAlignment("center"),
-                  ]}
-                >
-                  {s.subtitle}
-                </Text>
-                <Spacer />
-              </VStack>
-            </TabView.Tab>
-          ))}
-        </TabView>
-
-        <VStack spacing={12} modifiers={[padding({ horizontal: 24, bottom: 24 }), ...readableWidth]}>
           <ProminentButton
             label={isLast ? "Get started" : "Next"}
-            onPress={isLast ? handleContinue : handleNext}
+            onPress={isLast ? handleContinue : () => goTo(step + 1)}
           />
-          <Button
+          <PlainButton
             label="Skip"
-            modifiers={[
-              buttonStyle("plain"),
-              dfont({ size: ButtonTokens.fontSize, weight: ButtonTokens.secondaryFontWeight }),
-              foregroundStyle(Colors.mutedForeground),
-              frame({ minHeight: TouchTarget.min }),
-              contentShape(shapes.rectangle()),
-              opacity(isLast ? 0 : 1),
-              disabled(isLast),
-              accessibilityHidden(isLast),
-            ]}
+            size={ButtonTokens.fontSize}
+            weight={ButtonTokens.secondaryFontWeight}
+            disabled={isLast}
+            style={{ opacity: isLast ? 0 : 1 }}
+            modifiers={[accessibilityHidden(isLast)]}
             onPress={handleContinue}
           />
-        </VStack>
-      </VStack>
-    </Host>
+        </ReadableColumn>
+      </Column>
+    </Screen>
   );
 }

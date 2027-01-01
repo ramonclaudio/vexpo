@@ -3,7 +3,7 @@ name: Deploy to production
 on:
   push:
     branches: ['main']
-    paths: ['**', '!**/*.md']
+    paths: ['**', '!**/*.md', '!website/**']
   workflow_dispatch: {}
 
 concurrency:
@@ -21,11 +21,16 @@ jobs:
     environment: production
     env:
       DEPLOY_MESSAGE: ${{ github.commit_message || 'Deploy from Expo Workflows' }}
+    outputs:
+      android: ${{ steps.platforms.outputs.android }}
     steps:
       - uses: eas/checkout
       - uses: eas/install_node_modules
       - name: Deploy Convex functions
         run: npx convex deploy --message "$DEPLOY_MESSAGE"
+      - name: Check if eas.json is set up for Google Play
+        id: platforms
+        run: set-output android "$(node -p "Boolean(require('./eas.json').submit.production.android)")"
 
   get_ios_build:
     name: Check for an existing iOS build
@@ -67,9 +72,60 @@ jobs:
       - name: Publish the update with source maps
         run: npx --yes eas-cli@latest update --channel production --platform ios --environment production --upload-source-maps --message "$UPDATE_MESSAGE" --non-interactive
 
+  get_android_build:
+    name: Check for an existing Android build
+    needs: [fingerprint, deploy_convex]
+    if: ${{ needs.deploy_convex.outputs.android == 'true' }}
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      platform: android
+      profile: production
+      wait_for_in_progress: true
+
+  build_android:
+    name: Build Android
+    needs: [get_android_build]
+    if: ${{ !needs.get_android_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: production
+
+  google_play:
+    name: Upload to Google Play
+    needs: [build_android]
+    type: submit
+    params:
+      build_id: ${{ needs.build_android.outputs.build_id }}
+      profile: production
+
+  publish_android_update:
+    name: Publish Android update
+    needs: [get_android_build]
+    if: ${{ needs.get_android_build.outputs.build_id }}
+    environment: production
+    env:
+      UPDATE_MESSAGE: ${{ github.commit_message || 'Update' }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Publish the update with source maps
+        run: npx --yes eas-cli@latest update --channel production --platform android --environment production --upload-source-maps --message "$UPDATE_MESSAGE" --non-interactive
+
   notify_failure:
     name: Email if the deploy failed
-    after: [fingerprint, deploy_convex, get_ios_build, build_ios, testflight, publish_ios_update]
+    after:
+      - fingerprint
+      - deploy_convex
+      - get_ios_build
+      - build_ios
+      - testflight
+      - publish_ios_update
+      - get_android_build
+      - build_android
+      - google_play
+      - publish_android_update
     if: ${{ failure() }}
     type: email
     params:

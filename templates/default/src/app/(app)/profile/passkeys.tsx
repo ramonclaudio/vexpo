@@ -1,29 +1,20 @@
+import { ObserveInteractiveMarker } from "expo-observe";
 import { startTransition, useActionState, useState } from "react";
-import { Alert, Button, HStack, Spacer, Text, VStack } from "@expo/ui/swift-ui";
-import {
-  accessibilityElement,
-  accessibilityLabel,
-  background,
-  buttonStyle,
-  contentShape,
-  disabled,
-  foregroundStyle,
-  frame,
-  padding,
-  shapes,
-} from "@expo/ui/swift-ui/modifiers";
+import { Column, Row } from "@expo/ui";
+import { accessibilityElement } from "@expo/ui/swift-ui/modifiers";
 
-import { ProminentButton } from "@/components/ui/capsule-button";
+import { PlainButton, ProminentButton } from "@/components/ui/capsule-button";
+import { ConfirmAlert } from "@/components/ui/dialogs";
 import { HelperText } from "@/components/ui/helper-text";
 import { Page, PageTitle } from "@/components/ui/page";
 import { ErrorText } from "@/components/ui/status-text";
-import { TouchTarget } from "@/constants/layout";
-import { Colors } from "@/constants/theme";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/hooks/use-theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { authClient } from "@/lib/auth-client";
-import { useDynamicFont } from "@/lib/dynamic-font";
 import { UNEXPECTED_ERROR, fail, succeed, type FormState } from "@/lib/form-result";
 import { haptics } from "@/lib/haptics";
+import { accessibilityLabel, grow } from "@/lib/modifiers";
 import { passkeyError } from "@/lib/passkeys";
 
 async function changePasskeys(removeId: string | null): Promise<FormState> {
@@ -43,7 +34,7 @@ async function changePasskeys(removeId: string | null): Promise<FormState> {
 }
 
 export default function PasskeysScreen() {
-  const dfont = useDynamicFont();
+  const colors = useColors();
   const scenePrivacy = useScenePrivacy();
   const { data: passkeys, error: loadError, isPending: isLoading } = authClient.useListPasskeys();
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -52,11 +43,15 @@ export default function PasskeysScreen() {
     {},
   );
   const run = (removeId: string | null) => startTransition(() => change(removeId));
-  const error = state.error ?? (loadError ? "Couldn't load your passkeys. Go back and try again." : undefined);
+  const error =
+    state.error ?? (loadError ? "Couldn't load your passkeys. Go back and try again." : undefined);
 
   return (
-    <Page alignment="center" top={24} anchored={false} modifiers={scenePrivacy}>
-      <PageTitle subtitle="Sign in with Face ID or Touch ID instead of a password." subtitleSize={14}>
+    <Page top={24} anchored={false} modifiers={scenePrivacy}>
+      <PageTitle
+        subtitle="Sign in with your face or fingerprint instead of a password."
+        subtitleSize={14}
+      >
         Passkeys
       </PageTitle>
 
@@ -65,77 +60,51 @@ export default function PasskeysScreen() {
       {passkeys?.map((passkey) => {
         const name = passkey.name || "Passkey";
         return (
-          <HStack
+          <Row
             key={passkey.id}
             spacing={12}
             alignment="center"
-            modifiers={[
-              frame({ maxWidth: Infinity }),
-              padding({ horizontal: 20, vertical: 14 }),
-              background(
-                Colors.muted,
-                shapes.roundedRectangle({ cornerRadius: 20, roundedCornerStyle: "continuous" }),
-              ),
-            ]}
+            style={{
+              width: "100%",
+              paddingHorizontal: 20,
+              paddingVertical: 14,
+              backgroundColor: colors.muted,
+              borderRadius: 20,
+            }}
           >
-            <VStack
-              alignment="leading"
-              spacing={2}
-              modifiers={[accessibilityElement("combine")]}
-            >
-              <Text modifiers={[dfont({ size: 16, weight: "semibold" })]}>{name}</Text>
-              <Text modifiers={[dfont({ size: 13 }), foregroundStyle(Colors.mutedForeground)]}>
-                {`Added ${new Date(passkey.createdAt).toLocaleDateString()}`}
+            <Column spacing={2} modifiers={[grow, accessibilityElement("combine")]}>
+              <Text size={16} weight="semibold">
+                {name}
               </Text>
-            </VStack>
-            <Spacer />
-            <Alert
+              <HelperText>{`Added ${new Date(passkey.createdAt).toLocaleDateString()}`}</HelperText>
+            </Column>
+            <ConfirmAlert
               title="Remove this passkey?"
+              message="It will stop signing you in. You can also delete it in your password manager."
+              confirmLabel="Remove"
+              onConfirm={() => {
+                setConfirmId(null);
+                run(passkey.id);
+              }}
               isPresented={confirmId === passkey.id}
-              onIsPresentedChange={(shown) => setConfirmId(shown ? passkey.id : null)}
+              onPresentedChange={(shown) => setConfirmId(shown ? passkey.id : null)}
             >
-              <Alert.Trigger>
-                <Button
-                  modifiers={[
-                    buttonStyle("plain"),
-                    frame({ minHeight: TouchTarget.min }),
-                    contentShape(shapes.rectangle()),
-                    disabled(isPending),
-                    accessibilityLabel(`Remove ${name}`),
-                  ]}
-                  onPress={() => {
-                    haptics.warning();
-                    setConfirmId(passkey.id);
-                  }}
-                >
-                  <Text
-                    modifiers={[
-                      dfont({ size: 14, weight: "medium" }),
-                      foregroundStyle(Colors.destructive),
-                    ]}
-                  >
-                    Remove
-                  </Text>
-                </Button>
-              </Alert.Trigger>
-              <Alert.Actions>
-                <Button
-                  label="Remove"
-                  role="destructive"
-                  onPress={() => {
-                    setConfirmId(null);
-                    run(passkey.id);
-                  }}
-                />
-                <Button label="Cancel" role="cancel" />
-              </Alert.Actions>
-              <Alert.Message>
-                <Text>It will stop signing you in. You can also delete it in the Passwords app.</Text>
-              </Alert.Message>
-            </Alert>
-          </HStack>
+              <PlainButton
+                label="Remove"
+                weight="medium"
+                color={colors.destructive}
+                disabled={isPending}
+                modifiers={[accessibilityLabel(`Remove ${name}`)]}
+                onPress={() => {
+                  haptics.warning();
+                  setConfirmId(passkey.id);
+                }}
+              />
+            </ConfirmAlert>
+          </Row>
         );
       })}
+      {!isLoading && <ObserveInteractiveMarker />}
       {!isLoading && !error && !passkeys?.length && (
         <HelperText>{"You don't have any passkeys yet."}</HelperText>
       )}

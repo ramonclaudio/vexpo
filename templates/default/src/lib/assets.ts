@@ -3,4 +3,8 @@ export const assets = {
   brandIconDark: require("@/assets/brand-icon-dark.png"),
 } as const;
 
-export const assetModules = Object.values(assets);
+export const TabIcons = {
+  home: require("@/assets/tab-icons/home.png"),
+  settings: require("@/assets/tab-icons/settings.png"),
+  search: require("@/assets/tab-icons/search.png"),
+} as const;

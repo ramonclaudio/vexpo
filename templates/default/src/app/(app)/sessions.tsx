@@ -1,59 +1,38 @@
+import { ObserveInteractiveMarker } from "expo-observe";
 import { useEffect, useEffectEvent, useState } from "react";
-import { Host, ScrollView, Button, Text, VStack, HStack, Spacer, Alert } from "@expo/ui/swift-ui";
+import { Column, Row } from "@expo/ui";
 import {
   accessibilityElement,
   accessibilityInputLabels,
-  accessibilityLabel,
   animation,
   Animation,
-  background,
-  buttonStyle,
-  contentShape,
-  disabled,
   dynamicTypeSize,
-  shapes,
-  foregroundStyle,
-  frame,
-  multilineTextAlignment,
-  padding,
   privacySensitive,
-  refreshable,
   textSelection,
 } from "@expo/ui/swift-ui/modifiers";
 
-import { TouchTarget } from "@/constants/layout";
-import { DynamicType, Duration, toSeconds } from "@/constants/ui";
+import { deviceLabel } from "@/convex/constants";
+import { Duration, DynamicType, toSeconds } from "@/constants/ui";
+import { PlainButton, SecondaryButton } from "@/components/ui/capsule-button";
 import { ContentUnavailable } from "@/components/ui/content-unavailable";
+import { ConfirmAlert } from "@/components/ui/dialogs";
 import { SectionLabel } from "@/components/ui/section-label";
 import { HelperText } from "@/components/ui/helper-text";
 import { SkeletonSessions } from "@/components/ui/skeleton";
 import { ErrorText } from "@/components/ui/status-text";
-import { readableWidth } from "@/components/ui/page";
+import { Text } from "@/components/ui/text";
 import { announce } from "@/lib/a11y";
-import { useDynamicFont } from "@/lib/dynamic-font";
 
 import { authClient, signOut } from "@/lib/auth-client";
 import { haptics } from "@/lib/haptics";
+import { accessibilityLabel, grow } from "@/lib/modifiers";
 import { fail, succeed } from "@/lib/form-result";
-import { Colors } from "@/constants/theme";
+import { Page, Screen } from "@/components/ui/page";
+import { useColors } from "@/hooks/use-theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 type SessionRow = (typeof authClient.$Infer.Session)["session"];
-
-const DEVICES: [RegExp, string][] = [
-  [/CFNetwork|Darwin|iPhone/i, "iPhone"],
-  [/iPad/i, "iPad"],
-  [/Mac/i, "Mac"],
-  [/Android/i, "Android"],
-  [/Windows/i, "Windows"],
-  [/Linux/i, "Linux"],
-];
-
-function deviceLabel(userAgent?: string | null): string {
-  if (!userAgent) return "Unknown device";
-  return DEVICES.find(([re]) => re.test(userAgent))?.[1] ?? userAgent.slice(0, 40);
-}
 
 function formatRelative(date: Date): string {
   const now = Date.now();
@@ -77,7 +56,7 @@ function formatIp(ip: string): string {
   const short = groups.map((g) => g.replace(/^0+(?=.)/, "").toLowerCase());
   let start = -1;
   let length = 0;
-  for (let i = 0; i < short.length; ) {
+  for (let i = 0; i < short.length;) {
     if (short[i] !== "0") {
       i++;
       continue;
@@ -147,7 +126,7 @@ async function revokeSessionToken(token: string): Promise<boolean> {
 }
 
 export default function SessionsScreen() {
-  const dfont = useDynamicFont();
+  const colors = useColors();
   const scenePrivacy = useScenePrivacy();
   const reduceMotion = useReducedMotion();
   const { data: current } = authClient.useSession();
@@ -155,11 +134,7 @@ export default function SessionsScreen() {
   const [state, setState] = useState<SessionsState>({ status: "loading" });
   const sessions = state.status === "loaded" ? state.sessions : null;
   const loadError =
-    state.status === "failed"
-      ? state.error
-      : state.status === "loaded"
-        ? state.refreshError
-        : null;
+    state.status === "failed" ? state.error : state.status === "loaded" ? state.refreshError : null;
   const [revoking, setRevoking] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [confirmToken, setConfirmToken] = useState<string | null>(null);
@@ -208,202 +183,153 @@ export default function SessionsScreen() {
 
   const hasOtherSessions = sessions?.some((s) => s.token !== currentToken) ?? false;
 
-  return (
-    <Host
-      alignment="center"
-      seedColor={Colors.primary}
-      style={{ flex: 1, backgroundColor: Colors.background }}
-      modifiers={scenePrivacy}
-    >
-      {sessions === null ? (
-        loadError === "stale" ? (
+  if (!sessions && !loadError) {
+    return (
+      <Screen>
+        <SkeletonSessions />
+      </Screen>
+    );
+  }
+
+  if (!sessions?.length) {
+    return (
+      <Page centered top={24}>
+        {sessions ? (
+          <ContentUnavailable
+            title="No sessions found"
+            systemImage="list.bullet.rectangle.portrait"
+          />
+        ) : loadError === "stale" ? (
           <ContentUnavailable
             title="Sign in again to manage sessions"
             systemImage="lock.shield"
             description="For your security, managing sessions needs a recent sign-in. Sign out, sign back in, and come back here."
             actions={
               <>
-                <Button label="Sign out" onPress={handleSignOut} />
-                <Button label="Try again" onPress={retry} />
+                <SecondaryButton label="Sign out" onPress={handleSignOut} />
+                <SecondaryButton label="Try again" onPress={retry} />
               </>
             }
           />
-        ) : loadError ? (
+        ) : (
           <ContentUnavailable
             title="Couldn't load sessions"
             systemImage="exclamationmark.triangle"
             description="Check your connection and try again."
-            actions={<Button label="Try again" onPress={retry} />}
+            actions={<SecondaryButton label="Try again" onPress={retry} />}
           />
-        ) : (
-          <SkeletonSessions />
-        )
-      ) : sessions.length === 0 ? (
-        <ContentUnavailable
-          title="No sessions found"
-          systemImage="list.bullet.rectangle.portrait"
-        />
-      ) : (
-        <ScrollView modifiers={[refreshable(load)]}>
-          <VStack
+        )}
+      </Page>
+    );
+  }
+
+  return (
+    <Page
+      top={24}
+      spacing={12}
+      anchored={false}
+      onRefresh={load}
+      modifiers={[
+        ...scenePrivacy,
+        ...(reduceMotion
+          ? []
+          : [
+              animation(
+                Animation.smooth({ duration: toSeconds(Duration.normal) }),
+                sessions.length,
+              ),
+            ]),
+      ]}
+    >
+      <ObserveInteractiveMarker />
+      <SectionLabel>ACTIVE SESSIONS</SectionLabel>
+      {sessions.map((s) => {
+        const isCurrent = s.token === currentToken;
+        const device = deviceLabel(s.userAgent);
+        return (
+          <Row
+            key={s.id}
             spacing={12}
-            alignment="leading"
-            modifiers={[
-              padding({ horizontal: 24, top: 24, bottom: 40 }),
-              ...readableWidth,
-              ...(reduceMotion
-                ? []
-                : [
-                    animation(
-                      Animation.smooth({ duration: toSeconds(Duration.normal) }),
-                      sessions.length,
-                    ),
-                  ]),
-            ]}
+            alignment="center"
+            style={{
+              width: "100%",
+              paddingHorizontal: 20,
+              paddingVertical: 14,
+              backgroundColor: colors.muted,
+              borderRadius: 20,
+            }}
           >
-            <SectionLabel>ACTIVE SESSIONS</SectionLabel>
-            {sessions.map((s) => {
-              const isCurrent = s.token === currentToken;
-              return (
-                <HStack
-                  key={s.id}
-                  spacing={12}
-                  alignment="center"
-                  modifiers={[
-                    frame({ maxWidth: Infinity }),
-                    padding({ horizontal: 20, vertical: 14 }),
-                    background(
-                      Colors.muted,
-                      shapes.roundedRectangle({
-                        cornerRadius: 20,
-                        roundedCornerStyle: "continuous",
-                      }),
-                    ),
-                  ]}
-                >
-                  <VStack
-                    alignment="leading"
-                    spacing={2}
-                    modifiers={[accessibilityElement("combine")]}
+            <Column spacing={2} modifiers={[grow, accessibilityElement("combine")]}>
+              <Row spacing={8} alignment="center">
+                <Text size={16} weight="semibold" modifiers={[textSelection(true)]}>
+                  {device}
+                </Text>
+                {isCurrent ? (
+                  <Text
+                    size={11}
+                    weight="semibold"
+                    color={colors.primaryForeground}
+                    style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      backgroundColor: colors.primary,
+                      borderRadius: 8,
+                    }}
+                    modifiers={[dynamicTypeSize({ max: DynamicType.control })]}
                   >
-                    <HStack spacing={8} alignment="center">
-                      <Text
-                        modifiers={[dfont({ size: 16, weight: "semibold" }), textSelection(true)]}
-                      >
-                        {deviceLabel(s.userAgent)}
-                      </Text>
-                      {isCurrent ? (
-                        <Text
-                          modifiers={[
-                            dfont({ size: 11, weight: "semibold" }),
-                            foregroundStyle(Colors.primaryForeground),
-                            padding({ horizontal: 8, vertical: 2 }),
-                            background(
-                              Colors.primary,
-                              shapes.roundedRectangle({
-                                cornerRadius: 8,
-                                roundedCornerStyle: "continuous",
-                              }),
-                            ),
-                            dynamicTypeSize({ max: DynamicType.control }),
-                          ]}
-                        >
-                          This device
-                        </Text>
-                      ) : null}
-                    </HStack>
-                    <Text
-                      modifiers={[
-                        dfont({ size: 13 }),
-                        foregroundStyle(Colors.mutedForeground),
-                        textSelection(true),
-                        privacySensitive(),
-                      ]}
-                    >
-                      {s.ipAddress ? formatIp(s.ipAddress) : "Unknown IP"} · {formatRelative(s.createdAt)}
-                    </Text>
-                  </VStack>
-                  <Spacer />
-                  {isCurrent ? null : (
-                    <Alert
-                      title="Revoke this session?"
-                      isPresented={confirmToken === s.token}
-                      onIsPresentedChange={(v) => setConfirmToken(v ? s.token : null)}
-                    >
-                      <Alert.Trigger>
-                        <Button
-                          modifiers={[
-                            buttonStyle("plain"),
-                            frame({ minHeight: TouchTarget.min }),
-                            contentShape(shapes.rectangle()),
-                            disabled(revoking),
-                            accessibilityLabel(`Revoke ${deviceLabel(s.userAgent)}`),
-                            accessibilityInputLabels([
-                              "Revoke",
-                              `Revoke ${deviceLabel(s.userAgent)}`,
-                            ]),
-                          ]}
-                          onPress={() => {
-                            haptics.warning();
-                            setConfirmToken(s.token);
-                          }}
-                        >
-                          <Text
-                            modifiers={[
-                              dfont({ size: 14, weight: "medium" }),
-                              foregroundStyle(Colors.destructive),
-                            ]}
-                          >
-                            Revoke
-                          </Text>
-                        </Button>
-                      </Alert.Trigger>
-                      <Alert.Actions>
-                        <Button
-                          label="Revoke"
-                          role="destructive"
-                          onPress={() => {
-                            setConfirmToken(null);
-                            void revoke(s.token);
-                          }}
-                        />
-                        <Button label="Cancel" role="cancel" />
-                      </Alert.Actions>
-                      <Alert.Message>
-                        <Text>
-                          Signing out {deviceLabel(s.userAgent)} ends the session everywhere it is
-                          active.
-                        </Text>
-                      </Alert.Message>
-                    </Alert>
-                  )}
-                </HStack>
-              );
-            })}
-            {hasOtherSessions ? null : <HelperText>No other devices are signed in.</HelperText>}
-            {revoking ? (
-              <Text
-                modifiers={[
-                  dfont({ size: 13 }),
-                  foregroundStyle(Colors.mutedForeground),
-                  multilineTextAlignment("center"),
-                  frame({ maxWidth: Infinity }),
-                ]}
+                    This device
+                  </Text>
+                ) : null}
+              </Row>
+              <HelperText modifiers={[textSelection(true), privacySensitive()]}>
+                {`${s.ipAddress ? formatIp(s.ipAddress) : "Unknown IP"} · ${formatRelative(s.createdAt)}`}
+              </HelperText>
+            </Column>
+            {isCurrent ? null : (
+              <ConfirmAlert
+                title="Revoke this session?"
+                message={`Signing out ${device} ends the session everywhere it is active.`}
+                confirmLabel="Revoke"
+                onConfirm={() => {
+                  setConfirmToken(null);
+                  void revoke(s.token);
+                }}
+                isPresented={confirmToken === s.token}
+                onPresentedChange={(shown) => setConfirmToken(shown ? s.token : null)}
               >
-                Revoking session...
-              </Text>
-            ) : null}
-            {revokeError ? <ErrorText>{revokeError}</ErrorText> : null}
-            {loadError ? (
-              <ErrorText>
-                {loadError === "stale"
-                  ? "Sign in again to refresh your sessions."
-                  : "Couldn't refresh sessions. Check your connection and try again."}
-              </ErrorText>
-            ) : null}
-          </VStack>
-        </ScrollView>
-      )}
-    </Host>
+                <PlainButton
+                  label="Revoke"
+                  weight="medium"
+                  color={colors.destructive}
+                  disabled={revoking}
+                  modifiers={[
+                    accessibilityLabel(`Revoke ${device}`),
+                    accessibilityInputLabels(["Revoke", `Revoke ${device}`]),
+                  ]}
+                  onPress={() => {
+                    haptics.warning();
+                    setConfirmToken(s.token);
+                  }}
+                />
+              </ConfirmAlert>
+            )}
+          </Row>
+        );
+      })}
+      {hasOtherSessions ? null : <HelperText>No other devices are signed in.</HelperText>}
+      {revoking ? (
+        <HelperText align="center" style={{ width: "100%" }}>
+          Revoking session...
+        </HelperText>
+      ) : null}
+      {revokeError ? <ErrorText>{revokeError}</ErrorText> : null}
+      {loadError ? (
+        <ErrorText>
+          {loadError === "stale"
+            ? "Sign in again to refresh your sessions."
+            : "Couldn't refresh sessions. Check your connection and try again."}
+        </ErrorText>
+      ) : null}
+    </Page>
   );
 }

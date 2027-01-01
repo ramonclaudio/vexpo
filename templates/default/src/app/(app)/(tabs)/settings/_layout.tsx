@@ -1,19 +1,16 @@
 import { Stack } from "expo-router";
 
-import { Colors } from "@/constants/theme";
+import { EMPTY_HEADER } from "@/constants/header";
+import { useColors } from "@/hooks/use-theme";
 import { useMotionScreenOptions } from "@/hooks/use-motion-screen-options";
 import { FontFamily } from "@/constants/layout";
-import { LoadingScreen } from "@/components/ui/loading-screen";
 
 export const unstable_settings = {
   anchor: "index",
 };
 
-export function SuspenseFallback() {
-  return <LoadingScreen />;
-}
-
 export default function SettingsLayout() {
+  const colors = useColors();
   const motion = useMotionScreenOptions();
 
   return (
@@ -21,12 +18,13 @@ export default function SettingsLayout() {
       screenOptions={{
         ...motion,
         headerShown: false,
-        contentStyle: { backgroundColor: Colors.background },
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="index" />
+      <Stack.Screen name="index" options={{ title: "Settings", ...EMPTY_HEADER }} />
       <Stack.Screen name="preferences" options={{ headerShown: true }}>
-        <Stack.Header transparent />
+        <Stack.Header transparent={process.env.EXPO_OS === "ios"} />
         <Stack.Title style={{ fontFamily: FontFamily.semiBold }}>Preferences</Stack.Title>
         <Stack.Screen.BackButton>Settings</Stack.Screen.BackButton>
       </Stack.Screen>
