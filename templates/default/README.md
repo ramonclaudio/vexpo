@@ -76,10 +76,10 @@ You write it in TypeScript with [Expo](https://expo.dev), and what people see is
 
 ## Quick start
 
-1. Create the app. This version is on SDK 59, which is still a beta, so it's under the `next` tag for now.
+1. Create the app. This version is on SDK 59, which is still a beta.
 
    ```bash
-   npx create-expo-app my-app --template @ramonclaudio/vexpo@next
+   npx create-expo-app my-app --template @ramonclaudio/vexpo
    cd my-app
    ```
 
