@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-29
+## [0.10.0] - 2027-01-01
 
 The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It runs on Android and iPad now too, and it has the new vexpo logo. The native code changed, so you need a new build.
 
