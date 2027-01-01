@@ -11,6 +11,7 @@ import {
   privacySensitive,
   resizable,
   widgetAccentedRenderingMode,
+  widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 import { PlatformColor } from "react-native";
@@ -19,6 +20,7 @@ type StatusWidgetProps = {
   headline: string;
   detail: string;
   avatar?: string;
+  url?: string;
 };
 
 const StatusWidget = (
@@ -32,14 +34,17 @@ const StatusWidget = (
     environment.widgetRenderingMode !== "vibrant";
   const lockScreen =
     family === "accessoryRectangular" || family === "accessoryInline";
-  const backdrop = containerBackground(
-    fullColor && !lockScreen ? PlatformColor("systemBackground") : "clear",
-    "widget",
-  );
+  const root = [
+    containerBackground(
+      fullColor && !lockScreen ? PlatformColor("systemBackground") : "clear",
+      "widget",
+    ),
+    ...(props.url ? [widgetURL(props.url)] : []),
+  ];
 
   if (family === "accessoryInline") {
     return (
-      <Text modifiers={[privacySensitive(), backdrop]}>{props.headline}</Text>
+      <Text modifiers={[privacySensitive(), ...root]}>{props.headline}</Text>
     );
   }
 
@@ -94,7 +99,7 @@ const StatusWidget = (
 
   if (family === "accessoryRectangular") {
     return (
-      <HStack spacing={8} modifiers={[backdrop]}>
+      <HStack spacing={8} modifiers={root}>
         {avatar(32)}
         <VStack spacing={2} alignment="leading">
           {headline(1)}
@@ -107,7 +112,7 @@ const StatusWidget = (
 
   if (family === "systemMedium") {
     return (
-      <HStack spacing={16} modifiers={[backdrop]}>
+      <HStack spacing={16} modifiers={root}>
         {avatar(64)}
         <VStack spacing={4} alignment="leading">
           {headline(1)}
@@ -124,7 +129,7 @@ const StatusWidget = (
       alignment="leading"
       modifiers={[
         frame({ maxWidth: Infinity, alignment: "leading" }),
-        backdrop,
+        ...root,
       ]}
     >
       {avatar(44)}

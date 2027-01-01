@@ -47,8 +47,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     ios: {
       ...config.ios,
+      useCocoaPods: false,
       icon: "./assets/vexpo.icon",
       bundleIdentifier: IOS_BUNDLE_ID,
+      supportsTablet: true,
       usesAppleSignIn: true,
       config: { usesNonExemptEncryption: false },
       infoPlist: {
@@ -89,7 +91,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeOtherUserContent",
             NSPrivacyCollectedDataTypeLinked: true,
             NSPrivacyCollectedDataTypeTracking: false,
-            NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+            NSPrivacyCollectedDataTypePurposes: [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality",
+              "NSPrivacyCollectedDataTypePurposeAnalytics",
+            ],
           },
         ],
         NSPrivacyAccessedAPITypes: [
@@ -99,7 +104,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
           {
             NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp",
-            NSPrivacyAccessedAPITypeReasons: ["C617.1"],
+            NSPrivacyAccessedAPITypeReasons: ["C617.1", "0A2A.1", "3B52.1"],
           },
           {
             NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime",
@@ -107,7 +112,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
           {
             NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace",
-            NSPrivacyAccessedAPITypeReasons: ["E174.1"],
+            NSPrivacyAccessedAPITypeReasons: ["E174.1", "85F4.1"],
           },
         ],
       },
@@ -169,7 +174,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           ],
         },
       ],
-      ["expo-dev-client", { launchMode: "most-recent", addGeneratedScheme: IS_DEV }],
+      [
+        "expo-dev-client",
+        {
+          launchMode: "most-recent",
+          addGeneratedScheme: IS_DEV,
+          skipOnboarding: true,
+          showMenuAtLaunch: false,
+          toolsButton: false,
+        },
+      ],
     ],
     experiments: {
       typedRoutes: true,

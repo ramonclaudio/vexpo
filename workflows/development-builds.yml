@@ -24,6 +24,7 @@ jobs:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       platform: ios
       profile: development
+      wait_for_in_progress: true
 
   get_device_build:
     name: Check for an existing device build
@@ -33,6 +34,7 @@ jobs:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       platform: ios
       profile: development:device
+      wait_for_in_progress: true
 
   ios_simulator_development_build:
     name: Build iOS Simulator

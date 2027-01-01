@@ -8,7 +8,6 @@ import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { anonymous, emailOTP, haveIBeenPwned, twoFactor, username } from "better-auth/plugins";
-import { doc } from "convex-helpers/validators";
 import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
@@ -383,7 +382,7 @@ export async function requireAuthenticatedUser(ctx: QueryCtx | MutationCtx): Pro
   return user;
 }
 
-export const authUserValidator = doc(schema, "users").extend({
+export const authUserValidator = schema.doc("users").extend({
   authUserId: v.string(),
   isAnonymous: v.boolean(),
   email: v.string(),

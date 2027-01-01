@@ -4,6 +4,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { useQuery } from "convex/react";
 import { HStack, Text, Image, useNativeState, type TextFieldRef } from "@expo/ui/swift-ui";
 import {
+  contentTransition,
   foregroundStyle,
   disabled,
   submitLabel,
@@ -46,6 +47,7 @@ import { Colors } from "@/constants/theme";
 import { useAppleAuth } from "@/hooks/use-apple-auth";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { useGuestSignIn } from "@/hooks/use-guest-sign-in";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { AppleButton } from "@/components/auth/apple-button";
 import { LabeledField } from "@/components/ui/labeled-field";
 import { Page, PageTitle } from "@/components/ui/page";
@@ -134,13 +136,20 @@ type UsernameStatus = {
 
 function UsernameStatusRow({ status }: { status: UsernameStatus | null }) {
   const dfont = useDynamicFont();
+  const reduceMotion = useReducedMotion();
   if (!status) return <HelperText>A unique handle you can also sign in with.</HelperText>;
   return (
     <HStack spacing={6} alignment="center">
       <Image
         systemName={status.icon}
         color={status.color}
-        modifiers={[dfont({ size: 13 }), accessibilityHidden(true)]}
+        modifiers={[
+          dfont({ size: 13 }),
+          ...(reduceMotion
+            ? []
+            : [contentTransition("symbolEffect", { symbolEffect: { effect: "replace" } })]),
+          accessibilityHidden(true),
+        ]}
       />
       <Text modifiers={[dfont({ size: 13 }), foregroundStyle(status.color)]}>{status.text}</Text>
     </HStack>

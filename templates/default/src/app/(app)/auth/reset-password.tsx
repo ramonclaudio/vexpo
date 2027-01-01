@@ -32,7 +32,7 @@ import { otpErrorInfo } from "@/lib/otp-errors";
 import { wasOtpRequested } from "@/lib/otp-requests";
 import { Colors } from "@/constants/theme";
 
-import { Page, PageTitle } from "@/components/ui/page";
+import { Page, PageTitle, readableWidth } from "@/components/ui/page";
 import { AccountField, NewPasswordFields } from "@/components/auth/fields";
 import { useRequireEmailFeatures } from "@/hooks/use-require-email-features";
 
@@ -104,7 +104,7 @@ export default function ResetPasswordScreen() {
   if (state.ok) {
     return (
       <Host seedColor={Colors.primary} style={{ flex: 1, backgroundColor: Colors.background }}>
-        <VStack spacing={16} alignment="center" modifiers={[padding({ horizontal: 24 })]}>
+        <VStack spacing={16} alignment="center" modifiers={[padding({ horizontal: 24 }), ...readableWidth]}>
           <Spacer />
           <Image
             systemName="checkmark.circle.fill"

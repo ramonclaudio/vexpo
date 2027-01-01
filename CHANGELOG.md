@@ -4,6 +4,46 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-29
+
+The template is on Expo SDK 59, which is still a beta, and React Native 0.89. It also runs on iPad now and has the new vexpo logo. The native code changed, so you need a new build.
+
+### Updating from 0.8.2
+
+1. Copy the `patches` folder and the `postinstall` script from `package.json`. Set the packages you have to the versions in the template's `package.json`, add `patch-package`, then run `npm install`.
+2. Bring over `convex/auth.ts`, the `src` folder, `tsconfig.json`, `scripts/drive/sign-in.yaml` and `.eas/workflows/deploy.yml`, keeping your own changes.
+3. Bring over `app.config.ts` the same way, then run `npm run prebuild -- --clean` so the `ios` folder gets made again without CocoaPods. If you don't want your app on iPad, leave out `supportsTablet`.
+4. If you added your own `Stack.Protected` screens, give them a `redirectTo`. Without one, opening a screen the person can't see yet does nothing on SDK 59.
+5. Check Expo's [SDK 59 post](https://expo.dev/changelog/sdk-59-beta) for breaking changes in anything else you added yourself.
+6. Deploy Convex, then ship a new build before you publish updates.
+
+### Added
+
+- The app runs on iPad, upright or sideways. The tabs move to the top or into a sidebar, the content stays at a comfortable width, and Sessions calls the device an iPad. You'll need iPad screenshots for the App Store.
+- Tapping the widget as a guest opens sign-up.
+- The README has a walkthrough for building your first feature, with a table, server code and a screen. It also says what Expo, Convex, Better Auth, Resend and Expo Services each do, and what to swap out to make the app yours.
+- Expo Observe reports it when the app freezes, and a photo that fails to upload says which step went wrong. It doesn't report update checks that couldn't reach the server.
+
+### Changed
+
+- The template moved to Expo SDK 59, React Native 0.89, Reanimated 4.8 and Gesture Handler 3.5. It still needs Xcode 26.4 or newer.
+- iOS builds with Swift Package Manager instead of CocoaPods, the same as new Expo apps on SDK 59. If you need CocoaPods, set `useCocoaPods` to `true` in `app.config.ts`.
+- `expo-widgets` is pinned to 59.0.6 with a patch, because the widget doesn't build without CocoaPods yet. It needs compiled files that `@expo/ui` 59.0.6 doesn't come with, so the patch builds `@expo/ui` from source instead.
+- `expo-observe` is pinned to 59.0.5 with a patch, because that version doesn't compile with Xcode 27.3. The patch is the fix from [expo#56102](https://github.com/expo/expo/pull/56102), and it goes away once a version with the fix is out.
+- `convex/auth.ts` gets the user's type from `schema.doc()`. `doc` from `convex-helpers` is deprecated.
+- The screens that hide your details in the app switcher use React Native's new `useAppState` hook.
+- The icon, the splash screen and the logo in the app are the new vexpo ones.
+- The intro has two more screens, one for Convex and one for accounts and email.
+- The developer menu and its floating button don't show up on their own anymore. Shake your phone or press Cmd+D in the simulator to open the menu.
+- If the same build is already running, the deploy and development build workflows wait for it instead of starting another one.
+- The privacy manifest in `app.config.ts` lists the reasons from the template's packages too, because Apple doesn't always read the ones inside packages.
+
+### Fixed
+
+- If you roll back an update, the app notices when someone comes back to it and starts on the original version next time. It used to take one more restart.
+- The `PRELOAD` error in the development log after the intro is gone.
+- Home uses your name right after you sign in from a guest account. It kept saying "Hey, there" until the app restarted.
+
 ## [0.8.2] - 2026-12-28
 
 Two fixes for apps made from 0.8.1. You can add a field to the `users` table without breaking the profile screen, and the clock stays readable in every theme. Nothing here is breaking.
@@ -784,7 +824,8 @@ First public release.
 
 See [`README.md`](./README.md) for the feature list.
 
-[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/ramonclaudio/vexpo/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/ramonclaudio/vexpo/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/ramonclaudio/vexpo/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/ramonclaudio/vexpo/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ramonclaudio/vexpo/compare/v0.7.0...v0.8.0

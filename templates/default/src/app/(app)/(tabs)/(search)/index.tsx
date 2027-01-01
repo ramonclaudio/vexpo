@@ -22,6 +22,7 @@ import { useAuthStatus } from "@/hooks/use-auth-status";
 import { Colors } from "@/constants/theme";
 import { ContentUnavailable } from "@/components/ui/content-unavailable";
 import { SectionLabel } from "@/components/ui/section-label";
+import { readableWidth } from "@/components/ui/page";
 
 type Destination = {
   title: string;
@@ -141,7 +142,7 @@ export default function SearchScreen() {
           <VStack
             spacing={12}
             alignment="leading"
-            modifiers={[padding({ horizontal: 24, top: 16, bottom: 40 })]}
+            modifiers={[padding({ horizontal: 24, top: 16, bottom: 40 }), ...readableWidth]}
           >
             {results.length === 0 ? (
               <ContentUnavailable

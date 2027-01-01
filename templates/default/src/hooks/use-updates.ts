@@ -41,7 +41,7 @@ function reloadScreenOptions(scheme: "light" | "dark", reduceMotion: boolean): R
 function fetchIfAvailable() {
   checkForUpdateAsync().then(
     (result) => {
-      if (result.isAvailable) fetchUpdateAsync().catch(() => {});
+      if (result.isAvailable || result.isRollBackToEmbedded) fetchUpdateAsync().catch(() => {});
     },
     () => {},
   );
@@ -71,7 +71,9 @@ export function useAppUpdates() {
     const options = reloadScreenOptions(scheme, reduceMotion);
     fetchUpdateAsync().then(
       (result) => {
-        if (result.isNew) reloadAsync({ reloadScreenOptions: options }).catch(() => {});
+        if (result.isNew || result.isRollBackToEmbedded) {
+          reloadAsync({ reloadScreenOptions: options }).catch(() => {});
+        }
       },
       () => {},
     );

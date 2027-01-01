@@ -19,6 +19,7 @@ import {
 import { announce } from "@/lib/a11y";
 import { useDynamicFont } from "@/lib/dynamic-font";
 import { ProminentButton } from "@/components/ui/capsule-button";
+import { readableWidth } from "@/components/ui/page";
 import { Colors } from "@/constants/theme";
 import { TouchTarget } from "@/constants/layout";
 import { DynamicType } from "@/constants/ui";
@@ -41,13 +42,13 @@ export function AppErrorBoundary({ error, retry }: ErrorBoundaryProps) {
           spacing={20}
           alignment="center"
           modifiers={[
-            frame({ maxWidth: Infinity }),
             padding({
               leading: insets.left + 24,
               trailing: insets.right + 24,
               top: insets.top + 32,
               bottom: insets.bottom + 32,
             }),
+            ...readableWidth,
           ]}
         >
           <Image

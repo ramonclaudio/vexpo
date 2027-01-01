@@ -35,6 +35,7 @@ import { claimPasswordFor, releaseClaimPassword } from "@/lib/claim-password";
 import { Colors } from "@/constants/theme";
 import { ProminentButton } from "@/components/ui/capsule-button";
 import { ErrorText } from "@/components/ui/status-text";
+import { readableWidth } from "@/components/ui/page";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { logSignIn } from "@/lib/events";
 import { fail, succeed, type FormState } from "@/lib/form-result";
@@ -163,7 +164,7 @@ export function OtpVerification({
         <VStack
           spacing={16}
           alignment="center"
-          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 })]}
+          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 }), ...readableWidth]}
         >
           <Image
             systemName={isSignIn ? "lock.shield" : "envelope.badge"}

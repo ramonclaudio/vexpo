@@ -41,6 +41,7 @@ import { CapsuleRowButton } from "@/components/ui/capsule-row-button";
 import { Avatar } from "@/components/ui/remote-avatar";
 import { SectionLabel } from "@/components/ui/section-label";
 import { ErrorText } from "@/components/ui/status-text";
+import { readableWidth } from "@/components/ui/page";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { Colors } from "@/constants/theme";
 import { useScenePrivacy } from "@/hooks/use-scene-privacy";
@@ -112,7 +113,7 @@ export default function SettingsScreen() {
         <VStack
           spacing={12}
           alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 })]}
+          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 }), ...readableWidth]}
         >
           <Button
             modifiers={[

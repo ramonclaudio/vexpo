@@ -16,22 +16,8 @@ name: Sign in the drive account
           notVisible: 'DEVELOPMENT SERVERS'
           timeout: 60000
       - extendedWaitUntil:
-          visible: 'Enter your credentials to access your account.|Skip|Home|Runtime version: .*'
+          visible: 'Enter your credentials to access your account.|Skip|Home'
           timeout: 60000
-      - extendedWaitUntil:
-          visible: 'Runtime version: .*'
-          timeout: 3000
-          optional: true
-- runFlow:
-    when:
-      visible: 'This is the developer menu.*'
-    commands:
-      - tapOn: 'Continue'
-- runFlow:
-    when:
-      visible: 'Runtime version: .*'
-    commands:
-      - tapOn: 'Close'
 - extendedWaitUntil:
     visible: 'Skip|Home'
     timeout: 8000

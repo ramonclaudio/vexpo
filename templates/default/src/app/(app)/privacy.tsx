@@ -8,6 +8,7 @@ import { CapsuleToggleRow } from "@/components/ui/capsule-toggle-row";
 import { HelperText } from "@/components/ui/helper-text";
 import { useAuthStatus } from "@/hooks/use-auth-status";
 import { ErrorText, SuccessText } from "@/components/ui/status-text";
+import { readableWidth } from "@/components/ui/page";
 import { Colors } from "@/constants/theme";
 import { setShareDiagnostics, useShareDiagnostics } from "@/lib/diagnostics";
 import { fail, succeed } from "@/lib/form-result";
@@ -50,7 +51,7 @@ export default function PrivacyScreen() {
         <VStack
           spacing={12}
           alignment="leading"
-          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 })]}
+          modifiers={[padding({ horizontal: 24, top: 24, bottom: 40 }), ...readableWidth]}
         >
           <CapsuleRowButton
             label="Camera & Photos"

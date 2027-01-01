@@ -9,6 +9,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 
 import { ContentUnavailable } from "@/components/ui/content-unavailable";
+import { readableWidth } from "@/components/ui/page";
 import { GUEST_NAME } from "@/convex/constants";
 import { authClient } from "@/lib/auth-client";
 import { useDynamicFont } from "@/lib/dynamic-font";
@@ -28,7 +29,7 @@ export default function HomeScreen() {
         <VStack
           spacing={24}
           alignment="leading"
-          modifiers={[padding({ horizontal: 20, top: 16, bottom: 40 })]}
+          modifiers={[padding({ horizontal: 20, top: 16, bottom: 40 }), ...readableWidth]}
         >
           <VStack
             spacing={4}
@@ -41,6 +42,7 @@ export default function HomeScreen() {
               modifiers={[dfont({ size: 14 }), foregroundStyle(Colors.mutedForeground)]}
             />
             <Text
+              key={name}
               modifiers={[
                 dfont({ size: 32, design: "rounded" }),
                 kerning(-0.5),
@@ -57,7 +59,7 @@ export default function HomeScreen() {
           <ContentUnavailable
             title="Nothing here yet"
             systemImage="square.dashed"
-            description="Home screen is ready to build."
+            description="The README shows how to build your first feature."
           />
         </VStack>
       </ScrollView>

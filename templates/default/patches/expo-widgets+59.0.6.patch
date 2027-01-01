@@ -1,0 +1,21 @@
+diff --git a/node_modules/expo-widgets/Package.swift b/node_modules/expo-widgets/Package.swift
+index 43d8de0..d0d1eec 100644
+--- a/node_modules/expo-widgets/Package.swift
++++ b/node_modules/expo-widgets/Package.swift
+@@ -14,14 +14,14 @@ let package = Package(
+   ],
+   dependencies: [
+     .package(path: "../ExpoModulesCoreHeaders"),
+-    .package(path: "../ExpoUIHeaders")
++    .package(path: "../@expo/ui")
+   ],
+   targets: [
+     .target(
+       name: "ExpoWidgets",
+       dependencies: [
+         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders"),
+-        .product(name: "ExpoUIHeaders", package: "ExpoUIHeaders")
++        .product(name: "ExpoUI", package: "ui")
+       ],
+       path: "ios",
+       exclude: ["ExpoWidgets.podspec"]

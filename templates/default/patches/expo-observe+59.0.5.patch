@@ -1,0 +1,13 @@
+diff --git a/node_modules/expo-observe/ios/ExpoObserve/IntegrationClient.swift b/node_modules/expo-observe/ios/ExpoObserve/IntegrationClient.swift
+index 900d016..e4f1ddf 100644
+--- a/node_modules/expo-observe/ios/ExpoObserve/IntegrationClient.swift
++++ b/node_modules/expo-observe/ios/ExpoObserve/IntegrationClient.swift
+@@ -151,6 +151,8 @@ extension ObserveAttributeValue {
+       return value
+     case .bool(let value):
+       return value
++    @unknown default:
++      return String(describing: self)
+     }
+   }
+ }

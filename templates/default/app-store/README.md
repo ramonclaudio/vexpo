@@ -14,6 +14,7 @@ One-time settings you make in App Store Connect. `[metadata:push]` items also li
 ## App Privacy
 
 - `[dashboard]` Data-collection nutrition labels. The template collects contact info, user content (the profile photo and bio) and a User ID linked to identity, plus a Device ID, usage data, coarse location and diagnostics that aren't ([Expo Update privacy answers](https://docs.expo.dev/eas-update/store-privacy-declarations/), [Expo Observe privacy answers](https://docs.expo.dev/eas/observe/reference/store-privacy-declarations/)). `expo-observe` accounts for the usage data, the country it derives from the IP address, and most of the diagnostics. The device id under identifiers and the crash data under diagnostics also come from `expo-updates`, so they stay without `expo-observe`. Contact info, user content and diagnostics are for app functionality, identifiers for app functionality and analytics, and usage data and location for analytics. Nothing is used for tracking. The message and rating sent from Help are user content too, not linked to identity, for analytics.
+- When you add a package with native code, look for a `PrivacyInfo.xcprivacy` file in it and copy its reasons into `privacyManifests` in `app.config.ts`.
 - `[metadata:push]` Privacy policy URL
 
 ## Pricing and Availability
@@ -32,7 +33,7 @@ One-time settings you make in App Store Connect. `[metadata:push]` items also li
 
 - `[metadata:push]` Automatic or phased release
 - `[dashboard]` Build attachment. Leave the version unattached until you mean to ship.
-- `[dashboard]` Screenshots, one to ten portrait PNGs per size. Apple asks for the medium iPhone with Dynamic Island, 1206x2622 or 1179x2556. From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Duo ones, 1398x2034 (outer display) and 2007x2853 (inner display) ([screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)).
+- `[dashboard]` Screenshots, one to ten portrait PNGs per size. Apple asks for the medium iPhone with Dynamic Island, 1206x2622 or 1179x2556. From April 2027 an app built with the iOS 27.1 SDK or later also needs iPhone Duo ones, 1398x2034 (outer display) and 2007x2853 (inner display). The app runs on iPad too, so it needs 13-inch iPad ones, 2064x2752 or 2048x2732 ([screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)).
 
 ## App Accessibility
 

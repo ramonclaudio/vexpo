@@ -10,6 +10,7 @@ import {
   unredacted,
 } from "@expo/ui/swift-ui/modifiers";
 
+import { readableWidth } from "@/components/ui/page";
 import { Colors } from "@/constants/theme";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
@@ -63,6 +64,7 @@ export function SkeletonProfile() {
       spacing={20}
       modifiers={[
         padding({ all: 24 }),
+        ...readableWidth,
         redacted("placeholder"),
         accessibilityElement("ignore"),
         accessibilityLabel("Loading profile"),
@@ -90,6 +92,7 @@ export function SkeletonSessions() {
       spacing={12}
       modifiers={[
         padding({ all: 24 }),
+        ...readableWidth,
         redacted("placeholder"),
         accessibilityElement("ignore"),
         accessibilityLabel("Loading sessions"),

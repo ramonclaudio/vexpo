@@ -22,6 +22,7 @@ import { PlainButton, ProminentButton } from "@/components/ui/capsule-button";
 import { CapsuleTextField } from "@/components/ui/capsule-text-field";
 import { OtpField } from "@/components/ui/otp-field";
 import { ErrorText } from "@/components/ui/status-text";
+import { readableWidth } from "@/components/ui/page";
 import { Colors } from "@/constants/theme";
 import { DynamicType } from "@/constants/ui";
 import { useAuthStatus } from "@/hooks/use-auth-status";
@@ -81,7 +82,7 @@ export function TwoFactorChallenge({ method, onBack }: { method: AuthMethod; onB
         <VStack
           spacing={16}
           alignment="center"
-          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 })]}
+          modifiers={[padding({ horizontal: 24, top: 60, bottom: 40 }), ...readableWidth]}
         >
           <Image
             systemName="lock.shield"

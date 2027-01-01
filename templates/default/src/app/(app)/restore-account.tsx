@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { startTransition, useActionState, useState } from "react";
 import { Host, ScrollView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
@@ -14,6 +13,7 @@ import { useMutation, useQuery } from "convex/react";
 import BrandIcon from "@/components/ui/brand-icon";
 import { ProminentButton, SecondaryButton } from "@/components/ui/capsule-button";
 import { ErrorText } from "@/components/ui/status-text";
+import { readableWidth } from "@/components/ui/page";
 import { api } from "@/convex/_generated/api";
 import { ACCOUNT_DELETION_GRACE_MS } from "@/convex/constants";
 import { Colors } from "@/constants/theme";
@@ -26,7 +26,6 @@ import { fail, succeed, type FormState } from "@/lib/form-result";
 const initialState: FormState = {};
 
 export default function RestoreAccountScreen() {
-  const router = useRouter();
   const dfont = useDynamicFont();
   const me = useQuery(api.users.getMe);
   const restoreMutation = useMutation(api.users.restoreAccount);
@@ -38,7 +37,6 @@ export default function RestoreAccountScreen() {
     try {
       await restoreMutation();
       succeed("Account restored");
-      router.replace("/");
       return {};
     } catch (err) {
       return fail(formatError(err));
@@ -73,7 +71,7 @@ export default function RestoreAccountScreen() {
         <VStack
           spacing={24}
           alignment="center"
-          modifiers={[frame({ maxWidth: Infinity }), padding({ horizontal: 24, vertical: 48 })]}
+          modifiers={[padding({ horizontal: 24, vertical: 48 }), ...readableWidth]}
         >
           <BrandIcon size={72} />
 

@@ -4,6 +4,7 @@ import {
   accessibilityAddTraits,
   defaultScrollAnchorForRole,
   foregroundStyle,
+  frame,
   lineLimit,
   padding,
   scrollDismissesKeyboard,
@@ -11,10 +12,13 @@ import {
   scrollTargetLayout,
 } from "@expo/ui/swift-ui/modifiers";
 
+import { ContentWidth } from "@/constants/layout";
 import { Colors } from "@/constants/theme";
 import { useDynamicFont } from "@/lib/dynamic-font";
 
 type HostProps = ComponentProps<typeof Host>;
+
+export const readableWidth = [frame({ maxWidth: ContentWidth }), frame({ maxWidth: Infinity })];
 
 export function Page({
   children,
@@ -52,6 +56,7 @@ export function Page({
           alignment="leading"
           modifiers={[
             padding({ horizontal: 24, top, bottom: 40 }),
+            ...readableWidth,
             ...(scrollTo ? [scrollTargetLayout()] : []),
           ]}
         >

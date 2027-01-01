@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "convex/react";
 import { File } from "expo-file-system";
+import { createURL } from "expo-linking";
 import { widgetsDirectory } from "expo-widgets";
 
 import { api } from "@/convex/_generated/api";
@@ -64,7 +65,7 @@ export function useWidgetSync(): void {
     if (!meLoaded) return;
     const base = hasAccount
       ? { headline: name || "Signed in", detail: "Tap to open" }
-      : { headline: "Browsing as guest", detail: "Tap to sign up" };
+      : { headline: "Browsing as guest", detail: "Tap to sign up", url: createURL("sign-up") };
     if (!avatarUrl) {
       deleteAvatar();
       StatusWidget.updateSnapshot(base);
